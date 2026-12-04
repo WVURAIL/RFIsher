@@ -10,8 +10,8 @@ does not establish physical calibration of a detector proxy.
 
 The dissertation's checked channel amplitudes are recorded in
 `../dissertation/data/assembly/channel_limits.json`, with a compact
-`power_limits.json` for threshold selection. These require the separate
-measurement-to-covariance calibration described there.
+`power_limits.json` that sets the fixed threshold words. These require the separate
+measurement-to-covariance step described there.
 
 The fitter enforces the physical bounds after converting from scaled
 optimizer coordinates. This avoids rejecting an exact zero damping variance
