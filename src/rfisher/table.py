@@ -2,8 +2,8 @@
 
 Each row uses the channel's own redshift, and the JSON also records
 provenance. A change to inputs.py, the residual model, or the quadrature
-requires a new table. A detector recalibration changes the strength
-compared with the table, so it does not require a new forecast.
+requires a new table. A change of the detector's threshold words changes the
+kept strength compared with the table, so it does not require a new forecast.
 """
 import csv
 import importlib.metadata
