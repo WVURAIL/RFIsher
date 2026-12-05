@@ -163,3 +163,51 @@ def test_scaled_boundary_roundoff_stays_in_physical_domain(model, monkeypatch):
     fitted = m.fit(1e-10)
     assert fitted["theta"][1] == 0
     assert PARAMETERS[1] in fitted["active_bounds"]
+
+
+@pytest.fixture(scope="module")
+def with_prior(model):
+    import dataclasses
+    m, _ = model
+    information = 10 * m.fisher[1, 1]
+    return m, dataclasses.replace(m, damping_information=information), information
+
+
+def test_damping_prior_enters_the_fisher_matrix_and_linear_shift(with_prior):
+    m, mp, information = with_prior
+    added = mp.fisher - m.fisher
+    expected = np.zeros((6, 6))
+    expected[1, 1] = information
+    np.testing.assert_allclose(added, expected, atol=1e-9 * information)
+    np.testing.assert_allclose(mp.linear_shift, np.linalg.solve(mp.fisher, mp.bias_row), rtol=1e-8)
+    assert abs(mp.linear_shift[1]) < abs(m.linear_shift[1])
+
+
+def test_damping_prior_objective_gradient_and_hessian(with_prior):
+    _, mp, _ = with_prior
+    theta = mp.theta0.copy()
+    theta[[0, 1, 4, 5]] *= [1.1, 0.8, 1.02, 1.03]
+    theta[2:4] = [1.0031, 0.9973]
+    _, grad = mp.objective(theta, 1e-10)
+    H = mp.curvature(theta, 1e-10)
+    numeric_hessian = np.empty((6, 6))
+    for i in range(6):
+        step = 1e-8 * max(abs(theta[i]), 0.1)
+        hi, lo = theta.copy(), theta.copy()
+        hi[i] += step
+        lo[i] -= step
+        numeric = (mp.objective(hi, 1e-10)[0] - mp.objective(lo, 1e-10)[0]) / (2 * step)
+        assert numeric == pytest.approx(grad[i], rel=1e-4, abs=1e-8)
+        numeric_hessian[:, i] = (mp.objective(hi, 1e-10)[1] - mp.objective(lo, 1e-10)[1]) / (2 * step)
+    scale = np.sqrt(np.diag(mp.fisher))
+    assert np.max(np.abs((numeric_hessian - H) / np.outer(scale, scale))) < 1e-3
+    # at the fiducial the prior adds nothing
+    assert mp.objective(mp.theta0, 0)[0] == pytest.approx(0, abs=1e-20)
+
+
+@pytest.mark.parametrize("information", [-1.0, np.nan, np.inf])
+def test_an_invalid_damping_prior_is_refused(model, information):
+    import dataclasses
+    m, _ = model
+    with pytest.raises(ValueError, match="damping_information"):
+        dataclasses.replace(m, damping_information=information)

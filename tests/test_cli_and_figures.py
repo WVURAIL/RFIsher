@@ -12,6 +12,16 @@ def fake_forecast(bins, workers=None, cosmology=overview.OVERVIEW_COSMOLOGY):
             "bins": [{"z_min": lo, "z_max": hi, "z_center": 0.5 * (lo + hi)} for lo, hi in bins]}
 
 
+FAKE_SURVEY = {"survey": "test", "z_edges": [0.8, 2.51], "information": 1.0, "sigma": 1.0, "bins": []}
+
+
+@pytest.fixture(autouse=True)
+def no_survey_forecast(monkeypatch):
+    """The commands here are checked around the forecast, so the survey prior is not computed."""
+    from rfisher import damping
+    monkeypatch.setattr(damping, "default_survey_information", lambda telescope="chime": FAKE_SURVEY)
+
+
 def fake_row(band, **options):
     return {"channel": band.channel, "role": band.role, "low_mhz": band.low_mhz, "high_mhz": band.high_mhz,
             "z_center": band.z_center, "sigma_dv": 0.01, "response_dv": -1.0e4, "a_tol": 1.0e-4}
@@ -87,7 +97,11 @@ def test_table_options_reach_the_rows(tmp_path, monkeypatch):
     main(["table", "--out", str(tmp_path), "--bands", str(bands), "--target", "apar",
           "--template", "rfisher.residual:unit_power", "--workers", "1"])
     assert seen == [{"template": residual.unit_power, "target": "apar", "telescope": "chime",
-                     "backend": "radiofisher"}]
+                     "backend": "radiofisher", "damping": FAKE_SURVEY}]
+    seen.clear()
+    main(["table", "--out", str(tmp_path), "--bands", str(bands), "--damping", "local", "--workers", "1"])
+    assert seen[0]["damping"] == "local"
+    assert table.read_table(tmp_path / "channel_table.json")["inputs"]["damping"] == {"mode": "local"}
     assert (tmp_path / "channel_table.csv").read_text().splitlines()[1].startswith("7,test,600.0,606.0,")
 
 

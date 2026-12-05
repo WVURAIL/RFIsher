@@ -5,6 +5,12 @@ RadioFisher derivative switches, the model is phenomenological, and only
 the BAO feature shifts with the dilations. The full Alcock-Paczynski
 transformation of the signal is not modeled. In the Fisher matrix, the
 coordinate s_NL is the damping variance in Mpc squared.
+
+damping_information is a Gaussian prior on s_NL (Mpc^-4), the rest of the
+survey's information on the damping it shares with the channel
+(damping.py, and the damping_prior_information of a table row). It adds
+I (s - s0)^2 / 2 to the objective and I to the Fisher matrix. Zero fits s_NL
+on the channel alone.
 """
 
 from __future__ import annotations
@@ -57,8 +63,11 @@ class FiniteBAOModel:
     theta0: np.ndarray
     template_k: np.ndarray
     template_f: np.ndarray
+    damping_information: float = 0.0
 
     def __post_init__(self):
+        if not np.isfinite(self.damping_information) or self.damping_information < 0:
+            raise ValueError("damping_information must be finite and nonnegative")
         self.mu2 = self.mu**2
         self.kmu2 = self.k**2 * self.mu2
         self.fid_wiggle = np.interp(self.k, self.template_k, self.template_f, left=0.0, right=0.0)
@@ -72,6 +81,7 @@ class FiniteBAOModel:
             d, w = self.derivatives[block], self.weight[block]
             self.fisher += (d.T * w) @ d
             self.bias_row += d.T @ (w * self.residual_fraction[block])
+        self.fisher[1, 1] += self.damping_information
         result = summarize_fisher(self.fisher, PARAMETERS, PARAMETERS, bias_projection=self.bias_row)
         self.covariance = result.covariance
         self.scale = result.sigma
@@ -140,6 +150,10 @@ class FiniteBAOModel:
         value = np.sum(self.weight * (clean - eps * t / (1 + t)))
         common = self.weight * (t - eps) / (1 + t) ** 2 * self.signal_fraction
         gradient = ratio_jac.T @ common
+        if self.damping_information:
+            step = float(theta[1]) - self.theta0[1]
+            value += 0.5 * self.damping_information * step * step
+            gradient[1] += self.damping_information * step
         return float(value), gradient
 
     def curvature(self, theta, strength):
@@ -188,6 +202,7 @@ class FiniteBAOModel:
             H[i, j] += change
             if i != j:
                 H[j, i] += change
+        H[1, 1] += self.damping_information
         return H
 
     def derivative_check(self, relative_step=1e-8):

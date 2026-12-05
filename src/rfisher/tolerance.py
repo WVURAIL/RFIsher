@@ -23,6 +23,10 @@ ln(alpha_V) projection in bias_dv_per_unit_a.
 target_tolerance gives the same tolerance for any linear combination of
 fitted parameters. It also accepts the projection B from another Fisher
 code in place of the '_Pres' column.
+
+Both take damping_information, a Gaussian prior on s_NL (Mpc^-4) that stands
+for the rest of the survey, which shares s_NL with the channel (damping.py).
+Zero fits s_NL on the channel alone.
 """
 import numpy as np
 import radiofisher as rf
@@ -35,8 +39,18 @@ TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0},
            "apar": {"apar": 1.0}, "fs8": {"fs8": 1.0}}
 
 
+def with_damping_prior(F: np.ndarray, names, information: float) -> np.ndarray:
+    """A copy of F with a Gaussian prior of the given information (Mpc^-4) on s_NL."""
+    if not np.isfinite(information) or information < 0:
+        raise ValueError("damping prior information must be finite and nonnegative")
+    out = np.array(F, dtype=float, copy=True)
+    i = list(names).index("s_NL")
+    out[i, i] += information
+    return out
+
+
 def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
-                     residual=RESIDUAL, bias_projection=None) -> dict:
+                     residual=RESIDUAL, bias_projection=None, damping_information: float = 0.0) -> dict:
     """Clean error, bias, response and tolerance of sum(weights[p] * p) over fitted parameters.
 
     weights is a name in TARGETS or a mapping of fitted parameter to
@@ -50,6 +64,7 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
     unknown = set(weights) - set(fitted)
     if unknown:
         raise ValueError(f"target parameters {sorted(unknown)} are not fitted")
+    F = with_damping_prior(F, names, damping_information)
     result = rf.summarize_fisher(F, names, fitted, residual=residual, bias_projection=bias_projection)
     if result.bias is None:
         raise ValueError("the tolerance requires a residual bias projection")
@@ -63,8 +78,9 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
             "condition": result.condition}
 
 
-def tolerance(F: np.ndarray, names: list) -> dict:
+def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> dict:
     """Clean D_V uncertainty, signed dilation projection, response and tolerance."""
+    F = with_damping_prior(F, names, damping_information)
     result = rf.summarize_fisher(F, names, FITTED, residual=RESIDUAL)
     if result.bias is None:
         raise ValueError("the DTV tolerance requires a residual bias projection")
