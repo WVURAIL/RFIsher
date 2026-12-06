@@ -1,7 +1,10 @@
 """Build one forecast row per channel and write JSON and CSV tables.
 
 Each row uses the channel's own redshift, and the JSON also records
-provenance. A change to inputs.py, the residual model, or the quadrature
+provenance. By default each channel takes the rest of the survey's
+information on the damping s_NL as a prior, as the CHIME Overview forecast
+shares s_NL across its bins (damping.py); damping="local" fits s_NL on the
+channel alone. A change to inputs.py, the residual model, or the quadrature
 requires a new table. A change of the detector's threshold words changes the
 kept strength compared with the table, so it does not require a new forecast.
 """
@@ -21,33 +24,54 @@ import numpy as np
 import scipy
 
 from . import __version__, forecast, inputs, pk_cache, residual
+from . import damping as _damping
 from .bands import Band, channels
 from .tolerance import FITTED, target_tolerance, tolerance
 
 SCHEMA = "rfisher-channel-table-v3"
 TABLE = "channel_table.json"
-CSV_COLUMNS = ["channel", "role", "low_mhz", "high_mhz", "z_center", "sigma_dv", "response_dv", "a_tol"]
+CSV_COLUMNS = ["channel", "role", "low_mhz", "high_mhz", "z_center", "sigma_dv", "response_dv", "a_tol",
+               "damping_prior_information"]
+
+
+def _survey(damping, telescope, backend):
+    """The survey information a damping option names, or None for a channel fitted alone."""
+    if isinstance(damping, dict):
+        return damping
+    if damping == "local":
+        return None
+    if damping != "survey":
+        raise ValueError(f"unknown damping {damping!r}; choose one of {_damping.MODES} or give a survey")
+    if backend == forecast.DEFAULT_BACKEND:
+        return _damping.default_survey_information(telescope)
+    return _damping.survey_information(telescope, backend)
 
 
 def row(band: Band, template=residual.unit_power, target=None,
-        telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND) -> dict:
+        telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+        damping=_damping.DEFAULT_MODE) -> dict:
     """Forecast one channel and reduce it to its table row.
 
     backend is a name in forecast.BACKENDS or a function with the same
     signature. A target other than None adds its tolerance to the row.
+    damping is "survey", "local" or a survey_information() result.
     """
     t0 = time.monotonic()
+    survey = _survey(damping, telescope, backend)
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
     b = fisher(band, template, telescope)
-    t = tolerance(b["F"], b["names"])
+    own = _damping.marginal_information(b["F"], b["names"])
+    prior = dict(_damping.LOCAL, channel_information=own) if survey is None else _damping.channel_prior(own, survey)
+    t = tolerance(b["F"], b["names"], prior["prior_information"])
     out = {"channel": band.channel, "role": band.role, "low_mhz": band.low_mhz, "high_mhz": band.high_mhz,
            "z_min": band.z_min, "z_max": band.z_max, "z_center": b["z_center"],
            "sigma_dv": t["sigma_dv"], "bias_dv_per_unit_a": t["bias_dv_per_unit_a"],
            "response_dv": t["response_dv"], "a_tol": t["a_tol"], "dilations": t["dilations"],
-           "condition": t["condition"], "normalization": b["normalization"],
+           "condition": t["condition"], "normalization": b["normalization"], "damping": prior,
+           "damping_prior_information": prior["prior_information"],
            "residual": {"model": residual.template_name(template), "power_units": residual.UNITS}}
     if target is not None:
-        out["target"] = target_tolerance(b["F"], b["names"], target)
+        out["target"] = target_tolerance(b["F"], b["names"], target, damping_information=prior["prior_information"])
     out["seconds"] = time.monotonic() - t0
     return out
 
@@ -90,8 +114,12 @@ def provenance(telescope: str = inputs.DEFAULT_TELESCOPE) -> dict:
 
 
 def build_table(bands=None, workers: int | None = None, *, template=residual.unit_power, target=None,
-                telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND) -> dict:
+                telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+                damping=_damping.DEFAULT_MODE) -> dict:
     """Forecast every channel (in parallel) and return the table.
+
+    damping is "survey" (the default: s_NL shared with CHIME's Overview bins)
+    or "local" (s_NL fitted on each channel alone).
 
     With more than one worker, the template must be a module-level function
     so that it can be sent to the worker processes.
@@ -106,7 +134,9 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
     experiment = inputs.describe(telescope)
     if isinstance(backend, str) and backend not in forecast.BACKENDS:
         raise ValueError(f"unknown backend {backend!r}; choose one of {sorted(forecast.BACKENDS)}")
-    one = partial(row, template=template, target=target, telescope=telescope, backend=backend)
+    survey = _survey(damping, telescope, backend)
+    one = partial(row, template=template, target=target, telescope=telescope, backend=backend,
+                  damping="local" if survey is None else survey)
     if workers == 1:
         rows = [one(b) for b in bands]
     else:
@@ -123,6 +153,8 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
                             "strength_normalization": (residual.NORMALIZATION
                                                        if template is residual.unit_power else None),
                             "fitted": list(FITTED),
+                            "damping": ({"mode": "local"} if survey is None else
+                                        {"mode": "survey", **{k: v for k, v in survey.items()}}),
                             "tolerance_on": "D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par",
                             "quadrature": {"radial_order": forecast.RADIAL_ORDER,
                                             "angular_order": forecast.ANGULAR_ORDER,

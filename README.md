@@ -22,6 +22,10 @@ power unchanged.
 The table uses the adopted cosmology, inter-cylinder baselines, six fitted
 parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,760 retained
 hours. The Overview command verifies the clean reference forecast.
+Each channel shares the damping s_NL with the survey, as the CHIME Overview
+forecast shares it across its bins: the channel takes the rest of the survey's
+information on s_NL as a prior (docs/SHARED_DAMPING.md). `--damping local` fits
+s_NL on each channel alone, as the table did before.
 
 Schema v3 identifies the additive-power normalization. Earlier tables must
 not be interpreted in these units. The simple model assigns temperature Tsys*x to the retained shelf ratio x

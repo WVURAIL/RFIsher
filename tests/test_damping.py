@@ -1,0 +1,153 @@
+"""The survey's damping prior: the identity it rests on, and how the table and finite model use it."""
+from itertools import pairwise
+
+import numpy as np
+import pytest
+
+from rfisher import damping, overview
+from rfisher.bands import channels
+from rfisher.table import build_table, row
+from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
+
+NAMES = list(FITTED) + ["_Pres"]
+PER_BIN = [p for p in FITTED if p != "s_NL"]
+
+
+def random_bin(rng, scale=1.0):
+    """A positive-definite fitted block with a residual row, in the order of NAMES."""
+    n = len(FITTED)
+    root = rng.normal(size=(n, n)) * scale
+    block = root @ root.T + n * scale**2 * np.eye(n)
+    F = np.zeros((n + 1, n + 1))
+    F[:n, :n] = block
+    F[:n, n] = F[n, :n] = rng.normal(size=n) * scale
+    return F
+
+
+def joint(bins, residual_in):
+    """The joint Fisher matrix of bins that share s_NL, and its residual projection from one bin."""
+    k = len(bins)
+    size = k * len(PER_BIN) + 1
+    F, B = np.zeros((size, size)), np.zeros(size)
+    for i, Fi in enumerate(bins):
+        rows = list(range(i * len(PER_BIN), (i + 1) * len(PER_BIN))) + [size - 1]
+        order = [NAMES.index(p) for p in PER_BIN + ["s_NL"]]
+        F[np.ix_(rows, rows)] += Fi[np.ix_(order, order)]
+        if i == residual_in:
+            B[rows] += Fi[order, NAMES.index("_Pres")]
+    return F, B
+
+
+def test_marginal_information_is_the_inverse_marginal_variance():
+    F = random_bin(np.random.default_rng(1))
+    covariance = np.linalg.inv(F[:len(FITTED), :len(FITTED)])
+    assert damping.marginal_information(F, NAMES) == pytest.approx(1 / covariance[1, 1], rel=1e-12)
+
+
+@pytest.mark.parametrize("seed", [2, 3, 4])
+def test_a_channel_with_the_prior_equals_the_joint_fit_that_shares_s_nl(seed):
+    rng = np.random.default_rng(seed)
+    bins = [random_bin(rng, scale) for scale in (1.0, 3.0, 0.5, 2.0)]
+    channel = 2
+    F, B = joint(bins, channel)
+    covariance = np.linalg.inv(F)
+    start = channel * len(PER_BIN)
+    dilations = [start + PER_BIN.index("aperp"), start + PER_BIN.index("apar")]
+    sigma_dv = np.sqrt(DV_WEIGHTS @ covariance[np.ix_(dilations, dilations)] @ DV_WEIGHTS)
+    response_dv = DV_WEIGHTS @ (covariance @ B)[dilations] / sigma_dv
+    rest = sum(damping.marginal_information(b, NAMES) for i, b in enumerate(bins) if i != channel)
+    t = tolerance(bins[channel], NAMES, rest)
+    assert t["sigma_dv"] == pytest.approx(sigma_dv, rel=1e-10)
+    assert t["response_dv"] == pytest.approx(response_dv, rel=1e-9)
+    weighted = target_tolerance(bins[channel], NAMES, "dv", damping_information=rest)
+    assert weighted["response"] == pytest.approx(response_dv, rel=1e-9)
+    # the survey information is additive, so the rest is the survey minus the channel
+    survey = {"information": sum(damping.marginal_information(b, NAMES) for b in bins)}
+    prior = damping.channel_prior(damping.marginal_information(bins[channel], NAMES), survey)
+    assert prior["prior_information"] == pytest.approx(rest, rel=1e-12)
+
+
+def test_no_prior_is_the_channel_alone_and_a_large_prior_fixes_s_nl():
+    F = random_bin(np.random.default_rng(5))
+    assert tolerance(F, NAMES, 0.0) == tolerance(F, NAMES)
+    keep = [p for p in FITTED if p != "s_NL"]
+    fixed = target_tolerance(F, NAMES, "dv", fitted=keep)
+    near = tolerance(F, NAMES, 1e12)
+    assert near["sigma_dv"] == pytest.approx(fixed["sigma"], rel=1e-8)
+    assert near["response_dv"] == pytest.approx(fixed["response"], rel=1e-6)
+
+
+def test_the_prior_never_loosens_the_distance_error():
+    F = random_bin(np.random.default_rng(6))
+    errors = [tolerance(F, NAMES, info)["sigma_dv"] for info in (0.0, 1.0, 10.0, 1e3)]
+    assert all(a >= b for a, b in pairwise(errors))
+
+
+@pytest.mark.parametrize("information", [-1.0, np.inf, np.nan])
+def test_an_invalid_prior_is_refused(information):
+    with pytest.raises(ValueError, match="prior"):
+        tolerance(random_bin(np.random.default_rng(7)), NAMES, information)
+
+
+def test_a_channel_cannot_hold_more_than_the_survey():
+    with pytest.raises(ValueError, match="survey bins must contain the channel"):
+        damping.channel_prior(2.0, {"information": 1.0})
+    with pytest.raises(ValueError):
+        damping.channel_prior(-1.0, {"information": 1.0})
+
+
+def test_the_survey_bins_are_the_overview_bins_and_contain_every_channel():
+    survey = damping.survey_bands()
+    assert len(survey) == 15 == len(overview.overview_bins())
+    assert [z for b in survey for z in (b.z_min, b.z_max)] == pytest.approx(
+        [z for edges in overview.overview_bins() for z in edges])
+    low, high = min(b.low_mhz for b in survey), max(b.high_mhz for b in survey)
+    assert all(low <= c.low_mhz and c.high_mhz <= high for c in channels())
+    with pytest.raises(ValueError, match="increase"):
+        damping.survey_bands((1.0, 0.9))
+
+
+def synthetic_backend(band, template, telescope):
+    """A known-answer backend: correlated blocks seeded by the band, so channel and survey bins differ."""
+    rng = np.random.default_rng(int(band.low_mhz * 1000) % 2**32)
+    return {"F": random_bin(rng, 1.0 + band.channel % 3), "names": NAMES, "z_center": band.z_center,
+            "normalization": None}
+
+
+def test_the_table_records_and_applies_the_survey_prior():
+    band = channels()[5]
+    survey = damping.survey_information(backend=synthetic_backend)
+    assert survey["information"] == pytest.approx(sum(b["information"] for b in survey["bins"]))
+    assert survey["sigma"] == pytest.approx(survey["information"] ** -0.5)
+    shared = row(band, backend=synthetic_backend)
+    alone = row(band, backend=synthetic_backend, damping="local")
+    F = synthetic_backend(band, None, "chime")["F"]
+    own = damping.marginal_information(F, NAMES)
+    assert shared["damping"]["channel_information"] == pytest.approx(own)
+    assert shared["damping_prior_information"] == pytest.approx(survey["information"] - own)
+    assert shared["response_dv"] == pytest.approx(tolerance(F, NAMES, survey["information"] - own)["response_dv"])
+    assert alone["damping"] == {"mode": "local", "prior_information": 0.0, "channel_information": own}
+    assert alone["response_dv"] == pytest.approx(tolerance(F, NAMES)["response_dv"])
+    t = build_table([band], workers=1, backend=synthetic_backend)
+    assert t["inputs"]["damping"]["mode"] == "survey"
+    assert t["inputs"]["damping"]["information"] == pytest.approx(survey["information"])
+    assert t["channels"][0]["response_dv"] == pytest.approx(shared["response_dv"])
+    assert build_table([band], workers=1, backend=synthetic_backend, damping="local")["inputs"]["damping"] == {
+        "mode": "local"}
+
+
+def test_an_unknown_damping_or_telescope_is_refused():
+    band = channels()[0]
+    with pytest.raises(ValueError, match="damping"):
+        row(band, backend=synthetic_backend, damping="shared")
+    with pytest.raises(ValueError, match="Overview bins"):
+        damping.survey_information("chord", backend=synthetic_backend)
+
+
+def test_on_chime_the_survey_holds_far_more_than_any_channel():
+    survey = damping.default_survey_information()
+    assert len(survey["bins"]) == 15 and survey["information"] > 0
+    r = row(channels()[18])   # channel 32
+    assert r["damping"]["mode"] == "survey"
+    # a 6 MHz slice is a small part of the survey's grip on s_NL
+    assert r["damping"]["channel_information"] < 0.05 * survey["information"]

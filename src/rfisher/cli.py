@@ -18,6 +18,8 @@ def main(argv=None):
     t.add_argument("--target", help="also give the tolerance on dv, aperp, apar or fs8")
     t.add_argument("--telescope", default="chime", help="telescope (default: chime)")
     t.add_argument("--backend", default="radiofisher", help="Fisher backend (default: radiofisher)")
+    t.add_argument("--damping", choices=("survey", "local"), default="survey",
+                   help="s_NL shared with the survey's Overview bins (default), or fitted on each channel alone")
     t.add_argument("--workers", type=int)
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
@@ -76,7 +78,7 @@ def main(argv=None):
         bands = [b for b in channels(band_file) if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
         table = build_table(bands, args.workers, template=template, target=args.target,
-                            telescope=args.telescope, backend=args.backend)
+                            telescope=args.telescope, backend=args.backend, damping=args.damping)
         for path in write_table(table, args.out):
             print(path)
     elif args.command == "overview":
