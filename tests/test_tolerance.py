@@ -101,6 +101,19 @@ def test_a_projection_from_another_fisher_code():
     assert supplied == embedded
 
 
+def test_another_fisher_code_needs_no_parameter_named_s_nl():
+    # a matrix whose parameters have other names: aperp, apar and a bias, each with sigma = 0.1
+    names = ["aperp", "apar", "bs8"]
+    F, B = np.eye(3) * 100.0, np.array([300.0, 150.0, 0.0])
+    result = target_tolerance(F, names, {"aperp": 2 / 3, "apar": 1 / 3}, fitted=names, bias_projection=B)
+    sigma = 0.1 * np.sqrt((DV_WEIGHTS ** 2).sum())
+    assert result["sigma"] == pytest.approx(sigma)
+    assert result["response"] == pytest.approx(DV_WEIGHTS @ [3.0, 1.5] / sigma)
+    # a prior on a damping the matrix does not hold is refused by name
+    with pytest.raises(ValueError, match="s_NL among the matrix names"):
+        target_tolerance(F, names, {"aperp": 1.0}, fitted=names, bias_projection=B, damping_information=1.0)
+
+
 def test_a_target_of_a_smaller_fitted_set():
     F = synthetic({"aperp": 5e4, "apar": 2.5e4})
     result = target_tolerance(F, NAMES, "aperp", fitted=("aperp", "apar"))

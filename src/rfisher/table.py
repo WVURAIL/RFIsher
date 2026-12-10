@@ -8,6 +8,7 @@ channel alone. A change to inputs.py, the residual model, or the quadrature
 requires a new table. A change of the detector's threshold words changes the
 kept strength compared with the table, so it does not require a new forecast.
 """
+import copy
 import csv
 import importlib.metadata
 import json
@@ -154,7 +155,7 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
                                                        if template is residual.unit_power else None),
                             "fitted": list(FITTED),
                             "damping": ({"mode": "local"} if survey is None else
-                                        {"mode": "survey", **{k: v for k, v in survey.items()}}),
+                                        {"mode": "survey", **copy.deepcopy(survey)}),
                             "tolerance_on": "D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par",
                             "quadrature": {"radial_order": forecast.RADIAL_ORDER,
                                             "angular_order": forecast.ANGULAR_ORDER,

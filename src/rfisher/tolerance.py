@@ -40,11 +40,20 @@ TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0},
 
 
 def with_damping_prior(F: np.ndarray, names, information: float) -> np.ndarray:
-    """A copy of F with a Gaussian prior of the given information (Mpc^-4) on s_NL."""
+    """A copy of F with a Gaussian prior of the given information (Mpc^-4) on s_NL.
+
+    Zero information returns the copy unchanged, so a matrix from another
+    Fisher code needs no parameter named s_NL.
+    """
     if not np.isfinite(information) or information < 0:
         raise ValueError("damping prior information must be finite and nonnegative")
     out = np.array(F, dtype=float, copy=True)
-    i = list(names).index("s_NL")
+    if information == 0:
+        return out
+    names = list(names)
+    if "s_NL" not in names:
+        raise ValueError("a damping prior needs the parameter s_NL among the matrix names")
+    i = names.index("s_NL")
     out[i, i] += information
     return out
 

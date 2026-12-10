@@ -96,6 +96,25 @@ def test_a_channel_cannot_hold_more_than_the_survey():
         damping.channel_prior(-1.0, {"information": 1.0})
 
 
+def test_a_survey_that_is_the_channel_leaves_no_prior():
+    # one bin, the channel itself: nothing is shared, and the row is that of the channel fitted alone
+    F = random_bin(np.random.default_rng(8))
+
+    def backend(band, template, telescope):
+        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None}
+    band = channels()[5]
+    survey = damping.survey_information(backend=backend, edges=(band.z_min, band.z_max))
+    shared, alone = row(band, backend=backend, damping=survey), row(band, backend=backend, damping="local")
+    assert shared["damping"]["prior_information"] == 0.0 and shared["damping"]["prior_sigma"] is None
+    for key in ("sigma_dv", "response_dv", "a_tol", "dilations", "condition"):
+        assert shared[key] == alone[key]
+    # roundoff either way is no prior; a channel that truly holds more than the survey is still refused
+    for own in (1.0 + 1e-13, 1.0 - 1e-13):
+        assert damping.channel_prior(own, {"information": 1.0})["prior_information"] == 0.0
+    with pytest.raises(ValueError, match="survey bins must contain the channel"):
+        damping.channel_prior(1.0 + 1e-6, {"information": 1.0})
+
+
 def test_the_survey_bins_are_the_overview_bins_and_contain_every_channel():
     survey = damping.survey_bands()
     assert len(survey) == 15 == len(overview.overview_bins())
@@ -119,6 +138,12 @@ def test_the_table_records_and_applies_the_survey_prior():
     survey = damping.survey_information(backend=synthetic_backend)
     assert survey["information"] == pytest.approx(sum(b["information"] for b in survey["bins"]))
     assert survey["sigma"] == pytest.approx(survey["information"] ** -0.5)
+    # each bin gives its marginal information: the inverse variance of s_NL in the bin's own fitted block
+    n, s_nl = len(FITTED), FITTED.index("s_NL")
+    by_bin = [1 / np.linalg.inv(synthetic_backend(b, None, "chime")["F"][:n, :n])[s_nl, s_nl]
+              for b in damping.survey_bands()]
+    assert [b["information"] for b in survey["bins"]] == pytest.approx(by_bin, rel=1e-12)
+    assert survey["information"] == pytest.approx(sum(by_bin), rel=1e-12)
     shared = row(band, backend=synthetic_backend)
     alone = row(band, backend=synthetic_backend, damping="local")
     F = synthetic_backend(band, None, "chime")["F"]
@@ -128,12 +153,37 @@ def test_the_table_records_and_applies_the_survey_prior():
     assert shared["response_dv"] == pytest.approx(tolerance(F, NAMES, survey["information"] - own)["response_dv"])
     assert alone["damping"] == {"mode": "local", "prior_information": 0.0, "channel_information": own}
     assert alone["response_dv"] == pytest.approx(tolerance(F, NAMES)["response_dv"])
+    # a target takes the same prior as the distance
+    prior = survey["information"] - own
+    targeted = row(band, backend=synthetic_backend, target="dv")["target"]
+    expected = target_tolerance(F, NAMES, "dv", damping_information=prior)
+    assert targeted["response"] == pytest.approx(expected["response"], rel=1e-12)
+    assert targeted["sigma"] == pytest.approx(expected["sigma"], rel=1e-12)
+    assert targeted["response"] != pytest.approx(target_tolerance(F, NAMES, "dv")["response"], rel=1e-6)
+    local_target = row(band, backend=synthetic_backend, target="dv", damping="local")["target"]
+    assert local_target["response"] == pytest.approx(target_tolerance(F, NAMES, "dv")["response"], rel=1e-12)
     t = build_table([band], workers=1, backend=synthetic_backend)
     assert t["inputs"]["damping"]["mode"] == "survey"
     assert t["inputs"]["damping"]["information"] == pytest.approx(survey["information"])
     assert t["channels"][0]["response_dv"] == pytest.approx(shared["response_dv"])
     assert build_table([band], workers=1, backend=synthetic_backend, damping="local")["inputs"]["damping"] == {
         "mode": "local"}
+    # the table holds its own copy of the survey: editing the table leaves the survey as it was
+    given = build_table([band], workers=1, backend=synthetic_backend, damping=survey)["inputs"]["damping"]
+    assert given["bins"] == survey["bins"] and given["bins"] is not survey["bins"]
+    given["bins"][0]["information"] = -1.0
+    given["z_edges"].clear()
+    assert survey["bins"][0]["information"] > 0 and len(survey["z_edges"]) == 16
+
+
+def test_a_survey_bin_without_positive_information_is_refused():
+    def backend(band, template, telescope):
+        out = synthetic_backend(band, template, telescope)
+        if band.channel == 3:   # the fourth survey bin: s_NL loses its information
+            out["F"][NAMES.index("s_NL"), NAMES.index("s_NL")] = -5.0
+        return out
+    with pytest.raises(ValueError, match="z = 1.1 to 1.2 holds no positive information"):
+        damping.survey_information(backend=backend)
 
 
 def test_an_unknown_damping_or_telescope_is_refused():

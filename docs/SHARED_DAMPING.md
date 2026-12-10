@@ -29,9 +29,10 @@ bins to share s_NL with. It is a fifth departure from the Overview, not on the l
 It matters because a white residual adds power at high k_parallel, where the damping rolls the signal off. A
 fit that omits the residual can explain that power by lowering the damping. One 6 MHz slice barely constrains
 s_NL, so on a channel fitted alone the damping can move far, and in the finite fits it reached its bound of
-zero on seven channels. In the Overview, and in any BAO analysis of the real survey, the other bins hold the
-damping in place, and one channel's residual cannot move it. The damping freedom changed the tolerances in
-both directions: it can absorb residual away from the distance, and through its correlations with the
+zero on seven channels. In the Overview, and in any BAO analysis of the real survey, the other bins hold about
+98% of the information on the damping, and one channel's residual moves it 46 to 56 times less than on the
+channel fitted alone (the survey's information over the channel's). The damping freedom changed the tolerances
+in both directions: it can absorb residual away from the distance, and through its correlations with the
 dilations it can also add to the distance shift.
 
 ## What changes
@@ -43,7 +44,9 @@ on s_NL with every per-bin parameter marginalized is the sum over bins of each b
 
 A channel fitted jointly with the rest of the survey gives exactly the same estimates, errors and first-order
 bias as the channel alone with a Gaussian prior on s_NL of information I_rest, the survey's information without
-the channel. `tests/test_damping.py` checks this identity against the joint matrix.
+the channel. `tests/test_damping.py` checks this identity against the joint matrix. The identity is for a
+residual in that channel alone: the per-channel tolerance assumes the other channels are clean, and residuals in
+several channels at once also shift each other's distances through the shared s_NL.
 
 - `damping.survey_information()` forecasts the Overview's 15 bins with the channel forecast's own backend,
   cosmology and baselines, and sums I_b. With the adopted inputs, I_survey = 20.3 Mpc^-4, an error of 0.22 Mpc^2
@@ -103,7 +106,7 @@ near-cancellation, which is where the finite fits decide the limit.
 Everything downstream of the tolerances, in order:
 
 1. The table, on the analysis machine, so that its provenance names a commit: `rfisher table --out <dir>`. The
-   shipped `channel_table.json` was built from this change with a working-tree commit.
+   provenance of the shipped `channel_table.json` names commit 0025fa4 of this change.
 2. The finite fits that set the power limits (`data/assembly/channel_limits.json` in the dissertation): build
    each `FiniteBAOModel` with `damping_information=row["damping_prior_information"]` and run the same search
    (one error, a bound, or a_tol, less 10%). b_c at the limit (Table A.6) comes from the same fits.
