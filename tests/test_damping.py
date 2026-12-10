@@ -119,6 +119,12 @@ def test_the_table_records_and_applies_the_survey_prior():
     survey = damping.survey_information(backend=synthetic_backend)
     assert survey["information"] == pytest.approx(sum(b["information"] for b in survey["bins"]))
     assert survey["sigma"] == pytest.approx(survey["information"] ** -0.5)
+    # each bin gives its marginal information: the inverse variance of s_NL in the bin's own fitted block
+    n, s_nl = len(FITTED), FITTED.index("s_NL")
+    by_bin = [1 / np.linalg.inv(synthetic_backend(b, None, "chime")["F"][:n, :n])[s_nl, s_nl]
+              for b in damping.survey_bands()]
+    assert [b["information"] for b in survey["bins"]] == pytest.approx(by_bin, rel=1e-12)
+    assert survey["information"] == pytest.approx(sum(by_bin), rel=1e-12)
     shared = row(band, backend=synthetic_backend)
     alone = row(band, backend=synthetic_backend, damping="local")
     F = synthetic_backend(band, None, "chime")["F"]
@@ -128,6 +134,15 @@ def test_the_table_records_and_applies_the_survey_prior():
     assert shared["response_dv"] == pytest.approx(tolerance(F, NAMES, survey["information"] - own)["response_dv"])
     assert alone["damping"] == {"mode": "local", "prior_information": 0.0, "channel_information": own}
     assert alone["response_dv"] == pytest.approx(tolerance(F, NAMES)["response_dv"])
+    # a target takes the same prior as the distance
+    prior = survey["information"] - own
+    targeted = row(band, backend=synthetic_backend, target="dv")["target"]
+    expected = target_tolerance(F, NAMES, "dv", damping_information=prior)
+    assert targeted["response"] == pytest.approx(expected["response"], rel=1e-12)
+    assert targeted["sigma"] == pytest.approx(expected["sigma"], rel=1e-12)
+    assert targeted["response"] != pytest.approx(target_tolerance(F, NAMES, "dv")["response"], rel=1e-6)
+    local_target = row(band, backend=synthetic_backend, target="dv", damping="local")["target"]
+    assert local_target["response"] == pytest.approx(target_tolerance(F, NAMES, "dv")["response"], rel=1e-12)
     t = build_table([band], workers=1, backend=synthetic_backend)
     assert t["inputs"]["damping"]["mode"] == "survey"
     assert t["inputs"]["damping"]["information"] == pytest.approx(survey["information"])
