@@ -96,6 +96,25 @@ def test_a_channel_cannot_hold_more_than_the_survey():
         damping.channel_prior(-1.0, {"information": 1.0})
 
 
+def test_a_survey_that_is_the_channel_leaves_no_prior():
+    # one bin, the channel itself: nothing is shared, and the row is that of the channel fitted alone
+    F = random_bin(np.random.default_rng(8))
+
+    def backend(band, template, telescope):
+        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None}
+    band = channels()[5]
+    survey = damping.survey_information(backend=backend, edges=(band.z_min, band.z_max))
+    shared, alone = row(band, backend=backend, damping=survey), row(band, backend=backend, damping="local")
+    assert shared["damping"]["prior_information"] == 0.0 and shared["damping"]["prior_sigma"] is None
+    for key in ("sigma_dv", "response_dv", "a_tol", "dilations", "condition"):
+        assert shared[key] == alone[key]
+    # roundoff either way is no prior; a channel that truly holds more than the survey is still refused
+    for own in (1.0 + 1e-13, 1.0 - 1e-13):
+        assert damping.channel_prior(own, {"information": 1.0})["prior_information"] == 0.0
+    with pytest.raises(ValueError, match="survey bins must contain the channel"):
+        damping.channel_prior(1.0 + 1e-6, {"information": 1.0})
+
+
 def test_the_survey_bins_are_the_overview_bins_and_contain_every_channel():
     survey = damping.survey_bands()
     assert len(survey) == 15 == len(overview.overview_bins())
