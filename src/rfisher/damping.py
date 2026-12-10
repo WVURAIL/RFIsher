@@ -88,8 +88,12 @@ def survey_information(telescope: str = inputs.DEFAULT_TELESCOPE, backend=foreca
     bins = []
     for band in survey_bands(edges):
         b = fisher(band, residual.unit_power, telescope)
+        information = marginal_information(b["F"], b["names"])
+        if information <= 0:
+            raise ValueError(f"the survey bin z = {band.z_min:.4g} to {band.z_max:.4g} holds no positive "
+                             "information on s_NL")
         bins.append({"z_min": band.z_min, "z_max": band.z_max, "low_mhz": band.low_mhz,
-                     "high_mhz": band.high_mhz, "information": marginal_information(b["F"], b["names"])})
+                     "high_mhz": band.high_mhz, "information": information})
     total = float(sum(b["information"] for b in bins))
     if total <= 0:
         raise ValueError("the survey holds no information on s_NL")

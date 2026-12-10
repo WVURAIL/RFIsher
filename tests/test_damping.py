@@ -151,6 +151,16 @@ def test_the_table_records_and_applies_the_survey_prior():
         "mode": "local"}
 
 
+def test_a_survey_bin_without_positive_information_is_refused():
+    def backend(band, template, telescope):
+        out = synthetic_backend(band, template, telescope)
+        if band.channel == 3:   # the fourth survey bin: s_NL loses its information
+            out["F"][NAMES.index("s_NL"), NAMES.index("s_NL")] = -5.0
+        return out
+    with pytest.raises(ValueError, match="z = 1.1 to 1.2 holds no positive information"):
+        damping.survey_information(backend=backend)
+
+
 def test_an_unknown_damping_or_telescope_is_refused():
     band = channels()[0]
     with pytest.raises(ValueError, match="damping"):
