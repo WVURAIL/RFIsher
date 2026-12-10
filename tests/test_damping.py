@@ -168,6 +168,12 @@ def test_the_table_records_and_applies_the_survey_prior():
     assert t["channels"][0]["response_dv"] == pytest.approx(shared["response_dv"])
     assert build_table([band], workers=1, backend=synthetic_backend, damping="local")["inputs"]["damping"] == {
         "mode": "local"}
+    # the table holds its own copy of the survey: editing the table leaves the survey as it was
+    given = build_table([band], workers=1, backend=synthetic_backend, damping=survey)["inputs"]["damping"]
+    assert given["bins"] == survey["bins"] and given["bins"] is not survey["bins"]
+    given["bins"][0]["information"] = -1.0
+    given["z_edges"].clear()
+    assert survey["bins"][0]["information"] > 0 and len(survey["z_edges"]) == 16
 
 
 def test_a_survey_bin_without_positive_information_is_refused():
