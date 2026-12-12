@@ -141,6 +141,18 @@ def test_local_exact_hessian_matches_gradient_difference(model):
     assert np.max(np.abs((numeric - H) / np.outer(scale, scale))) < 1e-3
 
 
+def test_the_fit_matches_first_order_at_a_small_strength(model):
+    """The real optimizer, not a replaced one: at 1e-4 of the tolerance the fit is the linear shift."""
+    m, _ = model
+    strength = 1e-4 * m.a_tol
+    first_order = -strength * (2 * m.linear_shift[2] + m.linear_shift[3]) / 3
+    # a_tol is the strength that moves log D_V by one standard error in first order
+    assert abs(first_order) == pytest.approx(1e-4 * m.sigma_dv, rel=1e-12)
+    fit = m.fit(strength)
+    assert fit["optimizer_success"] and fit["active_bounds"] == []
+    assert fit["log_dv_shift"] == pytest.approx(first_order, rel=5e-3)
+
+
 def test_scaled_boundary_roundoff_stays_in_physical_domain(model, monkeypatch):
     """The channel-30 damping bound reconstructed as -7e-15 before clipping."""
     from types import SimpleNamespace

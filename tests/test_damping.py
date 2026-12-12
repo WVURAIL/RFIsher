@@ -4,7 +4,7 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from rfisher import damping, overview
+from rfisher import damping, overview, read_table
 from rfisher.bands import channels
 from rfisher.table import build_table, row
 from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
@@ -197,6 +197,8 @@ def test_an_unknown_damping_or_telescope_is_refused():
 def test_on_chime_the_survey_holds_far_more_than_any_channel():
     survey = damping.default_survey_information()
     assert len(survey["bins"]) == 15 and survey["information"] > 0
+    # the prior of every row of the shipped table
+    assert survey["information"] == pytest.approx(read_table()["inputs"]["damping"]["information"], rel=1e-9)
     r = row(channels()[18])   # channel 32
     assert r["damping"]["mode"] == "survey"
     # a 6 MHz slice is a small part of the survey's grip on s_NL
