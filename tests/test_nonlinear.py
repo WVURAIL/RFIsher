@@ -223,3 +223,60 @@ def test_an_invalid_damping_prior_is_refused(model, information):
     m, _ = model
     with pytest.raises(ValueError, match="damping_information"):
         dataclasses.replace(m, damping_information=information)
+
+
+def test_the_fit_records_its_shift_curvature_and_newton_step_at_full_precision(model):
+    import dataclasses
+    m, _ = model
+    mo = dataclasses.replace(m, orders=(4, 8))
+    strength = 1e-2 * m.a_tol
+    fit = mo.fit(strength)
+    assert fit["orders"] == [4, 8]
+    assert fit["dv_shift_over_sigma"] == fit["log_dv_shift"] / mo.sigma_dv   # unrounded
+    H = mo.curvature(np.array(fit["theta"]), strength)
+    delta = -np.linalg.solve(H, np.array(fit["gradient"]))
+    assert fit["newton_step"] == delta.tolist()
+    assert fit["edm"] == pytest.approx(-np.array(fit["gradient"]) @ delta / 2, rel=1e-12)
+    assert fit["minimum_scaled_curvature_eigenvalue"] > 0 and abs(fit["newton_step_dv_over_sigma"]) < 1e-3
+    assert m.fit(strength)["orders"] is None
+
+
+def test_the_model_owns_its_arrays(model):
+    import dataclasses
+    m, _ = model
+    k = m.k.copy()
+    copy_ = dataclasses.replace(m, k=k)
+    k[:] = 0.5   # the caller's array changes; the model keeps its own
+    assert np.array_equal(copy_.k, m.k)
+    with pytest.raises(ValueError, match="read-only"):
+        m.k[0] = 1.0
+    with pytest.raises(ValueError, match="read-only"):
+        m.derivatives[0, 0] = 1.0
+
+
+@pytest.mark.parametrize("field, value, message", [
+    ("weight", np.ones(1), "one length"),
+    ("derivatives", np.ones((3, 6)), "derivatives"),
+    ("template_k", None, "strictly increasing"),
+    ("mu", None, "real"),
+])
+def test_inconsistent_model_arrays_are_refused(model, field, value, message):
+    import dataclasses
+    m, _ = model
+    if field == "template_k":
+        value = m.template_k[::-1].copy()
+    if field == "mu":
+        value = m.mu + 1j
+    with pytest.raises(ValueError, match=message):
+        dataclasses.replace(m, **{field: value})
+
+
+def test_every_method_refuses_a_negative_strength(model):
+    m, _ = model
+    for method in (m.objective, m.curvature):
+        with pytest.raises(ValueError, match="strength"):
+            method(m.theta0, -1.0)
+    with pytest.raises(ValueError, match="strength"):
+        m.fit(-1.0)
+    with pytest.raises(ValueError, match="start"):
+        m.fit(1e-12, start=m.theta0[:5])

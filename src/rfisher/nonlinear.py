@@ -9,8 +9,16 @@ coordinate s_NL is the damping variance in Mpc squared.
 damping_information is a Gaussian prior on s_NL (Mpc^-4), the rest of the
 survey's information on the damping it shares with the channel
 (damping.py, and the damping_prior_information of a table row). It adds
-I (s - s0)^2 / 2 to the objective and I to the Fisher matrix. Zero fits s_NL
-on the channel alone.
+I (s - s0)^2 / 2 to the objective, I (s - s0) to its gradient, and I to the
+curvature and the Fisher matrix. Zero fits s_NL on the channel alone.
+
+The model copies the arrays it is given and keeps them read-only, so the
+Fisher matrix and linear shift computed at construction stay those of its
+arrays. orders, when given, records the quadrature orders that made the
+arrays. A fit returns the fitted shift at full precision with its
+objective, curvature and Newton step; it is one start, and solver success
+alone does not establish a minimum (compare starts and check the curvature
+and Newton step, as the study driver does).
 """
 
 from __future__ import annotations
@@ -33,12 +41,6 @@ DILATION_FLAGS = {
 }
 
 
-
-
-
-
-
-
 def check_conventions(prepared):
     c, e = prepared["cosmo"], prepared["expt"]
     if any(e["use"].get(k) != v for k, v in DILATION_FLAGS.items()):
@@ -50,6 +52,23 @@ def check_conventions(prepared):
     return np.array(
         [c["A"], c["sigma_nl"] ** 2, 1.0, 1.0, c["f"] * c["D"] * c["sigma_8"], c["bHI"] * c["D"] * c["sigma_8"]]
     )
+
+
+def _owned(values, name):
+    """A read-only float copy of a real, finite array."""
+    raw = np.asarray(values)
+    if isinstance(values, np.ma.MaskedArray) or np.iscomplexobj(raw):
+        raise ValueError(f"{name} must be a real, unmasked array")
+    out = np.array(raw, dtype=float, copy=True)
+    if not np.isfinite(out).all():
+        raise ValueError(f"{name} must be finite")
+    out.flags.writeable = False
+    return out
+
+
+def _strength(strength):
+    if not np.isfinite(strength) or strength < 0:
+        raise ValueError("residual strength must be finite and nonnegative")
 
 
 @dataclass
@@ -64,10 +83,27 @@ class FiniteBAOModel:
     template_k: np.ndarray
     template_f: np.ndarray
     damping_information: float = 0.0
+    orders: tuple | None = None
 
     def __post_init__(self):
         if not np.isfinite(self.damping_information) or self.damping_information < 0:
             raise ValueError("damping_information must be finite and nonnegative")
+        for name in ("k", "mu", "weight", "signal_fraction", "residual_fraction", "derivatives", "theta0",
+                     "template_k", "template_f"):
+            setattr(self, name, _owned(getattr(self, name), name))
+        n = self.k.shape
+        if self.k.ndim != 1 or not n[0] or any(getattr(self, a).shape != n for a in
+                                                ("mu", "weight", "signal_fraction", "residual_fraction")):
+            raise ValueError("k, mu, weight, signal_fraction and residual_fraction must be 1-D of one length")
+        if self.derivatives.shape != (n[0], len(PARAMETERS)) or self.theta0.shape != (len(PARAMETERS),):
+            raise ValueError(f"derivatives must be (modes, {len(PARAMETERS)}) and theta0 ({len(PARAMETERS)},)")
+        if np.any(np.abs(self.mu) > 1) or np.any(self.k < 0) or np.any(self.weight < 0):
+            raise ValueError("modes need k >= 0, |mu| <= 1 and nonnegative weights")
+        if (self.template_k.ndim != 1 or self.template_k.shape != self.template_f.shape
+                or self.template_k.size < 2 or np.any(np.diff(self.template_k) <= 0)):
+            raise ValueError("the BAO template needs strictly increasing knots, one value per knot")
+        if self.orders is not None:
+            self.orders = tuple(int(o) for o in self.orders)
         self.mu2 = self.mu**2
         self.kmu2 = self.k**2 * self.mu2
         self.fid_wiggle = np.interp(self.k, self.template_k, self.template_f, left=0.0, right=0.0)
@@ -135,8 +171,7 @@ class FiniteBAOModel:
 
     def objective(self, theta, strength):
         """Expected Gaussian NLL difference and its exact finite-model gradient."""
-        if not np.isfinite(strength) or strength < 0:
-            raise ValueError("residual strength must be finite and nonnegative")
+        _strength(strength)
         ratio, ratio_jac = self.signal_ratio(theta, jacobian=True)
         t = self.signal_fraction * (ratio - 1.0)
         eps = strength * self.residual_fraction
@@ -158,6 +193,8 @@ class FiniteBAOModel:
 
     def curvature(self, theta, strength):
         """Local exact Hessian of the quadrature objective between template knots."""
+        _strength(strength)
+        ratio = self.signal_ratio(theta)   # with the same domain checks as the objective
         A, _s, ap, ar, fs, bs = np.asarray(theta, float)
         rsd = bs + fs * self.mu2
         if np.any(rsd <= 0):
@@ -175,7 +212,6 @@ class FiniteBAOModel:
         logj = np.array(
             [wiggle / bao, -self.kmu2, A * slope * kp / bao, A * slope * kr / bao, 2 * self.mu2 / rsd, 2 / rsd]
         ).T
-        ratio = self.signal_ratio(theta)
         sf = self.signal_fraction * ratio
         t = self.signal_fraction * (ratio - 1)
         eps = strength * self.residual_fraction
@@ -233,7 +269,11 @@ class FiniteBAOModel:
         }
 
     def fit(self, strength, start=None, maxiter=600):
+        """Fit at one strength from one start (the fiducial by default)."""
+        _strength(strength)
         start = self.theta0.copy() if start is None else np.asarray(start, float)
+        if start.shape != self.theta0.shape or not np.isfinite(start).all():
+            raise ValueError(f"start must be {len(PARAMETERS)} finite parameters")
         bounds = self.domain()
         scaled_bounds = [
             ((lo - self.theta0[i]) / self.scale[i], None if hi is None else (hi - self.theta0[i]) / self.scale[i])
@@ -271,11 +311,14 @@ class FiniteBAOModel:
             or (hi is not None and hi - theta[i] <= 1e-7 * max(1.0, abs(theta[i])))
         ]
         logdv = -(2 * np.log(theta[2]) + np.log(theta[3])) / 3
+        local = self.newton_step(theta, strength, gradient)
         return {
             "strength": float(strength),
             "theta": theta.tolist(),
             "shift": (theta - self.theta0).tolist(),
             "log_dv_shift": float(logdv),
+            "dv_shift_over_sigma": float(logdv / self.sigma_dv),
+            "orders": None if self.orders is None else list(self.orders),
             "fractional_dv_shift": float(np.expm1(logdv)),
             "objective": value,
             "optimizer_success": bool(fitted.success),
@@ -289,4 +332,31 @@ class FiniteBAOModel:
                 np.linalg.norm(np.linalg.solve(np.linalg.cholesky(self.fisher), gradient))
             ),
             "shift_minus_fisher_in_sigma": ((theta - self.theta0 - strength * self.linear_shift) / self.scale).tolist(),
+            **local,
         }
+
+    def newton_step(self, theta, strength, gradient=None) -> dict:
+        """The curvature at theta and the Newton step -H^-1 g to the local minimum.
+
+        minimum_scaled_curvature_eigenvalue is the smallest eigenvalue of H in units of the clean errors.
+        The step is given only where H is positive definite; newton_step_dv_over_sigma is its move of
+        ln D_V over the clean error and edm = g^T H^-1 g / 2. All None at the zero-signal boundary, where
+        the curvature is not defined.
+        """
+        theta = np.asarray(theta, float)
+        none = {"minimum_scaled_curvature_eigenvalue": None, "newton_step": None,
+                "newton_step_dv_over_sigma": None, "edm": None}
+        try:
+            H = self.curvature(theta, strength)
+        except ValueError:
+            return none
+        if gradient is None:
+            gradient = self.objective(theta, strength)[1]
+        out = dict(none, minimum_scaled_curvature_eigenvalue=float(
+            np.linalg.eigvalsh(H * np.outer(self.scale, self.scale)).min()))
+        if out["minimum_scaled_curvature_eigenvalue"] > 0:
+            delta = -np.linalg.solve(H, gradient)
+            step_dv = -(2 * delta[2] / theta[2] + delta[3] / theta[3]) / 3
+            out.update(newton_step=delta.tolist(), newton_step_dv_over_sigma=float(step_dv / self.sigma_dv),
+                       edm=float(-gradient @ delta / 2))
+        return out
