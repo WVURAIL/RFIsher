@@ -27,20 +27,11 @@ NSAMP_U = 1500
 
 
 def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
-    """
-    Calculate the first derivative of the fbao(k) function.
+    """Return the derivative dfbao/dk [Mpc], interpolated linearly on the k grid.
 
-    Parameters
-    ----------
-
-    fbao : function
-        Callable function (usually an interpolation fn.) for fbao(k).
-
-    kgrid : array_like
-        Array of k values on which the integral will be computed.
-
-    kref : array_like, size 2
-        k range for which f_bao(k) was defined.
+    ``fbao`` is the template interpolant, ``kgrid`` the k values [Mpc^-1] of
+    the integration and ``kref`` the k range [Mpc^-1] on which fbao(k) was
+    defined. The derivative is zero past the ends of the grid.
     """
     # Calculate dfbao/dk using central difference technique
     # (Sets lowest-k values to zero since P(k) not defined there)
@@ -59,8 +50,8 @@ def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
             dfbao_dk[next_index] = 0.
 
     # Interpolate
-    idfbao_dk = scipy.interpolate.interp1d( kgrid, dfbao_dk, kind='linear',
-                                            bounds_error=False, fill_value=0. )
+    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind='linear',
+                                           bounds_error=False, fill_value=0.)
     return idfbao_dk
 
 
@@ -68,24 +59,19 @@ def grids(kmin=1e-7, kmax=1.0):
     """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
     if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
         raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
-    ugrid = np.linspace(-1., 1., NSAMP_U) # N.B. Order of integ. limits is correct
+    ugrid = np.linspace(-1., 1., NSAMP_U)  # N.B. Order of integ. limits is correct
     kgrid = np.logspace(np.log10(kmin), np.log10(kmax), NSAMP_K)
     return kgrid, ugrid
 
 
 def integrate_grid(integrand, kgrid, ugrid):
-    """
-    Integrate over a 2D grid of sample points using the Simpson rule.
-    """
+    """Integrate samples on the (mu, k) grid with the Simpson rule, mu first."""
     Ik = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
     return scipy.integrate.simpson(Ik, x=kgrid)
 
 
 def integrate_fisher_elements(derivs, kgrid, ugrid):
-    """
-    Construct a Fisher matrix by performing the integrals for each element and
-    populating a matrix with the results.
-    """
+    """Fisher matrix from the integrand rows, one Simpson integral per element."""
     Nparams = len(derivs)
     K = np.asarray(kgrid)[None, :]
 
@@ -98,10 +84,10 @@ def integrate_fisher_elements(derivs, kgrid, ugrid):
 
 
 def fisher(zmin, zmax, cosmo, expt, cosmo_fns, kmin=1e-7, kmax=1.0):
-    """
-    Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
+    """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
-    The arguments are those of baofisher.prepare_bin, with the k range of the grid.
+    The arguments are those of baofisher.prepare_bin, with the k range of the
+    grid [Mpc^-1].
 
     Returns (F, paramnames).
     """

@@ -182,7 +182,8 @@ def test_brightness_temperature_follows_the_dark_energy_model():
     assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, rf.chime.cosmo))
     # LambdaCDM keeps the earlier expression to the last bit
     om, ol = rf.chime.cosmo["omega_M_0"], rf.chime.cosmo["omega_lambda_0"]
-    flat = 188 * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2. / np.sqrt(om * (1 + z) ** 3. + (1 - om - ol) * (1 + z) ** 2. + ol)
+    flat = (188 * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.
+            / np.sqrt(om * (1 + z) ** 3. + (1 - om - ol) * (1 + z) ** 2. + ol))
     np.testing.assert_array_equal(bf.Tb(z, rf.chime.cosmo), flat)
 
 
@@ -197,7 +198,8 @@ def test_the_reference_grid_takes_the_grid_derivative(inputs, monkeypatch):
     """reference_grid.fisher replaces the direct derivative with the one interpolated on its k grid."""
     cosmo, expt, fns = inputs
     seen = {}
-    monkeypatch.setattr(reference_grid, "fisher_integrands", lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
+    monkeypatch.setattr(reference_grid, "fisher_integrands",
+                        lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
     reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
     kgrid, _ = reference_grid.grids()
     k = np.array([.01, .03, .075, .15])

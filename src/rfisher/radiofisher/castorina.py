@@ -1,7 +1,6 @@
 # Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""
-HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
+"""HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
 
 The bias follows their Equations (4) to (7) with alpha = 1 and
 M_min = 5e9 Msun/h, the value that fits the DLA bias at z = 2.3. The table

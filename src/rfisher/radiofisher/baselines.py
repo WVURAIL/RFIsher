@@ -84,4 +84,3 @@ def build(path) -> Path:
     path = Path(path)
     np.savetxt(path, np.c_[x, density(x, inter_only=True)])
     return path
-
