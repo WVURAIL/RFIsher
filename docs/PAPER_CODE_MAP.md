@@ -15,5 +15,21 @@ bias has the opposite sign to response_dv. The tolerance uses its magnitude.
 The residual is additive covariance power. Noise, baseline density, the
 foreground mode limit, and nonlinear scale belong to the clean forecast.
 The integration grid is not a physical sample count.
-The table uses 8,760 retained hours. Retaining fraction kappa costs 1/kappa
-reference exposures.
+The table uses 8,760 retained hours. Keeping a fraction kappa of the data
+needs 1/kappa of that time for the same clean errors; a kept residual that
+grows the error is costed downstream, not here.
+
+The table ends at the local first-order tolerance a_tol. The power limits of
+the dissertation (a finite fit at the limiting power, and a tolerance shared
+among the channels of a redshift bin) and everything after them are computed
+by its scripts from this package's rows and its `nonlinear` module.
+
+## Figures in docs/figures
+
+| File | Drawn by | Status |
+|---|---|---|
+| overview_reference.png | `rfisher overview` (`figures.overview_figure`) | current: the command redraws it |
+| overview_cosmology.png | `figures.py` before 543633b (generator removed) | archival: the 6 MHz forecast in Planck 2018 and in cmbspa2026, kept as drawn on 2026-10-23; no current command draws it |
+
+The channel plates and the summary are drawn from a table by `rfisher figures`
+and are not kept in the repository.

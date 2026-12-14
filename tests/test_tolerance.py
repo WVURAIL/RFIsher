@@ -131,3 +131,45 @@ def test_a_target_without_a_residual_is_refused():
     F = synthetic({"aperp": 1.0})[np.ix_(keep, keep)]
     with pytest.raises(ValueError, match="residual"):
         target_tolerance(F, [NAMES[i] for i in keep], "dv")
+
+
+@pytest.mark.parametrize("scale", [1e-200, 1e-100, 1e-12, 1.0, 1e12, 1e100, 1e200])
+def test_a_target_does_not_depend_on_the_size_of_its_weights(scale):
+    F = synthetic({"aperp": 5e4, "apar": 2.5e4})
+    unit = target_tolerance(F, NAMES, {"aperp": 2.0, "apar": 1.0})
+    scaled = target_tolerance(F, NAMES, {"aperp": 2.0 * scale, "apar": scale})
+    assert scaled["response"] == pytest.approx(unit["response"], rel=1e-14)
+    assert scaled["a_tol"] == pytest.approx(unit["a_tol"], rel=1e-14)
+    assert scaled["sigma"] == pytest.approx(scale * unit["sigma"], rel=1e-14)
+
+
+def test_the_distance_target_is_projected_unscaled():
+    # the power-of-two scaling is exact: the dv target equals the D_V tolerance bit for bit
+    F = synthetic({"aperp": 5e4, "apar": 2.5e4, "fs8": 3.0})
+    assert target_tolerance(F, NAMES, {"aperp": 1.0})["response"] == target_tolerance(F, NAMES, {"aperp": 4.0})["response"]
+    assert target_tolerance(F, NAMES, "dv")["response"] == tolerance(F, NAMES)["response_dv"]
+
+
+@pytest.mark.parametrize("weights", [{"aperp": 0.0}, {"aperp": 0.0, "apar": 0.0}, {"aperp": float("nan")}])
+def test_a_target_without_a_finite_nonzero_weight_is_refused(weights):
+    with pytest.raises(ValueError, match="weight"):
+        target_tolerance(synthetic({"aperp": 1.0}), NAMES, weights)
+
+
+def test_complex_masked_or_misshapen_input_is_refused_before_conversion():
+    F = synthetic({"aperp": 5e4, "apar": 2.5e4})
+    with pytest.raises(ValueError, match="real"):
+        tolerance(F + 1e-3j, NAMES)
+    with pytest.raises(TypeError, match="masked"):
+        tolerance(np.ma.masked_array(F, mask=np.eye(len(NAMES), dtype=bool)), NAMES)
+    with pytest.raises(ValueError, match="shape"):
+        tolerance(F[:-1, :-1], NAMES)
+    with pytest.raises(ValueError, match="repeat"):
+        tolerance(F, NAMES[:-1] + ["A"])
+    keep = [i for i, n in enumerate(NAMES) if n != "_Pres"]
+    clean, names = F[np.ix_(keep, keep)], [NAMES[i] for i in keep]
+    B = F[keep, NAMES.index("_Pres")]
+    with pytest.raises(ValueError, match="real"):
+        target_tolerance(clean, names, "dv", bias_projection=B + 1j)
+    with pytest.raises(TypeError, match="masked"):
+        target_tolerance(clean, names, "dv", bias_projection=np.ma.masked_array(B, mask=B == 0))

@@ -82,6 +82,8 @@ jobs:
               assert abs(r["sigma_dv"] / s["sigma_dv"] - 1) < 1e-5, (r["channel"], r["sigma_dv"], s["sigma_dv"])
               scale = max(abs(v) for v in s["dilations"]["response"])
               assert abs(r["response_dv"] - s["response_dv"]) <= 1e-4 * scale, (r["channel"], r["response_dv"], s["response_dv"])
+              # the tolerance of each fresh row, as written and read back, is the reciprocal of its response
+              assert abs(r["a_tol"] * abs(r["response_dv"]) - 1) <= 1e-15, (r["channel"], r["a_tol"], r["response_dv"])
           print("rebuilt", sorted(r["channel"] for r in fresh["channels"]))
           PY
 
@@ -105,4 +107,4 @@ jobs:
           cd /tmp
           /tmp/rfisher-wheel-smoke/bin/python -m pip check
           /tmp/rfisher-wheel-smoke/bin/rfisher --help > /dev/null
-          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; assert rfisher.__version__ == '1.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; assert rfisher.__version__ == '1.2.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"

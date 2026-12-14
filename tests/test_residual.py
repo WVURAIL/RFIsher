@@ -109,3 +109,67 @@ def test_templates_load_by_name():
             residual.load_template(spec)
     with pytest.raises(TypeError):
         residual.load_template("rfisher.residual:MODEL")
+
+
+def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch):
+    from radiofisher import baofisher as rf
+    from radiofisher import instrument
+    from scipy.interpolate import interp1d
+
+    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
+    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (.2, 1.))
+    c = {"r": 2*np.pi, "rnu": 3., "z": 0.}
+    e = {"nu_line": 1., "n(x)": interp1d([0, 1], [1, 1], bounds_error=False, fill_value=1e-200)}
+    capped = residual.normalization(c, e, k_range=(0.0, 0.5))["mode_volume"]
+    # k_par > kfg = 0.2 and |k| < 0.5 (not knl = 1): int q (sqrt(0.5^2 - q^2) - 0.2) dq over 0 < q < sqrt(0.5^2 - 0.2^2)
+    expected = c["r"]**2*c["rnu"]*((0.5**3 - 0.2**3)/3 - 0.2*(0.5**2 - 0.2**2)/2)/(2*np.pi**2)
+    assert capped == pytest.approx(expected, rel=1e-12)
+    assert residual.normalization(c, e, k_range=(0.0, 2.0)) == residual.normalization(c, e)
+    with pytest.raises(ValueError, match="foreground cut"):
+        residual.normalization(c, e, k_range=(0.3, 2.0))
+
+
+def narrow_shell(k, mu, cn, cs):
+    """Unit power only for 0.19917 < k < 0.19924 Mpc^-1, narrower than the radial node spacing."""
+    return ((k > 0.19917) & (k < 0.19924)) * residual.unit_power(k, mu, cn, cs)
+
+
+def declared_shell(k, mu, cn, cs):
+    return narrow_shell(k, mu, cn, cs)
+
+
+declared_shell.k_breaks = (0.19917, 0.19924)
+declared_shell.model = "shell 0.19917 < k < 0.19924 Mpc^-1"
+
+
+@pytest.mark.parametrize("orders", [(2, 4), (4, 8), (8, 16)])
+def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
+    p_missed, p = forecast.prepare(channel(29), template=narrow_shell), forecast.prepare(channel(29), template=declared_shell)
+    volume = {}
+    for name, q in (("missed", p_missed), ("declared", p)):
+        volume[name] = 0.0
+        for k, mu, w in forecast.quadrature_segments(q, *orders):
+            assert mu.min() >= 0 and mu.max() <= 1   # the template only ever sees |mu|
+            volume[name] += np.dot(w, q["expt"]["P_res"](k, mu, 0, 0))
+    # 2 int k^2 dk over the shell, the full mu range doubled: exact for a polynomial with the edges as breakpoints
+    assert volume["declared"] == pytest.approx(2 * (0.19924**3 - 0.19917**3) / 3, rel=1e-12)
+    assert volume["missed"] == 0.0
+
+
+def test_a_narrow_shell_with_breakpoints_has_a_tolerance():
+    # without them every node misses the shell (test above), the response is zero and the row unbounded
+    from rfisher import table
+    r = table.row(channel(29), template=declared_shell, damping="local")
+    assert r["a_tol"] == pytest.approx(1.66386e-7, rel=1e-5)   # as the review found with both edges inserted
+    assert r["residual"]["model"] == declared_shell.model
+    assert r["declaration"]["support"]["k_breaks"] == [0.19917, 0.19924]
+
+
+def test_a_template_that_cannot_be_named_is_refused():
+    with pytest.raises(ValueError, match="cannot name"):
+        residual.template_name(lambda k, mu, cn, cs: residual.unit_power(k, mu, cn, cs))
+    with pytest.raises(ValueError, match="k_breaks"):
+        def bad(k, mu, cn, cs):
+            return residual.unit_power(k, mu, cn, cs)
+        bad.k_breaks = (float("nan"),)
+        forecast.prepare(channel(19), template=bad)

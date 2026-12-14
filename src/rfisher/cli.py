@@ -29,7 +29,12 @@ def main(argv=None):
     o.add_argument("--out", type=Path, required=True)
     o.add_argument("--workers", type=int)
     args = ap.parse_args(argv)
-    pick = None if not getattr(args, "channels", None) else {int(c) for c in args.channels.split(",")}
+    pick = None
+    if getattr(args, "channels", None) is not None:
+        tokens = args.channels.split(",")
+        if not all(t.strip().lstrip("-").isdigit() for t in tokens):
+            ap.error(f"--channels takes comma-separated channel numbers, not {args.channels!r}")
+        pick = {int(t) for t in tokens}
     band_file = getattr(args, "bands", None)
     if getattr(args, "target", None) is not None:
         from .tolerance import TARGETS
@@ -74,11 +79,16 @@ def main(argv=None):
     if args.command == "table":
         from . import residual
         from .bands import channels
-        from .table import build_table, write_table
+        from .table import build_table, check_request, write_table
         bands = [b for b in channels(band_file) if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
+        try:   # a band or option the forecast cannot take is a usage error, found before any forecast runs
+            survey = check_request(bands, args.telescope, args.backend, args.damping)
+        except ValueError as error:
+            ap.error(f"{error}" + (" (--damping local)" if "damping='local'" in str(error) else ""))
         table = build_table(bands, args.workers, template=template, target=args.target,
-                            telescope=args.telescope, backend=args.backend, damping=args.damping)
+                            telescope=args.telescope, backend=args.backend,
+                            damping="local" if survey is None else survey)
         for path in write_table(table, args.out):
             print(path)
     elif args.command == "overview":

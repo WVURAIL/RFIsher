@@ -53,10 +53,18 @@ several channels at once also shift each other's distances through the shared s_
   on s_NL = sigma_NL^2 = 49 Mpc^2.
 - Each channel takes I_rest = I_survey - I_channel. A channel holds 1.8 to 2.2% of the survey's information.
   The subtraction is approximate: fitted apart, the channel and the rest of its Overview bin would each have
-  their own per-bin parameters. The difference is smaller than I_channel.
+  their own per-bin parameters. No general bound holds: marginal information is not additive over pieces that
+  share per-bin parameters, and the error can exceed I_channel. Two slices with fitted blocks
+  [[1, 2], [2, 5]] and [[1, -2], [-2, 5]] (parameter p first, s_NL second) are each positive definite and each
+  leave 1 on s_NL with their own p marginalized; with one p shared the two leave 10, so subtracting one slice
+  from the shared total gives 9 for the other, not 1. For the adopted inputs the error was measured against
+  the rest of the survey forecast directly (each Overview bin the channel overlaps replaced by its remaining
+  pieces, each fitted as a bin of its own): the subtracted I_rest is within 1.8e-4 of it (largest, channel 36),
+  and a_tol within 4.4e-6 (largest, channel 30).
 - `tolerance()`, `target_tolerance()` and `table.row()` add the prior to s_NL (`damping_information`).
 - `nonlinear.FiniteBAOModel` takes `damping_information` and adds I (s - s0)^2 / 2 to the likelihood objective,
-  I to its gradient's s_NL entry, its Hessian and its Fisher matrix, so the finite fits use the same assumption.
+  I (s - s0) to the s_NL entry of its gradient, and I to the s_NL entry of its curvature (Hessian) and its Fisher
+  matrix, so the finite fits use the same assumption.
 - The table records the prior per row (`damping`, `damping_prior_information`) and the survey under
   `inputs.damping`. The schema stays v3: the units are unchanged.
 - `--damping local` (and `damping="local"`) reproduces the old per-channel fit. Other telescopes need it, since
@@ -109,7 +117,8 @@ Everything downstream of the tolerances, in order:
    provenance of the shipped `channel_table.json` names commit 0025fa4 of this change.
 2. The finite fits that set the power limits (`data/assembly/channel_limits.json` in the dissertation): build
    each `FiniteBAOModel` with `damping_information=row["damping_prior_information"]` and run the same search
-   (one error, a bound, or a_tol, less 10%). b_c at the limit (Table A.6) comes from the same fits.
+   (stopped by one error, a bound or a curvature that is not positive; the limit is the last accepted power,
+   capped at a_tol). b_c at the limit (Table A.6) comes from the same fits.
 3. The noise forecasts that give G (the reference noise and remainder budgets): add the same prior to every
    Fisher matrix they solve, with `rfisher.damping.with_prior(F, names, information)` or
    `tolerance(F, names, damping_information=...)`. DTV noise in one channel leaves the rest of the survey's

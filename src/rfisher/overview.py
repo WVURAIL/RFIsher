@@ -53,6 +53,14 @@ def combine(matrices: list, names: list) -> dict:
     n = len(matrices)
     if not n:
         raise ValueError("at least one redshift bin is required")
+    names = list(names)
+    if len(set(names)) != len(names):
+        raise ValueError("the matrix names repeat")
+    missing = [p for p in PER_BIN + SHARED if p not in names]
+    if missing:
+        raise ValueError(f"the matrix names lack {missing}")
+    if any(np.shape(Fi) != (len(names), len(names)) for Fi in matrices):
+        raise ValueError(f"every bin's matrix must be {len(names)} x {len(names)}, as its names")
     per = [names.index(p) for p in PER_BIN]
     shared = [names.index(p) for p in SHARED]
     size = n * len(PER_BIN) + len(SHARED)
@@ -85,6 +93,8 @@ def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_C
         with ProcessPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(bin_fisher, tasks))
     names = results[0][1]
+    if any(other != names for _, other in results):
+        raise ValueError("the bins' matrices name different parameters")
     out = combine([F for F, _ in results], names)
     out["cosmology"] = cosmology
     out["bins"] = [{"z_min": lo, "z_max": hi, "z_center": 0.5 * (lo + hi),

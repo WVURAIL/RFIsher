@@ -1,0 +1,2 @@
+# The source distribution carries the whole test suite, with its shared fixture.
+include tests/*.py

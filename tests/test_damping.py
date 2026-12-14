@@ -11,6 +11,7 @@ from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
 
 NAMES = list(FITTED) + ["_Pres"]
 PER_BIN = [p for p in FITTED if p != "s_NL"]
+DECLARATION = {"model": "random correlated blocks (test)", "power_units": "mK^2", "support": None, "quadrature": None}
 
 
 def random_bin(rng, scale=1.0):
@@ -101,7 +102,8 @@ def test_a_survey_that_is_the_channel_leaves_no_prior():
     F = random_bin(np.random.default_rng(8))
 
     def backend(band, template, telescope):
-        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None}
+        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None,
+                "declaration": DECLARATION}
     band = channels()[5]
     survey = damping.survey_information(backend=backend, edges=(band.z_min, band.z_max))
     shared, alone = row(band, backend=backend, damping=survey), row(band, backend=backend, damping="local")
@@ -130,7 +132,7 @@ def synthetic_backend(band, template, telescope):
     """A known-answer backend: correlated blocks seeded by the band, so channel and survey bins differ."""
     rng = np.random.default_rng(int(band.low_mhz * 1000) % 2**32)
     return {"F": random_bin(rng, 1.0 + band.channel % 3), "names": NAMES, "z_center": band.z_center,
-            "normalization": None}
+            "normalization": None, "declaration": DECLARATION}
 
 
 def test_the_table_records_and_applies_the_survey_prior():
@@ -203,3 +205,54 @@ def test_on_chime_the_survey_holds_far_more_than_any_channel():
     assert r["damping"]["mode"] == "survey"
     # a 6 MHz slice is a small part of the survey's grip on s_NL
     assert r["damping"]["channel_information"] < 0.05 * survey["information"]
+
+
+def test_an_indefinite_nuisance_block_is_refused():
+    F = random_bin(np.random.default_rng(9))
+    i, j = NAMES.index("aperp"), NAMES.index("apar")
+    F[i, j] = F[j, i] = 10 * np.sqrt(F[i, i] * F[j, j])   # the dilation block is no longer positive definite
+    with pytest.raises(ValueError, match="not positive definite"):
+        damping.marginal_information(F, NAMES)
+    with pytest.raises(ValueError, match="shape"):
+        damping.marginal_information(F[:-1, :-1], NAMES)
+    with pytest.raises(ValueError, match="real"):
+        damping.marginal_information(F + 1j, NAMES)
+
+
+@pytest.mark.parametrize("information", [np.inf, np.nan, 0.0, -1.0])
+def test_a_survey_without_finite_positive_information_is_refused(information):
+    with pytest.raises(ValueError, match="survey's information"):
+        damping.channel_prior(1.0, {"information": information})
+
+
+@pytest.mark.parametrize("edges", [(0.8, np.nan, 1.0), (0.8, np.inf), (-0.5, 0.8), (0.8,)])
+def test_bad_survey_edges_are_refused(edges):
+    with pytest.raises(ValueError, match="edges"):
+        damping.survey_bands(edges)
+
+
+def test_a_band_outside_the_survey_takes_no_survey_prior():
+    from rfisher.bands import Band
+    survey = {"information": 1.0, "z_edges": list(overview.OVERVIEW_Z_EDGES)}
+    damping.check_contains(survey, channels()[0])
+    for band in (Band(1, 790.0, 796.0), Band(2, 400.0, 406.0), Band(3, 786.0, 792.0)):   # above, below, partly
+        with pytest.raises(ValueError, match="not inside the survey"):
+            damping.check_contains(survey, band)
+
+
+def test_the_cached_survey_cannot_be_changed_by_a_caller(monkeypatch):
+    calls = []
+
+    def computed(telescope="chime", backend=None, edges=None):
+        calls.append(telescope)
+        return {"information": 2.0, "z_edges": [0.8, 2.51], "bins": [{"information": 2.0}]}
+    monkeypatch.setattr(damping, "survey_information", computed)
+    damping._default_survey_information.cache_clear()
+    try:
+        first = damping.default_survey_information()
+        first["information"] = -1.0
+        first["bins"][0]["information"] = -1.0
+        second = damping.default_survey_information()
+        assert second["information"] == 2.0 and second["bins"][0]["information"] == 2.0 and calls == ["chime"]
+    finally:
+        damping._default_survey_information.cache_clear()

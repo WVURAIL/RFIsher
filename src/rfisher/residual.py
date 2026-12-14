@@ -35,21 +35,37 @@ def load_template(spec: str):
 
 
 def template_name(template) -> str:
-    """The model name a table records for this template."""
+    """The model name a table records for this template.
+
+    A template that carries parameters names itself and them in a string attribute ``model``. Otherwise
+    the name is "module:function", which names one template only for a module-level function: a lambda,
+    a nested function or a functools.partial without ``model`` is refused.
+    """
     if template is unit_power:
         return MODEL
-    return f"{template.__module__}:{template.__qualname__}"
+    model = getattr(template, "model", None)
+    if isinstance(model, str) and model:
+        return model
+    module, name = getattr(template, "__module__", None), getattr(template, "__qualname__", None)
+    if not module or not name or "<" in name:
+        raise ValueError(f"cannot name the template {template!r}: give it a string attribute 'model' "
+                         "or use a module-level function")
+    return f"{module}:{name}"
 
 
 NORMALIZATION = "flat-temperature-variance-v1"
 
 
-def normalization(cosmo, expt):
+def normalization(cosmo, expt, k_range=None):
     """Set a=(Tsys*x)^2/M using the analytic volume of supported modes.
 
     x is the retained shelf-to-background power ratio. Assigning Tsys*x to
     temperature and its squared amplitude to the supported modes defines
     the simple model; it is not an empirical sky calibration.
+
+    The supported modes have k_par above the foreground cut kfg and k below
+    the nonlinear scale knl. k_range, the forecast's integration range
+    (kmin, kmax), caps knl at kmax; kmin must not exceed kfg.
     """
     from radiofisher import baofisher as rf
     from radiofisher.instrument import mode_limits
@@ -59,6 +75,11 @@ def normalization(cosmo, expt):
     if np.any(values < 0) or not np.isfinite(values).all():
         raise ValueError("baseline density must be finite and nonnegative")
     kfg, knl = mode_limits(cosmo, expt)
+    if k_range is not None:
+        kmin, kmax = k_range
+        if kmin > kfg:
+            raise ValueError("normalization needs the integration range to start below the foreground cut")
+        knl = min(knl, kmax)
     if not 0 <= kfg < knl:
         raise ValueError("normalization requires positive supported mode volume")
     nu = expt["nu_line"] / (1 + cosmo["z"])

@@ -3,6 +3,13 @@
 The table's header binds it to the physical densities, the CAMB settings and a
 SHA-256 digest of its numbers. Rebuilding needs the optional ``camb`` package
 (pip install -e '.[pk]'). A committed table only needs checking.
+
+RadioFisher splits the table into a smooth power P_nobao and a BAO template
+f_BAO (baofisher.spline_pk_nobao). The split smooths a second derivative, so its
+last digits move between NumPy and SciPy builds, and with them the last printed
+digits of the weakest responses. write_fit saves the split of record beside
+the table, with a SHA-256 of each array and the versions that made it;
+attach_fit puts those arrays in a cosmology in place of a new split.
 """
 import copy
 import hashlib
@@ -34,6 +41,11 @@ def physical_densities(cosmo: dict) -> dict:
         raise ValueError("explicit physical densities are all-or-none")
     if present:
         out = {key: float(cosmo[key]) for key in explicit}
+        # the background (RadioFisher) reads omega_b_0 and omega_M_0: both forms must describe one cosmology
+        h2 = float(cosmo["h"]) ** 2
+        for given, value in (("omega_b_0", out["ombh2"]), ("omega_M_0", sum(out.values()))):
+            if given in cosmo and not np.isclose(float(cosmo[given]) * h2, value, rtol=1e-9, atol=0):
+                raise ValueError(f"{given} disagrees with the explicit physical densities")
     else:
         h = float(cosmo["h"])
         ombh2 = float(cosmo["omega_b_0"]) * h**2
@@ -69,7 +81,23 @@ def file_sha256(path) -> str:
     return _sha256(Path(path).read_bytes())
 
 
+def check_supported(cosmo: dict) -> None:
+    """The tables are flat LambdaCDM with the fields _request records; refuse any other active field.
+
+    CAMB is run with omk = 0 and its default dark energy (w = -1), so a cosmology with other values would
+    get a spectrum that is not its own while its key matched.
+    """
+    if float(cosmo.get("w0", -1.0)) != -1.0 or float(cosmo.get("wa", 0.0)) != 0.0:
+        raise ValueError("the P(k) tables are for a cosmological constant (w0 = -1, wa = 0)")
+    if float(cosmo.get("omega_k_0", 0.0)) != 0.0:
+        raise ValueError("the P(k) tables are for a flat universe (omega_k_0 = 0)")
+    if "omega_lambda_0" in cosmo and "omega_M_0" in cosmo and not np.isclose(
+            float(cosmo["omega_M_0"]) + float(cosmo["omega_lambda_0"]), 1.0, rtol=0, atol=1e-12):
+        raise ValueError("the P(k) tables are for a flat universe (omega_M_0 + omega_lambda_0 = 1)")
+
+
 def _request(cosmo: dict, kmax_h: float, npoints: int) -> dict:
+    check_supported(cosmo)
     densities = physical_densities(cosmo)
     return {
         "format": CACHE_FORMAT,
@@ -116,12 +144,13 @@ def inspect_pk_cache(path) -> dict:
 
 def cache_matches(path, cosmo: dict, kmax_h: float = DEFAULT_KMAX_H,
                   npoints: int = DEFAULT_NPOINTS) -> bool:
-    """True when the table is intact and was built for this cosmology."""
+    """True when the table is intact and was built for this cosmology (a cosmology no table supports is refused)."""
+    request = _request(cosmo, kmax_h, npoints)
     try:
         meta = inspect_pk_cache(path)
     except (OSError, ValueError, IndexError, UnicodeDecodeError, json.JSONDecodeError):
         return False
-    return all(meta.get(key) == value for key, value in _request(cosmo, kmax_h, npoints).items())
+    return all(meta.get(key) == value for key, value in request.items())
 
 
 def build_pk_cache(cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H,
@@ -154,3 +183,76 @@ def build_pk_cache(cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H,
     path.write_bytes(f"# {_sha256(_canonical_json(meta).encode())}#\n".encode()
                      + f"# baonoise-meta {_canonical_json(meta)}\n".encode() + body)
     return path
+
+
+FIT_FORMAT = "rfisher-pk-fit-v1"
+FIT_COLUMNS = ("k", "pk", "pk_nobao", "fbao")
+
+
+def array_sha256(values) -> str:
+    """SHA-256 of an array as little-endian float64 bytes."""
+    return _sha256(np.ascontiguousarray(values, dtype="<f8").tobytes())
+
+
+def fit_components(path) -> dict:
+    """RadioFisher's split of the P(k) table at path: k, P, P_nobao and f_BAO at the table's k."""
+    from radiofisher import baofisher
+
+    k, pk = np.genfromtxt(path).T
+    pk_nobao, fbao = baofisher.spline_pk_nobao(k, pk)
+    return {"k": k, "pk": pk, "pk_nobao": np.asarray(pk_nobao.y), "fbao": np.asarray(fbao.y)}
+
+
+def write_fit(path, out) -> Path:
+    """Save the split of the P(k) table at path (fit_components) to out, with its digests and versions."""
+    import platform
+
+    import scipy
+
+    from .table import _radiofisher_source
+
+    parts = fit_components(path)
+    meta = {"format": FIT_FORMAT, "table": Path(path).name, "table_sha256": file_sha256(path),
+            "split": "radiofisher.baofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
+            "interpolation": "linear in k, zero outside the table", "columns": list(FIT_COLUMNS),
+            "sha256": {c: array_sha256(parts[c]) for c in FIT_COLUMNS},
+            "made_with": {"radiofisher": _radiofisher_source(), "python": platform.python_version(),
+                          "numpy": np.__version__, "scipy": scipy.__version__}}
+    stream = io.StringIO(newline="\n")
+    np.savetxt(stream, np.column_stack([parts[c] for c in FIT_COLUMNS]), fmt="%.17g")
+    out = Path(out)
+    out.write_text(f"# {_canonical_json(meta)}\n" + stream.getvalue(), newline="\n")
+    return out
+
+
+def read_fit(path, table) -> dict:
+    """The saved split, after checking that it belongs to the P(k) table and that each array matches its digest."""
+    lines = Path(path).read_text().split("\n", 1)
+    if len(lines) != 2 or not lines[0].startswith("# {"):
+        raise ValueError(f"{path} is not a saved P(k) split")
+    meta = json.loads(lines[0][2:])
+    if meta.get("format") != FIT_FORMAT:
+        raise ValueError(f"unsupported P(k) split format {meta.get('format')!r}")
+    if meta.get("table_sha256") != file_sha256(table):
+        raise ValueError(f"{path} was not made from {table}")
+    values = np.loadtxt(io.StringIO(lines[1]))
+    parts = {c: np.ascontiguousarray(values[:, i]) for i, c in enumerate(meta["columns"])}
+    for c in FIT_COLUMNS:
+        if array_sha256(parts[c]) != meta["sha256"][c]:
+            raise ValueError(f"{path}: {c} does not match its digest")
+    k, pk = np.genfromtxt(table).T
+    if not (np.array_equal(parts["k"], k) and np.array_equal(parts["pk"], pk)):
+        raise ValueError(f"{path}: k and P differ from the table")
+    return dict(parts, meta=meta)
+
+
+def attach_fit(cosmo: dict, path, table) -> dict:
+    """Attach the saved split to cosmo exactly as RadioFisher's load_power_spectrum attaches a new one."""
+    from scipy.interpolate import interp1d
+
+    parts = read_fit(path, table)
+    cosmo["pk_nobao"] = interp1d(parts["k"], parts["pk_nobao"], kind="linear", bounds_error=False, fill_value=0.)
+    cosmo["fbao"] = interp1d(parts["k"], parts["fbao"], kind="linear", bounds_error=False, fill_value=0.)
+    cosmo["k_in_max"] = np.max(parts["k"])
+    cosmo["k_in_min"] = np.min(parts["k"])
+    return cosmo
