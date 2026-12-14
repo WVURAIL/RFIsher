@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from rfisher import figures, overview, table
+from rfisher import figures, forecast, overview, table
 from rfisher.cli import main
 
 
@@ -74,6 +74,43 @@ def test_the_summary_title_names_what_differs_from_the_shipped_table():
                                             "8,760 retained hours, D_V (cmbspa2026)")
 
 
+def drawn_figures(monkeypatch):
+    """The figures a call saves, captured instead of written."""
+    saved = []
+    monkeypatch.setattr(figures.plt.Figure, "savefig", lambda fig, *a, **k: saved.append(fig))
+    monkeypatch.setattr(figures.plt, "close", lambda fig=None: None)
+    return saved
+
+
+def test_the_plots_show_the_physical_sign_of_the_distance_shift(tmp_path, monkeypatch):
+    # alpha_V = D_V(fid)/D_V, so the physical shift of D_V per unit power is -response_dv
+    saved = drawn_figures(monkeypatch)
+    t = table.read_table()
+    figures.summary(t, tmp_path)
+    (fig,) = saved
+    shown = fig.axes[1].lines[0].get_ydata()
+    assert list(shown) == [-r["response_dv"] for r in sorted(t["channels"], key=lambda r: r["channel"])]
+    for number, sign in ((14, "−"), (21, "+")):   # response_dv of 14 is positive, of 21 negative
+        r = next(r for r in t["channels"] if r["channel"] == number)
+        assert (r["response_dv"] < 0) == (sign == "+")
+        saved.clear()
+        figures.plate(r, tmp_path, t["inputs"]["retained_hours"])
+        (ax,) = saved[0].axes
+        assert ax.get_legend().get_texts()[0].get_text().startswith(f"D_V: bias {sign}")
+        assert not ax.get_title().startswith("(")   # one panel: no orphan panel letter
+
+
+def test_an_unbounded_row_is_drawn_without_a_tolerance(tmp_path, monkeypatch):
+    saved = drawn_figures(monkeypatch)
+    t = table.read_table()
+    zero = dict(t["channels"][0], response_dv=0.0, a_tol=None, unbounded=True)
+    figures.summary(dict(t, channels=[zero, t["channels"][1]]), tmp_path)
+    figures.plate(dict(zero, low_mhz=470.5), tmp_path, 8760.0)
+    summary, plate = saved
+    assert list(summary.axes[0].lines[0].get_xdata()) == [t["channels"][1]["channel"]]
+    assert len(plate.axes[0].lines) == 0 and "470.5" in plate.get_suptitle()
+
+
 def test_figures_use_the_table_exposure(tmp_path, monkeypatch):
     durations = []
     monkeypatch.setattr(figures, "plate", lambda row, out, hours: durations.append(hours) or out / "plate.png")
@@ -97,7 +134,7 @@ def test_table_options_reach_the_rows(tmp_path, monkeypatch):
     main(["table", "--out", str(tmp_path), "--bands", str(bands), "--target", "apar",
           "--template", "rfisher.residual:unit_power", "--workers", "1"])
     assert seen == [{"template": residual.unit_power, "target": "apar", "telescope": "chime",
-                     "backend": "radiofisher", "damping": FAKE_SURVEY}]
+                     "backend": forecast.radiofisher, "damping": FAKE_SURVEY}]   # the name resolved to its function
     seen.clear()
     main(["table", "--out", str(tmp_path), "--bands", str(bands), "--damping", "local", "--workers", "1"])
     assert seen[0]["damping"] == "local"
@@ -127,3 +164,21 @@ def test_bad_table_options_are_refused(tmp_path, extra):
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), *extra])
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize("extra", [["--channels", "19,,20"], ["--channels", ""], ["--channels", "x"],
+                                   ["--telescope", "chord"]])
+def test_malformed_requests_are_usage_errors(tmp_path, extra, capsys):
+    with pytest.raises(SystemExit) as error:
+        main(["table", "--out", str(tmp_path), *extra])
+    assert error.value.code == 2
+    if "chord" in extra:   # another telescope needs local damping, and the message says so
+        assert "--damping local" in capsys.readouterr().err
+
+
+def test_a_band_outside_the_survey_is_a_usage_error(tmp_path, capsys):
+    bands = tmp_path / "bands.csv"
+    bands.write_text("channel,low_mhz,high_mhz\n1,790.0,796.0\n")
+    with pytest.raises(SystemExit) as error:
+        main(["table", "--out", str(tmp_path), "--bands", str(bands)])
+    assert error.value.code == 2 and "not inside the survey" in capsys.readouterr().err
