@@ -1,12 +1,12 @@
-"""Compatibility access to RadioFisher's CHIME baseline construction.
+"""CHIME's baseline densities: the inter-cylinder table RFIsher ships, and how it is rebuilt.
 
-RFIsher retains its recorded input file and generator destination. The
-array geometry and density calculation belong to RadioFisher.
+The array geometry and the density calculation are RadioFisher's
+(radiofisher/baselines.py).
 """
 from importlib import resources
 from pathlib import Path
 
-from radiofisher import baselines as _baselines
+from .radiofisher import baselines as _baselines
 
 CYLINDERS = _baselines.CYLINDERS
 CYLINDER_SPACING_M = _baselines.CYLINDER_SPACING_M
@@ -25,7 +25,7 @@ def inter_file() -> Path:
 
 
 def build(path=None) -> Path:
-    """Regenerate the historical RFIsher input using RadioFisher."""
+    """Regenerate the shipped inter-cylinder table from the array layout."""
     path = Path(path) if path is not None else Path(__file__).parent / "data" / INTER_FILE
     return _baselines.build(path)
 

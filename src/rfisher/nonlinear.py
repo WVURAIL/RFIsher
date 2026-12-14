@@ -26,9 +26,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from radiofisher import summarize_fisher
 from scipy.optimize import minimize
 
+from .radiofisher.results import summarize_fisher
 from .tolerance import DV_WEIGHTS, FITTED
 
 PARAMETERS = tuple(FITTED)

@@ -90,7 +90,10 @@ normalization that may be None, and a declaration of what it computes: its
 model, the units of the template amplitude, its support and its quadrature
 (`forecast.radiofisher` lists the keys). A table made by another backend
 records that declaration in place of RadioFisher's cosmology, experiment and
-quadrature. RadioFisher is the default backend, and others are added to
+quadrature. The seam is plain functions and plain data: the telescope is a
+dict (below), the interferer is the template f(k, mu, cn, cs), and
+`tolerance.tolerance(F, names)` turns any backend's F into the residual limit
+of the channel. RadioFisher's BAO forecast is the default backend, and others are added to
 `forecast.BACKENDS` or passed to `build_table` as `backend=`. A name is
 resolved to its function before the workers start, so workers started by
 spawn or forkserver (the Linux default from Python 3.14) import the function by
@@ -101,12 +104,45 @@ projection B in the order of names.
 
 ## Telescopes
 
-`--telescope` selects chime (the default), chord, hirax, kko, gbo or hcro.
-The other arrays come from `radiofisher.arrays`, where CHORD and HIRAX use the
-dish interferometer mode. Their inputs are nominal and show that the
-forecast runs. Every baseline is used for them, since only CHIME has an
-inter-cylinder selection. The survey damping prior uses CHIME's Overview bins,
-so another telescope needs `--damping local` (each channel fits its own s_NL).
+`--telescope` selects chime, the only telescope shipped. A telescope is plain
+data: a dict of the keys `rfisher/radiofisher/chime.py` lists (geometry,
+T_sys(z), survey band, area, channel width and the n(x) baseline-density
+file). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
+another telescope is one more entry in both. Only CHIME has an inter-cylinder
+selection; another telescope uses its n(x) file as given. The survey damping
+prior uses CHIME's Overview bins, so another telescope needs `--damping local`
+(each channel fits its own s_NL).
 
 The nonlinear module is a focused local BAO-model validation helper, separate
 from table generation. See docs/PAPER_CODE_MAP.md.
+
+## The forecast backend and its licence
+
+The BAO Fisher forecast is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
+"Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
+cut to the CHIME path in the WVURAIL fork (release 1.2.0, be8c93b) and kept
+in the subpackage `src/rfisher/radiofisher` with its tests in
+`tests/radiofisher`. Only the code RFIsher and its studies call was moved; the
+nominal arrays, the dish mode, the plotting helpers and the table writers of
+the fork were left out. Philip Bull and Pedro G. Ferreira wrote RadioFisher
+(2013 to 2014); Simon Foreman wrote the CHIME configuration; E. Castorina
+computed the HI bias table. Cite Bull et al. (2015) if you use the forecast.
+
+Licences: `src/rfisher/radiofisher` and `tests/radiofisher` are under the
+Academic Free License 3.0 (`src/rfisher/radiofisher/LICENSE`, with the credits
+and the changes in `src/rfisher/radiofisher/NOTICE`). Everything else in
+RFIsher is under the MIT licence (`LICENSE`).
+
+The segmented Gauss-Legendre quadrature (`radiofisher/quadrature.py`) is the
+standard route. The historical Simpson grid (`radiofisher/simpson.py`) is kept
+only for what was recorded on it: the CHIME Overview reproduction
+(`rfisher overview`) and the full-code fixture of RadioFisher ae723f7.
+
+## Changes
+
+2.0.0 (2026-12-14). The separate `radiofisher` package is no longer needed:
+its forecast lives in `rfisher.radiofisher` (see above). Every forecast output
+is bit-identical to RFIsher 1.2.0 with RadioFisher 1.2.0
+(`tools/compare_backend.py`). The nominal arrays chord, hirax, kko, gbo and
+hcro are gone from `--telescope`. Tables record the backend subpackage and the
+RadioFisher release it was taken from in `provenance.radiofisher`.

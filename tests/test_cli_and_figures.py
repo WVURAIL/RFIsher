@@ -167,12 +167,15 @@ def test_bad_table_options_are_refused(tmp_path, extra):
 
 
 @pytest.mark.parametrize("extra", [["--channels", "19,,20"], ["--channels", ""], ["--channels", "x"],
-                                   ["--telescope", "chord"]])
-def test_malformed_requests_are_usage_errors(tmp_path, extra, capsys):
+                                   ["--telescope", "other"]])
+def test_malformed_requests_are_usage_errors(tmp_path, extra, capsys, monkeypatch):
+    from rfisher import inputs
+    monkeypatch.setitem(inputs.TELESCOPES, "other", "another telescope")   # a telescope is plain data
+    monkeypatch.setitem(inputs.EXPERIMENTS, "other", inputs.EXPERIMENTS["chime"])
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), *extra])
     assert error.value.code == 2
-    if "chord" in extra:   # another telescope needs local damping, and the message says so
+    if "other" in extra:   # another telescope needs local damping, and the message says so
         assert "--damping local" in capsys.readouterr().err
 
 

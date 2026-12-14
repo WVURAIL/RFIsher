@@ -12,16 +12,21 @@ as the Overview forecast does. The tolerance table uses only the
 inter-cylinder baselines. On the Overview's 15 redshift bins, this
 calculation reproduces the published forecast. On 6 MHz channels, it
 provides the clean reference for the tolerance calculation.
+
+The bins are integrated on RadioFisher's historical Simpson grid
+(radiofisher/simpson.py), on which the reproduction was recorded; the
+tolerance table uses the segmented quadrature, the standard route.
 """
 import itertools
 import os
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
-import radiofisher as rf
 
 from . import inputs
 from .bands import NU21_MHZ, channels
+from .radiofisher import simpson
+from .radiofisher.results import summarize_fisher
 from .tolerance import DV_WEIGHTS
 
 # The Overview's redshift bins (CHIME Collaboration 2022, Table 2)
@@ -44,7 +49,7 @@ def bin_fisher(task):
     (zmin, zmax), name = task
     cosmo = inputs.cosmology(name)
     expt = inputs.experiment(baselines="all")
-    F, names = rf.fisher(zmin, zmax, cosmo, expt, inputs.background(cosmo))
+    F, names = simpson.fisher(zmin, zmax, cosmo, expt, inputs.background(cosmo))
     return F, list(names)
 
 
@@ -69,7 +74,7 @@ def combine(matrices: list, names: list) -> dict:
         rows = list(range(i * len(PER_BIN), (i + 1) * len(PER_BIN))) + list(range(size - len(SHARED), size))
         F[np.ix_(rows, rows)] += Fi[np.ix_(per + shared, per + shared)]
     parameters = [f"{p}:{i}" for i in range(n) for p in PER_BIN] + list(SHARED)
-    result = rf.summarize_fisher(F, parameters, parameters)
+    result = summarize_fisher(F, parameters, parameters)
     starts = np.arange(n) * len(PER_BIN)
     projection = np.zeros((n, size))
     projection[np.arange(n)[:, None], starts[:, None] + [PER_BIN.index("aperp"), PER_BIN.index("apar")]] = DV_WEIGHTS

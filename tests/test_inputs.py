@@ -1,10 +1,10 @@
 import copy
 
 import pytest
-import radiofisher as rf
-from radiofisher.units import HOUR_IN_MHZ_INVERSE
 
 from rfisher import inputs, pk_cache
+from rfisher import radiofisher as rf
+from rfisher.radiofisher.units import HOUR_IN_MHZ_INVERSE
 
 
 def test_the_power_spectrum_tables_belong_to_their_cosmologies():
@@ -78,9 +78,18 @@ def test_an_unknown_telescope_is_refused():
     with pytest.raises(ValueError, match="telescope"):
         inputs.describe("nope")
     assert inputs.describe("chime", "all") == "CHIME (CHIME Overview), all baselines"
-    assert inputs.describe("hirax") == "HIRAX (nominal), all baselines"
-    assert inputs.experiment(telescope="chord")["mode"] == "idish"
-    assert inputs.experiment(hours=10.0, telescope="kko")["ttot"] == pytest.approx(10.0 * HOUR_IN_MHZ_INVERSE)
+    assert inputs.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * HOUR_IN_MHZ_INVERSE)
+    with pytest.raises(ValueError, match="telescope"):   # the nominal arrays are not part of RFIsher
+        inputs.experiment(telescope="chord")
+
+
+def test_a_telescope_is_plain_data():
+    """experiment() is a copy of the telescope's dict with the retained hours set; the dict is untouched."""
+    expt = inputs.experiment(baselines="all")
+    assert {k: v for k, v in expt.items() if k != "ttot"} == {k: v for k, v in inputs.EXPERIMENTS["chime"].items()
+                                                               if k != "ttot"}
+    assert expt is not inputs.EXPERIMENTS["chime"] and inputs.EXPERIMENTS["chime"] is rf.chime.CHIME
+    assert set(inputs.EXPERIMENTS) == set(inputs.TELESCOPES)
 
 
 @pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"), ({"wa": 0.1}, "cosmological constant"),

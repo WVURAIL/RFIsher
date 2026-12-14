@@ -39,10 +39,9 @@ from functools import lru_cache
 from itertools import pairwise
 
 import numpy as np
-from radiofisher.units import NU21_MHZ
 
 from . import forecast, inputs, residual
-from .bands import Band
+from .bands import NU21_MHZ, Band
 from .overview import OVERVIEW_Z_EDGES
 from .tolerance import FITTED, real_matrix, with_damping_prior
 

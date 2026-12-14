@@ -1,0 +1,19 @@
+This directory (src/rfisher/radiofisher) and the tests in tests/radiofisher are
+derived from RadioFisher and are licensed under the Academic Free License
+version 3.0 (LICENSE in this directory). The rest of RFIsher is under the MIT
+licence (LICENSE at the top of the repository).
+
+RadioFisher was written by Philip Bull and Pedro G. Ferreira (2013 to 2014).
+Simon Foreman wrote the CHIME configuration for the CHIME Overview (chime.py,
+from his chime-update branch of RadioFisher, chime2021/experiments_CHIME.py).
+The HI bias table in castorina.py was computed by E. Castorina for the
+PUMANoise code. If you use this code, cite Bull, Ferreira, Patel & Santos
+(2015), "Late-time cosmology with 21cm intensity mapping experiments",
+ApJ 803, 21, doi:10.1088/0004-637X/803/1/21.
+
+Modifications: cut to the CHIME forecast path in 2026 in the WVURAIL fork
+(https://github.com/WVURAIL/RadioFisher, release 1.2.0, commit be8c93b), then
+moved into RFIsher by Dylan Gormley in 2026, keeping only the code RFIsher and
+its studies call. The nominal arrays, the plotting and table-writing tools, the
+dish interferometer mode and the grid BAO derivative outside the Simpson route
+were left out; the Simpson-grid forecast moved to simpson.py.

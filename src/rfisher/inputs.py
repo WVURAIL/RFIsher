@@ -10,6 +10,11 @@
                 inter-cylinder baselines CHIME's analyses use (the default) or on
                 all baselines, as the Overview's forecast does (baselines.py)
 
+A telescope is plain data: a dict of the keys radiofisher/chime.py documents
+(the geometry, T_sys(z), the survey band, area and channel width, and the n(x)
+baseline-density file). TELESCOPES names each one and EXPERIMENTS holds it;
+another telescope is one more entry in both.
+
 Everything but the cosmological parameters (HI models, s_NL, the growth
 index, the experiment) is the CHIME Overview's in every cosmology.
 """
@@ -17,11 +22,10 @@ import copy
 import math
 from importlib import resources
 
-import radiofisher as rf
-from radiofisher.units import HOUR_IN_MHZ_INVERSE
-
 from . import baselines as _baselines
 from . import pk_cache
+from . import radiofisher as rf
+from .radiofisher.units import HOUR_IN_MHZ_INVERSE
 
 RETAINED_HOURS = 8760.0  # one retained year: 365 days of kept data
 DEFAULT_COSMOLOGY = "cmbspa2026"
@@ -33,10 +37,8 @@ FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}   # the split of record (pk
 PK_TABLE = PK_TABLES[DEFAULT_COSMOLOGY]
 BASELINES = ("inter-cylinder", "all")
 DEFAULT_BASELINES = "inter-cylinder"
-# the other arrays are nominal RadioFisher inputs (radiofisher.arrays)
-TELESCOPES = {"chime": "CHIME (CHIME Overview)", "chord": "CHORD (nominal)", "hirax": "HIRAX (nominal)",
-              "kko": "KKO outrigger (nominal)", "gbo": "GBO outrigger (nominal)",
-              "hcro": "HCRO outrigger (nominal)"}
+TELESCOPES = {"chime": "CHIME (CHIME Overview)"}
+EXPERIMENTS = {"chime": rf.chime.CHIME}   # the telescope descriptions, before the retained hours are set
 DEFAULT_TELESCOPE = "chime"
 
 
@@ -98,14 +100,9 @@ def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES
         raise ValueError(f"unknown baselines {baselines!r}; choose one of {BASELINES}")
     if not math.isfinite(hours) or hours <= 0:
         raise ValueError("retained hours must be finite and positive")
-    if telescope != "chime":
-        # these arrays have no inter-cylinder selection, so every baseline is used
-        expt = copy.deepcopy(rf.arrays.EXPERIMENTS[telescope.upper()])
-        expt["ttot"] = hours * HOUR_IN_MHZ_INVERSE
-        return expt
-    expt = copy.deepcopy(rf.chime.CHIME)
+    expt = copy.deepcopy(EXPERIMENTS[telescope])
     expt["ttot"] = hours * HOUR_IN_MHZ_INVERSE
-    if baselines == "inter-cylinder":
+    if telescope == "chime" and baselines == "inter-cylinder":
         expt["n(x)"] = str(_baselines.inter_file())
     return expt
 
@@ -125,5 +122,5 @@ def describe(telescope: str = DEFAULT_TELESCOPE, baselines: str = DEFAULT_BASELI
 
 
 def background(cosmo: dict):
-    """H(z), r(z), D(z), f(z) for RadioFisher."""
+    """H(z), r(z), D(z), f(z) for the forecast."""
     return rf.background_evolution_splines(cosmo)
