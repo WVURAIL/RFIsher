@@ -16,4 +16,8 @@ Modifications: cut to the CHIME forecast path in 2026 in the WVURAIL fork
 moved into RFIsher by Dylan Gormley in 2026, keeping only the code RFIsher and
 its studies call. The nominal arrays, the plotting and table-writing tools, the
 dish interferometer mode and the grid BAO derivative outside the Simpson route
-were left out; the Simpson-grid forecast moved to simpson.py.
+were left out; the Simpson-grid forecast moved to simpson.py. In RFIsher 2.1.0
+the Simpson-grid route was removed as a forecast route: the CHIME Overview
+reproduction runs on the segmented quadrature, and the Simpson grid stays only
+as a validation reference (reference_grid.py) for comparisons with the full
+code at ae723f7 and the published CHIME pipeline.

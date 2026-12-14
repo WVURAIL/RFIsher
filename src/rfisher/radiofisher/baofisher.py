@@ -17,9 +17,6 @@ model.
         Cnoise                     thermal noise power, C_N (Tsys_tot, interferometer_response)
         expt['P_res']              extra row '_Pres' = dP / C_tot (enters only here)
 
-simpson.fisher keeps the historical Simpson grid for the CHIME Overview
-reproduction and the ae723f7 fixture.
-
 The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
 its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F

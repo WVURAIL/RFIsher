@@ -1,13 +1,16 @@
 # Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""
-The historical Simpson-grid forecast of one redshift bin.
+"""Validation reference: the integration grid of the published RadioFisher code.
 
-The standard route is the segmented quadrature (quadrature.py). This grid is
-kept only for what was recorded on it: the reproduction of the CHIME Overview
-forecast (rfisher.overview) and the full RadioFisher code at commit ae723f7
-(tests/radiofisher/data/reference_ae723f7.json). The BAO derivative here is
-interpolated on the k grid, as in the original code.
+This is not a forecast route. Every forecast in RFIsher, the CHIME Overview
+reproduction included, integrates with the segmented quadrature
+(quadrature.py). This module keeps the Simpson grid of RadioFisher at commit
+ae723f7 and of the published CHIME pipeline (the chime-update branch at
+99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO
+derivative interpolated on the k grid. Its only use is to compare like with
+like against numbers those codes produced: the fixture
+tests/radiofisher/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of
+the published pipeline. It is not exported from rfisher.radiofisher.
 
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """

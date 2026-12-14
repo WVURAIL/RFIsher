@@ -19,9 +19,6 @@ Call sequence of a forecast of one redshift bin (rfisher.forecast does this):
     quadrature.radial_edges, angular_edges              segment boundaries
     quadrature.quadrature_segments, integrate_segments  the Fisher matrix, with the '_Pres' row
     results.summarize_fisher                            clean covariance and first-order bias
-
-simpson.fisher is the historical Simpson-grid route, kept for the CHIME
-Overview reproduction and the ae723f7 fixture.
 """
 from . import chime
 from .baofisher import (

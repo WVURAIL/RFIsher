@@ -2,19 +2,20 @@
 import numpy as np
 import pytest
 
-from rfisher import overview
+from rfisher import inputs, overview
+from rfisher.radiofisher import reference_grid
 from rfisher.tolerance import DV_WEIGHTS
 
 NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "fs8", "bs8", "pk"]
 
 # Per-bin sigma(D_V)/D_V (percent, four places), one clean year, Planck 2018: the joint calculation, all 15 bins
-# fitted together with s_NL shared (overview.forecast(overview_bins())), from the forecast goldens of RFIsher 1483cd1
-# (planck2018, S1_clean). The comparator is this package's own earlier result, not the published figure or the
-# published pipeline: the test guards the reproduction, it does not reconstruct the published numbers independently.
-# A separate one-bin calculation (the bin z = 1.2 to 1.3 alone, s_NL fitted in it) gives a different number in the
-# tenth digit: 0.0054443314143 one-bin, 0.0054443313733 joint, both 0.5444% (test below).
-OVERVIEW_PERCENT = [0.4663, 0.4811, 0.4974, 0.5123, 0.5442, 0.5826, 0.6146, 0.6587, 0.7058, 0.7608,
-                    0.8508, 0.7748, 0.7847, 0.9444, 1.0291]
+# fitted together with s_NL shared (overview.forecast(overview_bins())), on the segmented quadrature, RFIsher 2.1.0
+# (2026-12-14). The comparator is this package's own result, not the published figure or the published pipeline:
+# the test guards the reproduction, it does not reconstruct the published numbers independently. On the published
+# code's Simpson grid (radiofisher/reference_grid.py) the same bins give -1.13% to +0.56% different values
+# (RFIsher 2.0.0 recorded those).
+OVERVIEW_PERCENT = [0.4612, 0.4767, 0.4931, 0.5116, 0.5397, 0.5802, 0.6125, 0.6568, 0.7081, 0.7583,
+                    0.8478, 0.7780, 0.7838, 0.9349, 1.0349]
 
 
 def diagonal(sig_perp, sig_par, coupling=0.0):
@@ -76,13 +77,23 @@ def test_reproduces_the_overview_forecast(joint):
 
 
 def test_the_one_bin_and_joint_values_of_the_central_bin_are_different_calculations(joint):
-    """Each long value belongs to its own calculation. The fork agrees with itself across numpy and scipy builds to
-    1e-8, so each is checked to that; the two differ by 7.5e-9 of the value, and both round to 0.5444%."""
+    """Each long value belongs to its own calculation (the bin z = 1.2 to 1.3 alone with s_NL fitted in it, and the
+    joint fit). The forecast agrees with itself across numpy and scipy builds to 1e-8, so each is checked to that;
+    the two differ by 3.8e-6 of the value, and both round to 0.5397%."""
     one_bin = overview.forecast([(1.2, 1.3)], workers=1)["sigma_dv"][0]
     assert joint["bins"][4]["z_min"] == 1.2 and joint["bins"][4]["z_max"] == 1.3
-    assert one_bin == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
-    assert joint["sigma_dv"][4] == pytest.approx(0.0054443313733, rel=1e-8, abs=0)
-    assert round(100 * one_bin, 4) == round(100 * joint["sigma_dv"][4], 4) == 0.5444
+    assert one_bin == pytest.approx(0.005396818648263, rel=1e-8, abs=0)
+    assert joint["sigma_dv"][4] == pytest.approx(0.005396798250215, rel=1e-8, abs=0)
+    assert round(100 * one_bin, 4) == round(100 * joint["sigma_dv"][4], 4) == 0.5397
+
+
+def test_the_published_grid_gives_the_value_the_published_code_gives():
+    """On the published code's own grid (reference_grid), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
+    value the published pipeline (RadioFisher chime-update 99a80dd) gives to 1e-8 with this package's power spectrum
+    and baseline density (run of 2026-12-05). This keeps that like-with-like comparison regenerable."""
+    cosmo = inputs.cosmology(overview.OVERVIEW_COSMOLOGY)
+    F, names = reference_grid.fisher(1.2, 1.3, cosmo, inputs.experiment(baselines="all"), inputs.background(cosmo))
+    assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
 
 
 def test_malformed_bin_matrices_are_refused():
