@@ -81,3 +81,57 @@ def test_an_unknown_telescope_is_refused():
     assert inputs.describe("hirax") == "HIRAX (nominal), all baselines"
     assert inputs.experiment(telescope="chord")["mode"] == "idish"
     assert inputs.experiment(hours=10.0, telescope="kko")["ttot"] == pytest.approx(10.0 * HOUR_IN_MHZ_INVERSE)
+
+
+@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"), ({"wa": 0.1}, "cosmological constant"),
+                                             ({"omega_k_0": 0.01}, "flat"), ({"omega_lambda_0": 0.6}, "flat")])
+def test_a_cosmology_the_tables_do_not_describe_is_refused(change, message):
+    # CAMB builds the tables with omk = 0 and w = -1: these fields would not enter the spectrum or its key
+    cosmo = dict(inputs.parameters(), **change)
+    with pytest.raises(ValueError, match=message):
+        pk_cache.cache_matches(inputs.pk_table_path(), cosmo)
+
+
+def test_inconsistent_redundant_densities_are_refused():
+    cosmo = inputs.parameters()
+    with pytest.raises(ValueError, match="omega_M_0 disagrees"):
+        pk_cache.physical_densities(dict(cosmo, omega_M_0=cosmo["omega_M_0"] * 1.01))
+    with pytest.raises(ValueError, match="omega_b_0 disagrees"):
+        pk_cache.physical_densities(dict(cosmo, omega_b_0=cosmo["omega_b_0"] * 1.01))
+
+
+def test_the_split_made_here_matches_the_saved_split_to_a_stated_tolerance():
+    """Regeneration. The split smooths a second derivative, so another numpy or scipy build moves it in its last
+    digits: a change of 4e-16 in k moved f_BAO by 1.1e-5 (review of 2026-12-13, RFI-05). The bounds are ten times that."""
+    import numpy as np
+    saved = pk_cache.read_fit(inputs.fit_table_path(), inputs.pk_table_path())
+    fresh = pk_cache.fit_components(inputs.pk_table_path())
+    assert np.array_equal(fresh["k"], saved["k"]) and np.array_equal(fresh["pk"], saved["pk"])
+    assert np.max(np.abs(fresh["fbao"] - saved["fbao"])) <= 1e-4
+    np.testing.assert_allclose(fresh["pk_nobao"], saved["pk_nobao"], rtol=1e-4, atol=0)
+
+
+def test_the_saved_split_reproduces_the_shipped_table():
+    """Frozen inputs. With the split of record, the most cancelling channel (16) gives the shipped tolerance. What is
+    left between builds is quadrature and linear-algebra roundoff, 6e-9 of a tolerance in the review; the bound is
+    1e-7 (on the machine of record the agreement is exact)."""
+    from rfisher import forecast, read_table
+    from rfisher.bands import channel
+    from rfisher.tolerance import tolerance
+    shipped = next(r for r in read_table()["channels"] if r["channel"] == 16)
+    F, names, _ = forecast.channel_fisher(channel(16), cosmo=inputs.cosmology(frozen=True))
+    t = tolerance(F, names, shipped["damping_prior_information"])
+    assert t["sigma_dv"] == pytest.approx(shipped["sigma_dv"], rel=1e-9, abs=0)
+    assert t["a_tol"] == pytest.approx(shipped["a_tol"], rel=1e-7, abs=0)
+
+
+def test_a_saved_split_that_does_not_match_is_refused(tmp_path):
+    lines = inputs.fit_table_path().read_text().splitlines()
+    damaged = tmp_path / "fit.dat"
+    damaged.write_text("\n".join(lines[:5] + [lines[5].replace("e", "E", 1) + "1"] + lines[6:]) + "\n")
+    with pytest.raises(ValueError, match="digest"):
+        pk_cache.read_fit(damaged, inputs.pk_table_path())
+    with pytest.raises(ValueError, match="was not made from"):
+        pk_cache.read_fit(inputs.fit_table_path(), inputs.pk_table_path("planck2018"))
+    with pytest.raises(ValueError, match="no saved P"):
+        inputs.cosmology("planck2018", frozen=True)

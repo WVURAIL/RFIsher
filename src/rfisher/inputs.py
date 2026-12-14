@@ -29,6 +29,7 @@ COSMOLOGY_NAMES = {"cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (O
                    "planck2018": "Planck 2018, as in the CHIME Overview"}
 CMBSPA2026 = {"h": 0.6832, "ombh2": 0.022506, "omch2": 0.11755, "sigma_8": 0.8117, "ns": 0.9742, "mnu": 0.06}
 PK_TABLES = {"planck2018": "pk_planck2018.dat", "cmbspa2026": "pk_cmbspa2026.dat"}
+FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}   # the split of record (pk_cache.write_fit)
 PK_TABLE = PK_TABLES[DEFAULT_COSMOLOGY]
 BASELINES = ("inter-cylinder", "all")
 DEFAULT_BASELINES = "inter-cylinder"
@@ -59,17 +60,27 @@ def parameters(name: str = DEFAULT_COSMOLOGY) -> dict:
     return pk_cache.with_explicit_physical_densities(cosmo)
 
 
-def cosmology(name: str = DEFAULT_COSMOLOGY) -> dict:
+def fit_table_path(name: str = DEFAULT_COSMOLOGY):
+    if name not in FIT_TABLES:
+        raise ValueError(f"no saved P(k) split for {name!r}; one exists for {sorted(FIT_TABLES)}")
+    return resources.files("rfisher.data").joinpath(FIT_TABLES[name])
+
+
+def cosmology(name: str = DEFAULT_COSMOLOGY, *, frozen: bool = False) -> dict:
     """The named fiducial with its power spectrum attached.
 
     The P(k) table must have been built for exactly this cosmology
-    (pk_cache.build_pk_cache); a mismatch stops the forecast.
+    (pk_cache.build_pk_cache); a mismatch stops the forecast. RadioFisher
+    splits it into smooth power and BAO template here; frozen=True attaches
+    the saved split of record instead (pk_cache.attach_fit).
     """
     cosmo = parameters(name)
     path = pk_table_path(name)
     if not pk_cache.cache_matches(path, cosmo):
         raise ValueError(f"{path} was not built for this cosmology; rebuild it with "
                          "rfisher.pk_cache.build_pk_cache (needs the optional camb)")
+    if frozen:
+        return pk_cache.attach_fit(cosmo, fit_table_path(name), path)
     return rf.load_power_spectrum(cosmo, str(path))
 
 
