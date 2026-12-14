@@ -4,10 +4,10 @@ import copy
 
 import numpy as np
 import pytest
-from radiofisher import baofisher as rf
 
 from rfisher import bands, forecast
 from rfisher.nonlinear import PARAMETERS, FiniteBAOModel, check_conventions
+from rfisher.radiofisher import baofisher as rf
 
 
 @pytest.fixture(scope="module")
@@ -46,7 +46,7 @@ def test_finite_signal_matches_radiofisher_when_dilation_fixed(model):
         A=changed[0],
         sigma_nl=np.sqrt(changed[1]),
         f=changed[4] / (c["D"] * c["sigma_8"]),
-        btot=changed[5] / (c["D"] * c["sigma_8"]),
+        bHI=changed[5] / (c["D"] * c["sigma_8"]),
     )
     q = c["r"] * m.k * np.sqrt(1 - m.mu2)
     y = c["rnu"] * m.k * m.mu

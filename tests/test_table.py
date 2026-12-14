@@ -141,21 +141,23 @@ def test_an_unknown_backend_is_refused():
         build_table([channel(19)], workers=1, backend="nope")
 
 
-@pytest.mark.parametrize("telescope", ["chord", "hirax", "kko", "gbo", "hcro"])
-def test_other_telescopes_run(telescope):
+def test_another_telescope_is_one_more_description(monkeypatch):
+    """A telescope added as plain data runs, and the table names it and the n(x) file its forecast read."""
     import math
-    r = row(channel(19), telescope=telescope, damping="local")
-    assert r["sigma_dv"] > 0 and math.isfinite(r["a_tol"]) and r["a_tol"] > 0
-    assert r["normalization"]["power_scale"] > 0
-    t = build_table([channel(19)], workers=1, telescope=telescope, damping="local")
-    assert t["inputs"]["telescope"] == telescope and t["inputs"]["experiment"].endswith("all baselines")
-    # the table names the baselines and the n(x) file this telescope's forecast read, not CHIME's
-    from radiofisher import arrays
 
-    from rfisher import pk_cache
-    density = arrays.density_file(telescope.upper())
+    from rfisher import inputs, pk_cache
+    from rfisher.radiofisher import chime
+    hot = dict(chime.CHIME, **{"Tsys_tot(z)": lambda z: 110e3})   # CHIME at twice the system temperature
+    monkeypatch.setitem(inputs.TELESCOPES, "hot", "CHIME at 110 K")
+    monkeypatch.setitem(inputs.EXPERIMENTS, "hot", hot)
+    r = row(channel(19), telescope="hot", damping="local")
+    assert r["sigma_dv"] > 0 and math.isfinite(r["a_tol"]) and r["a_tol"] > 0
+    assert r["normalization"]["temperature_mK"] == 110e3
+    t = build_table([channel(19)], workers=1, telescope="hot", damping="local")
+    assert t["inputs"]["telescope"] == "hot" and t["inputs"]["experiment"] == "CHIME at 110 K, all baselines"
+    density = chime.CHIME["n(x)"]
     assert t["inputs"]["baselines"] == "all"
-    assert t["provenance"]["baseline_density"] == {"name": density.name, "sha256": pk_cache.file_sha256(density)}
+    assert t["provenance"]["baseline_density"] == {"name": "nx_CHIME_800.dat", "sha256": pk_cache.file_sha256(density)}
 
 
 def test_another_backend_declares_its_model_units_and_support(tmp_path):
@@ -295,5 +297,7 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     subprocess.run(git + ["add", "."], check=True)
     subprocess.run(git + ["commit", "-q", "-m", "package"], check=True)
     assert _git_commit(package) is not None
-    url = provenance()["radiofisher"].get("url")
-    assert url is None or not url.startswith("file:")
+    assert provenance()["radiofisher"] == {"package": "rfisher.radiofisher",
+                                           "derived_from": {"url": "https://github.com/WVURAIL/RadioFisher",
+                                                            "version": "1.2.0",
+                                                            "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}}

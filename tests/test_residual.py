@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
-from radiofisher.quadrature import quadrature_segments
 
 from rfisher import forecast, residual
 from rfisher.bands import channel
+from rfisher.radiofisher.quadrature import quadrature_segments
 
 
 def test_unit_power_is_additive_and_noise_independent():
@@ -25,10 +25,11 @@ def test_prepared_residual_uses_the_unit_power(shared):
 
 
 def test_temperature_normalization_matches_independent_integration(monkeypatch):
-    from radiofisher import baofisher as rf
-    from radiofisher import instrument
     from scipy.integrate import quad
     from scipy.interpolate import interp1d
+
+    from rfisher.radiofisher import baofisher as rf
+    from rfisher.radiofisher import instrument
 
     monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
     monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (.2, 1.))
@@ -49,9 +50,10 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
 
 
 def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
-    from radiofisher import baofisher as rf
-    from radiofisher import instrument
     from scipy.interpolate import interp1d
+
+    from rfisher.radiofisher import baofisher as rf
+    from rfisher.radiofisher import instrument
 
     monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
     monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (0., 1.))
@@ -112,9 +114,10 @@ def test_templates_load_by_name():
 
 
 def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch):
-    from radiofisher import baofisher as rf
-    from radiofisher import instrument
     from scipy.interpolate import interp1d
+
+    from rfisher.radiofisher import baofisher as rf
+    from rfisher.radiofisher import instrument
 
     monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
     monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (.2, 1.))

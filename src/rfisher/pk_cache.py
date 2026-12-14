@@ -196,7 +196,7 @@ def array_sha256(values) -> str:
 
 def fit_components(path) -> dict:
     """RadioFisher's split of the P(k) table at path: k, P, P_nobao and f_BAO at the table's k."""
-    from radiofisher import baofisher
+    from .radiofisher import baofisher
 
     k, pk = np.genfromtxt(path).T
     pk_nobao, fbao = baofisher.spline_pk_nobao(k, pk)
@@ -209,14 +209,16 @@ def write_fit(path, out) -> Path:
 
     import scipy
 
-    from .table import _radiofisher_source
+    from . import __version__
+    from .table import _git_commit, _radiofisher_source
 
     parts = fit_components(path)
     meta = {"format": FIT_FORMAT, "table": Path(path).name, "table_sha256": file_sha256(path),
             "split": "radiofisher.baofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
             "interpolation": "linear in k, zero outside the table", "columns": list(FIT_COLUMNS),
             "sha256": {c: array_sha256(parts[c]) for c in FIT_COLUMNS},
-            "made_with": {"radiofisher": _radiofisher_source(), "python": platform.python_version(),
+            "made_with": {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)},
+                          "radiofisher": _radiofisher_source(), "python": platform.python_version(),
                           "numpy": np.__version__, "scipy": scipy.__version__}}
     stream = io.StringIO(newline="\n")
     np.savetxt(stream, np.column_stack([parts[c] for c in FIT_COLUMNS]), fmt="%.17g")

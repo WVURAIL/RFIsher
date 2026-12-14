@@ -29,7 +29,8 @@ for the rest of the survey, which shares s_NL with the channel (damping.py).
 Zero fits s_NL on the channel alone.
 """
 import numpy as np
-import radiofisher as rf
+
+from .radiofisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DILATIONS = ("aperp", "apar")
@@ -106,7 +107,7 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
     F = with_damping_prior(F, names, damping_information)
     if bias_projection is not None:
         bias_projection = real_array(bias_projection, "bias_projection")
-    result = rf.summarize_fisher(F, names, fitted, residual=residual, bias_projection=bias_projection)
+    result = summarize_fisher(F, names, fitted, residual=residual, bias_projection=bias_projection)
     if result.bias is None:
         raise ValueError("the tolerance requires a residual bias projection")
     vector = np.array([float(weights.get(p, 0.0)) for p in fitted])
@@ -130,7 +131,7 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
 def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> dict:
     """Clean D_V uncertainty, signed dilation projection, response and tolerance."""
     F = with_damping_prior(F, names, damping_information)
-    result = rf.summarize_fisher(F, names, FITTED, residual=RESIDUAL)
+    result = summarize_fisher(F, names, FITTED, residual=RESIDUAL)
     if result.bias is None:
         raise ValueError("the DTV tolerance requires a residual bias projection")
     dilation_indices = [FITTED.index(p) for p in DILATIONS]

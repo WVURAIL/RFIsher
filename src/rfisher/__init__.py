@@ -1,5 +1,5 @@
 """First-order BAO bias and tolerance for additive residual power."""
-__version__ = "1.2.0"
+__version__ = "2.0.0"
 
 from . import tolerance
 from .bands import Band, channels

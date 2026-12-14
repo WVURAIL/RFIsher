@@ -6,10 +6,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from radiofisher.units import NU21_MHZ
 
 from . import inputs, residual
 from . import wvu_palette as wvu
+from .bands import NU21_MHZ
 
 INK, MUTED, GRID, SURF = wvu.INK, wvu.MUTED, wvu.tint(wvu.SENECA_GRAY, 0.3), wvu.WHITE
 LINE = wvu.BLUE

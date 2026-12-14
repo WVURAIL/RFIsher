@@ -45,30 +45,22 @@ jobs:
       - run: rfisher figures --out "$RUNNER_TEMP/figures" --channels 19,36
       - run: test -s "$RUNNER_TEMP/figures/summary.png" && test -s "$RUNNER_TEMP/figures/channel_19.png" && test -s "$RUNNER_TEMP/figures/channel_36.png"
 
-  radiofisher-integration:
-    # RadioFisher at the pinned commit passes its own tests, and channels 14, 29,
-    # and 37 (the control) rebuild to the shipped table.
+  radiofisher-integration:  # Required status name in the branch policy.
+    # The built-in RadioFisher backend (rfisher.radiofisher) runs without a separate
+    # radiofisher package, and channels 14, 29 and 37 (the control) rebuild to the shipped table.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check out RadioFisher at the commit pyproject.toml pins
-        run: |
-          commit=$(grep -o 'RadioFisher.git@[0-9a-f]\{40\}' pyproject.toml | cut -d@ -f2)
-          git clone -q https://github.com/WVURAIL/RadioFisher.git "$RUNNER_TEMP/RadioFisher"
-          # the pinned commit is on no branch, so a plain clone lacks it
-          git -C "$RUNNER_TEMP/RadioFisher" fetch -q origin "$commit"
-          git -C "$RUNNER_TEMP/RadioFisher" checkout -q "$commit"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      # pyproject.toml installs RadioFisher from the same pinned commit as the clone.
       - run: python -m pip install -e ".[test]"
-      - run: python -c "import radiofisher, sys; print(radiofisher.__file__)"
-      - run: python -m pytest -q "$RUNNER_TEMP/RadioFisher/tests"
+      - run: python -c "import importlib.util; assert importlib.util.find_spec('radiofisher') is None; import rfisher.radiofisher as rf; print(rf.__file__)"
+      - run: python -m pytest -q tests/radiofisher
       - run: rfisher table --out "$RUNNER_TEMP/table" --channels 14,29,37
       - name: The rebuilt rows match the shipped table
         run: |
@@ -107,4 +99,6 @@ jobs:
           cd /tmp
           /tmp/rfisher-wheel-smoke/bin/python -m pip check
           /tmp/rfisher-wheel-smoke/bin/rfisher --help > /dev/null
-          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; assert rfisher.__version__ == '1.2.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; assert rfisher.__version__ == '2.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
+          # the backend ships with its licence, its notice and the all-baseline density
+          /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib import resources; from rfisher.radiofisher import chime; d = resources.files('rfisher.radiofisher'); assert d.joinpath('LICENSE').is_file() and d.joinpath('NOTICE').is_file() and os.path.isfile(chime.CHIME['n(x)'])"

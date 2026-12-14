@@ -4,18 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rfisher"
-version = "1.2.0"
+version = "2.0.0"
 description = "How much residual DTV power each 6 MHz channel tolerates in a 21 cm BAO forecast."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
-license-files = ["LICENSE"]
+# RFIsher is MIT; the subpackage rfisher.radiofisher is derived from RadioFisher and stays under AFL 3.0
+license = "MIT AND AFL-3.0"
+license-files = ["LICENSE", "src/rfisher/radiofisher/LICENSE", "src/rfisher/radiofisher/NOTICE"]
 authors = [{ name = "Dylan Gormley" }]
 dependencies = [
     "numpy",
     "scipy",
     "matplotlib",
-    "radiofisher @ git+https://github.com/WVURAIL/RadioFisher.git@4f496da432064d3c81805da85cc82fcdfce42337",
 ]
 
 # camb is only needed to rebuild the P(k) table for a new cosmology.
@@ -31,10 +31,12 @@ Repository = "https://github.com/WVURAIL/RFIsher"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["rfisher", "rfisher.data"]
+packages = ["rfisher", "rfisher.data", "rfisher.radiofisher", "rfisher.radiofisher.data"]
 
 [tool.setuptools.package-data]
 "rfisher.data" = ["*.dat", "*.csv", "*.json"]
+"rfisher.radiofisher" = ["LICENSE", "NOTICE"]
+"rfisher.radiofisher.data" = ["*.dat"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

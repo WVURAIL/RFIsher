@@ -1,9 +1,20 @@
-"""DTV channel setup and integration boundaries for RadioFisher.
+"""The science side of the study: a backend turns a channel and a residual into a Fisher matrix.
 
-RadioFisher owns the BAO derivative, quadrature, and covariance integrands.
-RFIsher selects the study inputs and attaches the residual template, by
-default a flat unit power. A template is a function f(k, mu, cn, cs) that
-returns the residual power in mK^2 at each mode.
+The seam is plain functions and plain data, with no framework:
+
+    backend(band, template, telescope) -> {"F", "names", "z_center", "normalization", "declaration"}
+        band       a bands.Band, the channel's frequency range
+        template   the interferer: f(k, mu, cn, cs) -> residual power at each mode (residual.py)
+        telescope  a name in inputs.TELESCOPES; inputs.experiment() gives its plain description (a dict)
+        F, names   the Fisher matrix with a '_Pres' row and column, the residual's projection
+    tolerance.tolerance(F, names, prior) -> the residual limit of the channel (a_tol: one clean sigma of D_V)
+
+The BAO Fisher forecast of RadioFisher (the subpackage rfisher.radiofisher,
+under its own licence) is the one backend, radiofisher() below. It owns the BAO
+derivative, quadrature and covariance integrands; this module selects the
+study inputs and attaches the residual template, by default a flat unit power.
+A template is a function f(k, mu, cn, cs) that returns the residual power in
+mK^2 at each mode.
 
 The template is evaluated at 0 <= mu <= 1 only, and the quadrature doubles
 that half domain: a template stands for f(k, |mu|), even in mu. A term odd
@@ -15,11 +26,10 @@ then puts a segment boundary there; without one, a feature narrower than
 the node spacing can fall between every node and get no weight at all.
 """
 import numpy as np
-import radiofisher as rf
-from radiofisher import quadrature
 
 from . import inputs, residual
 from .bands import Band
+from .radiofisher import baofisher, quadrature
 
 RADIAL_ORDER = 8
 ANGULAR_ORDER = 16
@@ -55,10 +65,7 @@ def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_
     expt = inputs.experiment() if expt is None else expt
     check_band(band, expt)
     fns = inputs.background(cosmo) if fns is None else fns
-    c, e, Vfac, _, _ = rf.prepare_bin(
-        band.z_min, band.z_max, cosmo, expt, fns, *K_RANGE,
-        bao_derivative="direct", bao_step=STEP,
-    )
+    c, e, Vfac = baofisher.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     e["P_res"] = template
     return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,
             "knots": np.genfromtxt(e["n(x)_file"])[:, 0],

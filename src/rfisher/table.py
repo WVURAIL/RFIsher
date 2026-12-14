@@ -10,7 +10,6 @@ kept strength compared with the table, so it does not require a new forecast.
 """
 import copy
 import csv
-import importlib.metadata
 import json
 import math
 import os
@@ -124,25 +123,13 @@ def _git_commit(path) -> str | None:
 
 
 def _radiofisher_source() -> dict:
-    import radiofisher
-    out = {"version": radiofisher.__version__}
-    try:
-        direct = importlib.metadata.distribution("radiofisher").read_text("direct_url.json")
-        if direct:
-            info = json.loads(direct)
-            url = info.get("url")
-            # a local path names this machine, not the source: the commit identifies it
-            out.update(url=None if str(url).startswith("file:") else url,
-                       commit=info.get("vcs_info", {}).get("commit_id"))
-    except importlib.metadata.PackageNotFoundError:
-        pass
-    out.setdefault("commit", None)
-    out["commit"] = out["commit"] or _git_commit(Path(radiofisher.__file__).parent)
-    return out
+    """The backend subpackage and the RadioFisher release it was taken from (its commit is RFIsher's)."""
+    from .radiofisher import SOURCE
+    return {"package": "rfisher.radiofisher", "derived_from": dict(SOURCE)}
 
 
 def provenance(telescope: str = inputs.DEFAULT_TELESCOPE, radiofisher: bool = True) -> dict:
-    """The code and inputs of a table; the RadioFisher inputs only when the RadioFisher backend made it."""
+    """The code and inputs of a table; the RadioFisher backend and inputs only when that backend made it."""
     out = {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)}}
     if radiofisher:
         density = Path(inputs.experiment(telescope=telescope)["n(x)"])   # the n(x) table the forecast reads
