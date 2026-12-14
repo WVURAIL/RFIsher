@@ -39,6 +39,36 @@ TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0},
            "apar": {"apar": 1.0}, "fs8": {"fs8": 1.0}}
 
 
+def real_array(values, label: str) -> np.ndarray:
+    """values as floats, refused when the raw input is masked, complex, not numeric or not finite.
+
+    The checks look at the input as given, before any conversion could drop an
+    imaginary part or a mask.
+    """
+    if isinstance(values, np.ma.MaskedArray):
+        raise TypeError(f"{label} is a masked array; fill or remove the masked entries first")
+    raw = np.asarray(values)
+    if np.iscomplexobj(raw):
+        raise ValueError(f"{label} must be real")
+    if not (np.issubdtype(raw.dtype, np.integer) or np.issubdtype(raw.dtype, np.floating)):
+        raise ValueError(f"{label} must be numeric")
+    out = np.asarray(raw, dtype=float)
+    if not np.isfinite(out).all():
+        raise ValueError(f"{label} must be finite")
+    return out
+
+
+def real_matrix(F, names, label: str = "Fisher matrix") -> np.ndarray:
+    """F as a float matrix, square in the unique names (real_array checks the entries)."""
+    names = list(names)
+    if len(set(names)) != len(names):
+        raise ValueError(f"the names of the {label} repeat")
+    out = real_array(F, label)
+    if out.shape != (len(names), len(names)):
+        raise ValueError(f"the {label} has shape {out.shape}, not {len(names)} x {len(names)} as its names")
+    return out
+
+
 def with_damping_prior(F: np.ndarray, names, information: float) -> np.ndarray:
     """A copy of F with a Gaussian prior of the given information (Mpc^-4) on s_NL.
 
@@ -47,7 +77,7 @@ def with_damping_prior(F: np.ndarray, names, information: float) -> np.ndarray:
     """
     if not np.isfinite(information) or information < 0:
         raise ValueError("damping prior information must be finite and nonnegative")
-    out = np.array(F, dtype=float, copy=True)
+    out = np.array(real_matrix(F, names), dtype=float, copy=True)
     if information == 0:
         return out
     names = list(names)
@@ -74,12 +104,22 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
     if unknown:
         raise ValueError(f"target parameters {sorted(unknown)} are not fitted")
     F = with_damping_prior(F, names, damping_information)
+    if bias_projection is not None:
+        bias_projection = real_array(bias_projection, "bias_projection")
     result = rf.summarize_fisher(F, names, fitted, residual=residual, bias_projection=bias_projection)
     if result.bias is None:
         raise ValueError("the tolerance requires a residual bias projection")
     vector = np.array([float(weights.get(p, 0.0)) for p in fitted])
-    target = result.project(vector, ("target",))
-    sigma, bias = float(target.sigma[0]), float(target.bias[0])
+    if not np.isfinite(vector).all():
+        raise ValueError("target weights must be finite")
+    peak = float(np.max(np.abs(vector)))
+    if peak == 0:
+        raise ValueError("the target needs at least one nonzero weight")
+    # Project the weights scaled by a power of two into [0.5, 1), then undo the scale: exact in floating
+    # point, so weights of any size give the same response and no overflow.
+    scale = float(np.ldexp(1.0, -int(np.frexp(peak)[1])))
+    target = result.project(vector * scale, ("target",))
+    sigma, bias = float(target.sigma[0]) / scale, float(target.bias[0]) / scale
     response = bias / sigma
     return {"weights": {p: float(w) for p, w in weights.items()}, "sigma": sigma,
             "bias_per_unit_a": bias, "response": response,
