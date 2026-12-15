@@ -137,8 +137,7 @@ def aligned_simpson(p, m):
                 weights.append((2 * k * k * kw * (hi - lo) / 2 * w).ravel())
             yield np.concatenate(nodes), np.concatenate(angles), np.concatenate(weights)
 
-    from rfisher.radiofisher import quadrature
-    return quadrature.integrate_segments(segments(), p["cosmo"], p["expt"], p["Vfac"])
+    return forecast.integrate_segments(segments(), p["cosmo"], p["expt"], p["Vfac"])
 
 
 def one(task):

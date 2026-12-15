@@ -10,7 +10,7 @@ dilations. One hook, ``expt['P_res']``, adds a power that is not part of the
 model.
 
     prepare_bin                    bin center, distances, HI signal amplitude, direct BAO derivative
-    quadrature.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
+    rfisher.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
       fisher_integrands(k, mu)     one row per parameter: d ln C_S / d theta * C_S / C_tot
         Csignal                    HI signal power, C_S
         Cnoise                     thermal noise power, C_N (Tsys_tot, interferometer_response)

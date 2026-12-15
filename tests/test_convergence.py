@@ -68,13 +68,13 @@ def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
     cases, tools/independent_2026-12-14.json): the production orders against nested adaptive Gauss-Kronrod
     (radiofisher/adaptive.py). Over the full range the production matrix is within 3.2e-9 of it, scaled to unit
     diagonal (2026-12-14); the bound is 1e-7."""
-    from rfisher.radiofisher import adaptive, quadrature
+    from rfisher.radiofisher import adaptive
 
     p = forecast.prepare(bands.channel(29))
     edges = forecast.radial_edges(p)
     edges = edges[(edges >= 0.08) & (edges <= 0.12)]
-    F, names = quadrature.integrate_segments(forecast.quadrature_segments(p, *PRODUCTION, edges=edges),
-                                             p["cosmo"], p["expt"], p["Vfac"])
+    F, names = forecast.integrate_segments(forecast.quadrature_segments(p, *PRODUCTION, edges=edges),
+                                           p["cosmo"], p["expt"], p["Vfac"])
     scale = np.sqrt(np.diag(F) / p["Vfac"])
     A, adaptive_names, _ = adaptive.fisher(p, edges, lambda k: forecast.angular_edges(k, p), scale)
     assert adaptive_names == names

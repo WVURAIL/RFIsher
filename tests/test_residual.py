@@ -3,7 +3,7 @@ import pytest
 
 from rfisher import forecast, residual
 from rfisher.bands import channel
-from rfisher.radiofisher.quadrature import quadrature_segments
+from rfisher.forecast import segments
 
 
 def test_unit_power_is_additive_and_noise_independent():
@@ -14,7 +14,7 @@ def test_unit_power_does_not_depend_on_grid_density():
     integrals = []
     for order in (2, 4, 8):
         total = sum(np.dot(w, residual.unit_power(k, mu, 0, 0))
-                    for k, mu, w in quadrature_segments([0, 0.25, 1], lambda k: [0, 1], order, order))
+                    for k, mu, w in segments([0, 0.25, 1], lambda k: [0, 1], order, order))
         integrals.append(total)
     np.testing.assert_allclose(integrals, 2 / 3, rtol=1e-14)
 

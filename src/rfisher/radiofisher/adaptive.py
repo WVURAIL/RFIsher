@@ -2,7 +2,7 @@
 """Validation reference: an adaptive Gauss-Kronrod integral of the forecast integrand.
 
 This is not a forecast route; it checks the segmented Gauss-Legendre quadrature
-(quadrature.py) with a different rule. Each (k, mu) integral is nested: the
+(rfisher.forecast) with a different rule. Each (k, mu) integral is nested: the
 inner integral over mu at fixed k and the outer integral over k both use the
 15-point Kronrod rule with its embedded 7-point Gauss rule, bisecting every
 interval whose Kronrod and Gauss estimates differ by more than its share of

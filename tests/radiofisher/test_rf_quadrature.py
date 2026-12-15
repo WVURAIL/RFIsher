@@ -8,12 +8,12 @@ import copy
 import numpy as np
 import pytest
 
-from rfisher import cosmologies, telescopes
+from rfisher import cosmologies, forecast, telescopes
 from rfisher import radiofisher as rf
 from rfisher.cosmologies import pk_table_path
-from rfisher.radiofisher import baofisher, quadrature, reference_grid
+from rfisher.forecast import integrate_segments
+from rfisher.radiofisher import baofisher, reference_grid
 from rfisher.radiofisher.instrument import mode_limits
-from rfisher.radiofisher.quadrature import integrate_segments, quadrature_segments
 from rfisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
@@ -38,7 +38,7 @@ def channel():
 
 
 def test_polynomial_moments_and_positive_mu_symmetry():
-    segments = list(quadrature_segments([0.0, 0.2, 0.7, 1.0], lambda k: [0.0, 0.3, 1.0], 4, 3))
+    segments = list(forecast.segments([0.0, 0.2, 0.7, 1.0], lambda k: [0.0, 0.3, 1.0], 4, 3))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     assert w.sum() == pytest.approx(2 / 3)
     assert (w * k**2).sum() == pytest.approx(2 / 5)
@@ -46,14 +46,14 @@ def test_polynomial_moments_and_positive_mu_symmetry():
 
 
 def test_breakpoints_follow_each_radial_node():
-    segments = list(quadrature_segments([0.0, 0.4, 1.0], lambda k: [0.0, k / 2, 1.0], 4, 2))
+    segments = list(forecast.segments([0.0, 0.4, 1.0], lambda k: [0.0, k / 2, 1.0], 4, 2))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     # Integrates 2*k^2*(3-k) after the angular step is integrated.
     assert (w * np.where(mu < k / 2, 1.0, 3.0)).sum() == pytest.approx(1.5)
 
 
 def test_partial_positive_mu_interval():
-    segments = quadrature_segments([0.0, 1.0], lambda k: [0.2, 0.8], 3, 2)
+    segments = forecast.segments([0.0, 1.0], lambda k: [0.2, 0.8], 3, 2)
     assert sum(w.sum() for _, _, w in segments) == pytest.approx(0.4)
 
 
@@ -62,7 +62,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
         assert paired
         return [np.ones_like(k), k, mu], ["constant", "k", "_Pres"]
     monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
-    segments = list(quadrature_segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
+    segments = list(forecast.segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
     got, names = integrate_segments(iter(segments), {}, {}, 2.5)
     expected = np.zeros((3, 3))
     for k, mu, weight in segments:
@@ -86,19 +86,19 @@ def test_direct_derivative_cutoff_and_centered_rule():
 @pytest.mark.parametrize("edges", [[0.0], [0.0, 0.0, 1.0], [1.0, 0.0], [0.0, np.nan]])
 def test_invalid_radial_edges(edges):
     with pytest.raises(ValueError, match="radial_edges"):
-        list(quadrature_segments(edges, lambda k: [0.0, 1.0]))
+        list(forecast.segments(edges, lambda k: [0.0, 1.0]))
 
 
 @pytest.mark.parametrize("edges", [[-0.1, 1.0], [0.0, 1.1], [0.5], [0.0, 0.0, 1.0]])
 def test_invalid_angular_edges(edges):
     with pytest.raises(ValueError, match="angular_edges"):
-        list(quadrature_segments([0.1, 1.0], lambda k: edges))
+        list(forecast.segments([0.1, 1.0], lambda k: edges))
 
 
 @pytest.mark.parametrize("order", [0, -1, 2.5, True])
 def test_invalid_orders(order):
     with pytest.raises(ValueError):
-        list(quadrature_segments([0.1, 1.0], lambda k: [0.0, 1.0], radial_order=order))
+        list(forecast.segments([0.1, 1.0], lambda k: [0.0, 1.0], radial_order=order))
 
 
 def test_empty_integration():
@@ -113,13 +113,13 @@ def test_invalid_derivative_steps(step):
 
 
 def _segments(c, e, knots, orders, **kwargs):
-    return quadrature_segments(quadrature.radial_edges(c, e, knots, **kwargs),
-                               lambda k: quadrature.angular_edges(k, c, e, knots), *orders)
+    p = {"cosmo": c, "expt": e, "knots": knots}
+    return forecast.segments(forecast.radial_edges(p, **kwargs), lambda k: forecast.angular_edges(k, p), *orders)
 
 
 def test_radial_edges_hold_the_analytic_breaks(channel):
     c, e, _, knots = channel
-    edges = quadrature.radial_edges(c, e, knots)
+    edges = forecast.radial_edges({"cosmo": c, "expt": e, "knots": knots})
     kfg = 2 * np.pi * e["nu_line"] / (e["survey_dnutot"] * c["rnu"])
     knl = e["k_nl0"] * (1 + c["z"]) ** (2 / (2 + c["ns"]))
     assert np.isin([1e-7, 0.03, 1.0, kfg, knl], edges).all()
@@ -134,7 +134,7 @@ def test_radial_edges_hold_the_analytic_breaks(channel):
 def test_angular_edges_are_the_baseline_and_foreground_crossings(channel):
     c, e, _, knots = channel
     k = 0.1
-    mu = quadrature.angular_edges(k, c, e, knots)
+    mu = forecast.angular_edges(k, {"cosmo": c, "expt": e, "knots": knots})
     kfg, _ = mode_limits(c, e)
     kb = 2 * np.pi * e["nu_line"] / (1 + c["z"]) * knots / c["r"]
     assert mu[0] == 0 and mu[-1] == 1 and kfg / k in mu

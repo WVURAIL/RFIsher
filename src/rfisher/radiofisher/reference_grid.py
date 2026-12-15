@@ -4,7 +4,7 @@
 
 This is not a forecast route. Every forecast in RFIsher, the CHIME Overview
 reproduction included, integrates with the segmented quadrature
-(quadrature.py). This module keeps the Simpson grid of RadioFisher at commit
+(rfisher.forecast). This module keeps the Simpson grid of RadioFisher at commit
 ae723f7 and of the published CHIME pipeline (the chime-update branch at
 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO
 derivative interpolated on the k grid. Its only use is to compare like with

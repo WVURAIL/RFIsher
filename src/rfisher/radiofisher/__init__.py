@@ -16,8 +16,8 @@ Call sequence of a forecast of one redshift bin (rfisher.forecast does this):
 
     load_power_spectrum, background_evolution_splines   cosmology inputs
     prepare_bin                                         one bin, direct BAO derivative
-    quadrature.radial_edges, angular_edges              segment boundaries
-    quadrature.quadrature_segments, integrate_segments  the Fisher matrix, with the '_Pres' row
+    rfisher.forecast.radial_edges, angular_edges        segment boundaries
+    rfisher.forecast.segments, integrate_segments       the Fisher matrix, with the '_Pres' row
     rfisher.results.summarize_fisher                    clean covariance and first-order bias
 """
 from .baofisher import (
