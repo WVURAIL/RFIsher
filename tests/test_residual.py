@@ -44,7 +44,8 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
     assert result["mode_volume"] == pytest.approx(expected, rel=1e-11)
     assert result["power_scale"]*expected == pytest.approx(55000.**2)
     # Interpolating the same density more finely must not change its support.
-    old=e["n(x)"]; knots=np.sort(np.r_[old.x, .1, .4, .6, .8])
+    old=e["n(x)"]
+    knots=np.sort(np.r_[old.x, .1, .4, .6, .8])
     e["n(x)"]=interp1d(knots,old(knots),bounds_error=False,fill_value=1e-200)
     assert residual.normalization(c,e)["mode_volume"] == pytest.approx(expected, rel=1e-11)
 
@@ -147,7 +148,8 @@ declared_shell.model = "shell 0.19917 < k < 0.19924 Mpc^-1"
 
 @pytest.mark.parametrize("orders", [(2, 4), (4, 8), (8, 16)])
 def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
-    p_missed, p = forecast.prepare(channel(29), template=narrow_shell), forecast.prepare(channel(29), template=declared_shell)
+    p_missed = forecast.prepare(channel(29), template=narrow_shell)
+    p = forecast.prepare(channel(29), template=declared_shell)
     volume = {}
     for name, q in (("missed", p_missed), ("declared", p)):
         volume[name] = 0.0

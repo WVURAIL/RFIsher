@@ -151,7 +151,7 @@ def compute():
         volumes = list(pool.map(mode_volume_of, channels))
         hist = list(pool.map(historical, ("scalar", "callable", "clean")))
     out["joint"] = {"bins": bins, "shared": joint_response(bins, True), "own": joint_response(bins, False),
-                    "channel_mode_volume": dict(zip([b.channel for b in channels], volumes))}
+                    "channel_mode_volume": dict(zip([b.channel for b in channels], volumes, strict=True))}
     out["overview"] = overview.reference(WORKERS)
 
     out["spline"] = {}
@@ -172,7 +172,7 @@ def compute():
 
     fixtures = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in data.items()}
     out["historical"] = {"fixture_sha256": fixtures,
-                         **dict(zip(("scalar", "callable", "clean"), hist))}
+                         **dict(zip(("scalar", "callable", "clean"), hist, strict=True))}
     out["setup"]["rfisher"] = rfisher.__file__
     out["setup"]["baofisher"] = baofisher.__file__
     if not TWO_PACKAGE:

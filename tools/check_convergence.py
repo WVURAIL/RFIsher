@@ -68,7 +68,8 @@ def tasks():
     for case in cases():
         out += [(case, "quadrature", lv) for lv in QUADRATURE[:3]] + [(case, "simpson", lv) for lv in SIMPSON[:2]]
     out += [(case, "simpson", SIMPSON[2]) for case in SUBSET]
-    out += [(case, "quadrature", QUADRATURE[3]) for case in DEEPEST] + [(case, "simpson", SIMPSON[3]) for case in DEEPEST]
+    out += [(case, "quadrature", QUADRATURE[3]) for case in DEEPEST]
+    out += [(case, "simpson", SIMPSON[3]) for case in DEEPEST]
     return out
 
 
@@ -153,7 +154,8 @@ def run(path, workers):
     path = Path(path)
     done = set()
     if path.exists():
-        done = {(tuple(r["case"]), r["route"], tuple(r["level"])) for r in map(json.loads, path.read_text().splitlines())}
+        records = map(json.loads, path.read_text().splitlines())
+        done = {(tuple(r["case"]), r["route"], tuple(r["level"])) for r in records}
     todo = [t for t in tasks() if (t[0], t[1], tuple(t[2])) not in done]
     cost = {"quadrature": lambda lv: lv[0] * lv[1] / 400, "simpson": lambda lv: lv[0] * lv[1] / 750000}
     todo.sort(key=lambda t: cost[t[1]](t[2]))
@@ -279,7 +281,8 @@ def attribution(out_path, workers):
         q = values["quadrature"]
         record["cases"][f"{case[0]}:{case[1]}"] = {
             "quantity": key, "quadrature": q, **{n: v / q - 1 for n, v in values.items() if n != "quadrature"},
-            "derivative part": values["grid, grid derivative 500x1500"] / values["grid, direct derivative 500x1500"] - 1,
+            "derivative part": (values["grid, grid derivative 500x1500"]
+                                / values["grid, direct derivative 500x1500"] - 1),
             "rule part": values["grid, direct derivative 500x1500"] / q - 1}
     labels = [k for k in runs[0] if k != "case"]
     for label in labels:

@@ -152,14 +152,15 @@ def test_figures_take_their_channels_from_the_table(tmp_path, monkeypatch, capsy
     main([*drawn, "--channels", "7"])
     assert [p.split("/")[-1] for p in capsys.readouterr().out.split()] == ["summary.png", "channel_07.png"]
     # channel 19 is in the default band file and not in this table
-    for refused in ([*drawn, "--channels", "19"], ["figures", "--table", str(tmp_path / "missing.json"), "--out", str(tmp_path)]):
+    missing = ["figures", "--table", str(tmp_path / "missing.json"), "--out", str(tmp_path)]
+    for refused in ([*drawn, "--channels", "19"], missing):
         with pytest.raises(SystemExit) as error:
             main(refused)
         assert error.value.code == 2
 
 
-@pytest.mark.parametrize("extra", [["--target", "nope"], ["--template", "nope"], ["--telescope", "nope"], ["--backend", "nope"],
-                                   ["--bands", "missing.csv"], ["--channels", "19,99"]])
+@pytest.mark.parametrize("extra", [["--target", "nope"], ["--template", "nope"], ["--telescope", "nope"],
+                                   ["--backend", "nope"], ["--bands", "missing.csv"], ["--channels", "19,99"]])
 def test_bad_table_options_are_refused(tmp_path, extra):
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), *extra])

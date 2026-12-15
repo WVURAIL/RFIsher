@@ -59,16 +59,16 @@ def test_unknown_baselines_are_refused():
         inputs.experiment(baselines="intra")
 
 
-@pytest.mark.parametrize("hours", [0, -1, float('nan'), float('inf')])
+@pytest.mark.parametrize("hours", [0, -1, float("nan"), float("inf")])
 def test_invalid_exposure_is_refused(hours):
     with pytest.raises(ValueError, match="hours"):
         inputs.experiment(hours)
 
 
 def test_truncated_pk_header_is_refused(tmp_path):
-    path = tmp_path / 'truncated.dat'
-    path.write_text('# incomplete')
-    with pytest.raises(ValueError, match='versioned'):
+    path = tmp_path / "truncated.dat"
+    path.write_text("# incomplete")
+    with pytest.raises(ValueError, match="versioned"):
         pk_cache.inspect_pk_cache(path)
 
 
@@ -92,7 +92,8 @@ def test_a_telescope_is_plain_data():
     assert set(inputs.EXPERIMENTS) == set(inputs.TELESCOPES)
 
 
-@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"), ({"wa": 0.1}, "cosmological constant"),
+@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"),
+                                             ({"wa": 0.1}, "cosmological constant"),
                                              ({"omega_k_0": 0.01}, "flat"), ({"omega_lambda_0": 0.6}, "flat")])
 def test_a_cosmology_the_tables_do_not_describe_is_refused(change, message):
     # CAMB builds the tables with omk = 0 and w = -1: these fields would not enter the spectrum or its key
@@ -111,7 +112,8 @@ def test_inconsistent_redundant_densities_are_refused():
 
 def test_the_split_made_here_matches_the_saved_split_to_a_stated_tolerance():
     """Regeneration. The split smooths a second derivative, so another numpy or scipy build moves it in its last
-    digits: a change of 4e-16 in k moved f_BAO by 1.1e-5 (review of 2026-12-13, RFI-05). The bounds are ten times that."""
+    digits: a change of 4e-16 in k moved f_BAO by 1.1e-5 (review of 2026-12-13, RFI-05). The bounds are ten times
+    that."""
     import numpy as np
     saved = pk_cache.read_fit(inputs.fit_table_path(), inputs.pk_table_path())
     fresh = pk_cache.fit_components(inputs.pk_table_path())
