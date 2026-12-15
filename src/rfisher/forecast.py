@@ -37,7 +37,7 @@ from numpy.typing import ArrayLike
 
 from . import cosmologies, residual, telescopes
 from . import radiofisher as rf
-from .bands import Band
+from .bands import Band, RedshiftBin
 from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
@@ -46,7 +46,7 @@ STEP = 1e-7             # central-difference step for the BAO template [Mpc^-1]
 K_RANGE = (1e-7, 1.0)   # integration range in k [Mpc^-1]
 
 
-def check_band(band: Band, expt: dict) -> None:
+def check_band(band: Band | RedshiftBin, expt: dict) -> None:
     """Refuse a band outside the telescope's frequency range (survey_numax - survey_dnutot to survey_numax)."""
     if "survey_numax" not in expt or "survey_dnutot" not in expt:
         return
@@ -54,7 +54,7 @@ def check_band(band: Band, expt: dict) -> None:
     low = high - float(expt["survey_dnutot"])
     slack = 1e-9 * high
     if band.low_mhz < low - slack or band.high_mhz > high + slack:
-        raise ValueError(f"channel {band.channel} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is outside the "
+        raise ValueError(f"{band.label} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is outside the "
                          f"telescope's band, {low:g} to {high:g} MHz")
 
 
@@ -66,16 +66,21 @@ def _breaks(template, name: str, upper: float) -> np.ndarray:
     return np.unique(values[(values > 0) & (values < upper)])
 
 
-def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_power) -> dict:
-    """Prepare this channel with the direct BAO derivative and a residual template."""
-    if not callable(template):
-        raise TypeError("the residual template must be a function f(k, mu, cn, cs)")
+def prepare(band: Band | RedshiftBin, cosmo=None, expt=None, fns=None, template=residual.unit_power) -> dict:
+    """Prepare this band with the direct BAO derivative and a residual template.
+
+    ``cosmo`` and ``expt`` default to the default cosmology and telescope. ``template=None`` prepares the clean
+    forecast: no residual, so no '_Pres' row or column.
+    """
+    if template is not None and not callable(template):
+        raise TypeError("the residual template must be a function f(k, mu, cn, cs), or None for no residual")
     cosmo = cosmologies.cosmology() if cosmo is None else cosmo
     expt = telescopes.experiment() if expt is None else expt
     check_band(band, expt)
     fns = cosmologies.background(cosmo) if fns is None else fns
     c, e, Vfac = rf.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
-    e["P_res"] = template
+    if template is not None:
+        e["P_res"] = template
     return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,
             "knots": np.asarray(e["n(x)"].x),
             "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]),
@@ -213,11 +218,33 @@ def integrate(p: dict, radial_order: int = RADIAL_ORDER, angular_order: int = AN
     return integrate_segments(quadrature_segments(p, radial_order, angular_order), p["cosmo"], p["expt"], p["Vfac"])
 
 
-def channel_fisher(band: Band, **kwargs):
-    """Fisher matrix (with the '_Pres' bias row) and parameter names for one channel."""
+def channel_fisher(band: Band | RedshiftBin, **kwargs):
+    """Fisher matrix (with the '_Pres' bias row unless template=None) and parameter names for one band, and the
+    prepared band; the keywords are those of prepare and integrate."""
     orders = {key: kwargs.pop(key) for key in ("radial_order", "angular_order") if key in kwargs}
     p = prepare(band, **kwargs)
     F, names = integrate(p, **orders)
+    return F, names, p
+
+
+def prepare_named(band: Band | RedshiftBin, *, telescope: str = telescopes.DEFAULT_TELESCOPE,
+                  cosmology: str = cosmologies.DEFAULT_COSMOLOGY, baselines: str = telescopes.DEFAULT_BASELINES,
+                  template=residual.unit_power) -> dict:
+    """Prepare one band with the three choices made by name: the telescope (and its baselines) from the registry
+    (telescopes.TELESCOPES), the cosmology (cosmologies.FIDUCIALS) and the interferer, a residual template or None
+    for the clean forecast."""
+    return prepare(band, cosmo=cosmologies.cosmology(cosmology),
+                   expt=telescopes.experiment(baselines=baselines, telescope=telescope), template=template)
+
+
+def band_fisher(band: Band | RedshiftBin, *, radial_order: int = RADIAL_ORDER, angular_order: int = ANGULAR_ORDER,
+                **choices):
+    """The forecast of one band with the choices of prepare_named: (F, names, prepared band) as channel_fisher.
+
+    The channel table (radiofisher() below) and the CHIME Overview reproduction (overview.py) both call it.
+    """
+    p = prepare_named(band, **choices)
+    F, names = integrate(p, radial_order, angular_order)
     return F, names, p
 
 
@@ -241,7 +268,7 @@ def radiofisher(band: Band, template=residual.unit_power,
 
     Another backend is a module-level function with the same signature and return (results.py).
     """
-    F, names, p = channel_fisher(band, expt=telescopes.experiment(telescope=telescope), template=template)
+    F, names, p = band_fisher(band, telescope=telescope, template=template)
     return {"F": F, "names": names, "z_center": float(p["cosmo"]["z"]),
             "normalization": (residual.normalization(p["cosmo"], p["expt"], K_RANGE)
                               if template is residual.unit_power else None),

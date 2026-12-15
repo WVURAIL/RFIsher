@@ -4,8 +4,9 @@
                 (Omori et al. 2026, arXiv:2608.31136v1, Table 8, posterior means, flat LambdaCDM)
     planck2018  the CHIME Overview's (Planck 2018 CMB only), used to reproduce the Overview forecast
 
-A cosmology is plain data: the parameters below plus the BAO model's
-fiducials (radiofisher.FIDUCIAL_MODEL). Every parameter a fiducial does not
+A cosmology is plain data: its parameters in FIDUCIALS plus the BAO model's
+fiducials (radiofisher.FIDUCIAL_MODEL), its P(k) table in PK_TABLES and its
+description in COSMOLOGY_NAMES; another cosmology is one more entry in each. Every parameter a fiducial does not
 set (N_eff) is Planck 2018's. Everything but the cosmological parameters
 (HI models, s_NL, the growth index, the experiment) is the CHIME Overview's
 in every cosmology.
@@ -32,6 +33,20 @@ PLANCK2018 = {
     "mnu": 0.06,  # eV
 }
 CMBSPA2026 = {"h": 0.6832, "ombh2": 0.022506, "omch2": 0.11755, "sigma_8": 0.8117, "ns": 0.9742, "mnu": 0.06}
+
+
+def _from_physical(c: dict) -> dict:
+    """A flat LambdaCDM fiducial given by h and the physical densities, completed with Planck 2018's other values."""
+    c = dict(c)
+    c["omnuh2"] = c["mnu"] / pk_cache.NEUTRINO_MASS_DENSITY_EV
+    h2 = c["h"] ** 2
+    c["omega_b_0"], c["omega_cdm_0"], c["omega_nu_0"] = c["ombh2"] / h2, c["omch2"] / h2, c["omnuh2"] / h2
+    c["omega_M_0"] = c["omega_b_0"] + c["omega_cdm_0"] + c["omega_nu_0"]
+    c["omega_lambda_0"] = 1 - c["omega_M_0"]
+    return {**PLANCK2018, **c, "w0": -1.0, "wa": 0.0}
+
+
+FIDUCIALS = {"cmbspa2026": _from_physical(CMBSPA2026), "planck2018": PLANCK2018}   # each cosmology's parameters
 PK_TABLES = {"planck2018": "pk_planck2018.dat", "cmbspa2026": "pk_cmbspa2026.dat"}
 FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}   # the split of record (pk_cache.write_fit)
 
@@ -42,18 +57,9 @@ def pk_table_path(name: str = DEFAULT_COSMOLOGY):
 
 def parameters(name: str = DEFAULT_COSMOLOGY) -> dict:
     """The named fiducial's parameters and the BAO model's fiducials, without its power spectrum."""
-    cosmo = {**PLANCK2018, **rf.FIDUCIAL_MODEL}
-    if name == "cmbspa2026":
-        c = dict(CMBSPA2026)
-        c["omnuh2"] = c["mnu"] / pk_cache.NEUTRINO_MASS_DENSITY_EV
-        h2 = c["h"] ** 2
-        c["omega_b_0"], c["omega_cdm_0"], c["omega_nu_0"] = c["ombh2"] / h2, c["omch2"] / h2, c["omnuh2"] / h2
-        c["omega_M_0"] = c["omega_b_0"] + c["omega_cdm_0"] + c["omega_nu_0"]
-        c["omega_lambda_0"] = 1 - c["omega_M_0"]
-        cosmo.update(c, w0=-1.0, wa=0.0)
-    elif name != "planck2018":
-        raise ValueError(f"unknown cosmology {name!r}; choose one of {sorted(PK_TABLES)}")
-    return pk_cache.with_explicit_physical_densities(cosmo)
+    if name not in FIDUCIALS:
+        raise ValueError(f"unknown cosmology {name!r}; choose one of {sorted(FIDUCIALS)}")
+    return pk_cache.with_explicit_physical_densities({**FIDUCIALS[name], **rf.FIDUCIAL_MODEL})
 
 
 def fit_table_path(name: str = DEFAULT_COSMOLOGY):

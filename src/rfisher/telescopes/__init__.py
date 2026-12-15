@@ -57,6 +57,15 @@ def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES
     return expt
 
 
+def survey_z_edges(telescope: str = DEFAULT_TELESCOPE) -> tuple:
+    """The redshift edges of the telescope's survey bins (SURVEY_Z_EDGES); a telescope without them is refused."""
+    if telescope not in TELESCOPES:
+        raise ValueError(f"unknown telescope {telescope!r}; choose one of {sorted(TELESCOPES)}")
+    if telescope not in SURVEY_Z_EDGES:
+        raise ValueError(f"telescope {telescope!r} has no survey bins (telescopes.SURVEY_Z_EDGES); give the bins")
+    return tuple(SURVEY_Z_EDGES[telescope])
+
+
 def baselines_used(telescope: str = DEFAULT_TELESCOPE, baselines: str = DEFAULT_BASELINES) -> str:
     """The baseline selection experiment() gives a telescope: only CHIME has an inter-cylinder one."""
     return baselines if telescope == "chime" else "all"

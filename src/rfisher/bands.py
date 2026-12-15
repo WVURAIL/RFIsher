@@ -1,4 +1,8 @@
-"""The frequency channels and the redshift range each one covers."""
+"""The frequency channels and the redshift range each one covers, and bands given by their redshift edges.
+
+A forecast takes either kind (forecast.prepare): a Band, set by its frequency edges (a DTV channel or any
+other band), or a RedshiftBin, set by its redshift edges (a survey bin such as the CHIME Overview's).
+"""
 import csv
 from dataclasses import dataclass
 from importlib import resources
@@ -29,6 +33,38 @@ class Band:
     def z_center(self) -> float:
         """The redshift RadioFisher evaluates the bin at."""
         return 0.5 * (self.z_min + self.z_max)
+
+    @property
+    def label(self) -> str:
+        return f"channel {self.channel}"
+
+
+@dataclass(frozen=True)
+class RedshiftBin:
+    """A band given by its redshift edges, such as a survey bin, and the 21 cm frequencies it covers."""
+    z_min: float
+    z_max: float
+
+    def __post_init__(self):
+        if not 0 <= self.z_min < self.z_max:
+            raise ValueError(f"a redshift bin needs 0 <= z_min < z_max, not {self.z_min:g} to {self.z_max:g}")
+
+    @property
+    def low_mhz(self) -> float:
+        return NU21_MHZ / (1 + self.z_max)
+
+    @property
+    def high_mhz(self) -> float:
+        return NU21_MHZ / (1 + self.z_min)
+
+    @property
+    def z_center(self) -> float:
+        """The redshift RadioFisher evaluates the bin at."""
+        return 0.5 * (self.z_min + self.z_max)
+
+    @property
+    def label(self) -> str:
+        return f"the bin z = {self.z_min:g} to {self.z_max:g}"
 
 
 def channels(path=None) -> list[Band]:
