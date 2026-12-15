@@ -81,5 +81,5 @@ def cosmology(name: str = DEFAULT_COSMOLOGY, *, frozen: bool = False) -> dict:
 
 
 def background(cosmo: dict):
-    """H(z), r(z), D(z), f(z) for the forecast."""
-    return rf.background_evolution_splines(cosmo)
+    """H(z), r(z), D(z), f(z) for the forecast (radiofisher.background)."""
+    return rf.background(cosmo)

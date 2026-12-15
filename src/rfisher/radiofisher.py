@@ -27,13 +27,14 @@ its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F
 is inverted.
 
-The last section keeps the Simpson integration grid of the published code
-for validation only; no forecast calls it.
+The last section keeps the background and the Simpson integration grid of
+the published code for validation only; no forecast calls them.
 
 Units: k in Mpc^-1, distances in Mpc, frequencies in MHz, temperatures and
 the square roots of the covariances in mK.
 """
 import copy
+import functools
 import io
 import itertools
 import os
@@ -47,8 +48,9 @@ import scipy.interpolate
 from numpy.typing import ArrayLike
 from scipy import constants
 
-# The public names; the last section of the module (NSAMP_K, NSAMP_U, fbao_derivative, simpson_fisher,
-# simpson_grids, integrate_fisher_elements, integrate_grid) is for validation only.
+# The public names; the last section of the module (background_evolution_splines, NSAMP_K, NSAMP_U,
+# fbao_derivative, simpson_fisher, simpson_grids, integrate_fisher_elements, integrate_grid) is for validation
+# only.
 __all__ = [
     "A10_PER_S",
     "BRIGHTNESS_PREFACTOR_MK",
@@ -66,6 +68,7 @@ __all__ = [
     "Background",
     "DirectBAODerivative",
     "PreparedBin",
+    "background",
     "background_evolution_splines",
     "beam_width",
     "brightness_prefactor_mk",
@@ -287,52 +290,30 @@ def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
 
 
 class Background(NamedTuple):
-    """Interpolators of the background in redshift, as background_evolution_splines returns them.
+    """The background as functions of redshift, as background() and background_evolution_splines return it.
 
     It unpacks as the tuple (H, r, D, f) that prepare_bin takes.
     """
 
-    hubble: scipy.interpolate.interp1d           # H(z) [km/s/Mpc]
-    distance: scipy.interpolate.interp1d         # comoving (transverse) distance r(z) [Mpc]
-    growth_factor: scipy.interpolate.interp1d    # linear growth factor D(z), D(0) = 1
-    growth_rate: scipy.interpolate.interp1d      # linear growth rate f(z)
+    hubble: Callable[[ArrayLike], np.ndarray]          # H(z) [km/s/Mpc]
+    distance: Callable[[ArrayLike], np.ndarray]        # comoving (transverse) distance r(z) [Mpc]
+    growth_factor: Callable[[ArrayLike], np.ndarray]   # linear growth factor D(z), D(0) = 1
+    growth_rate: Callable[[ArrayLike], np.ndarray]     # linear growth rate f(z)
 
 
-def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
-    """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
+def _hubble_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """H(z) = 100 h E(z) [km/s/Mpc]."""
+    return 100*cosmo["h"] * hubble_ratio(cosmo, z)
 
-    Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
-    comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
-    normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
-    between ``nsamples`` equally spaced redshifts and NaN outside them. The
-    speed of light is light_speed_km_s(cosmo). The cosmology must be flat
-    LambdaCDM (check_flat_lcdm).
+
+def background(cosmo: dict) -> Background:
+    """The forecast's background as functions of redshift: (H, r, D, f) as a Background.
+
+    H(z) [km/s/Mpc] is the closed form 100 h E(z) (hubble_ratio). The comoving distance r(z), the growth
+    factor D(z) and the growth rate f(z) are those of background_evolution_splines. The cosmology must be
+    flat LambdaCDM (check_flat_lcdm).
     """
-    check_flat_lcdm(cosmo)
-    light_speed = light_speed_km_s(cosmo)
-    z = np.linspace(0, zmax, nsamples)
-    hubble_0 = 100*cosmo["h"]
-
-    # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
-    e_z = hubble_ratio(cosmo, z)
-    hubble = hubble_0 * e_z
-
-    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
-    distance = (light_speed/hubble_0) * r_c
-
-    # Integrate linear growth rate to find linear growth factor, D(z)
-    # (ln D is integrated from z = 0, so D(z=0) = 1)
-    a = 1 / (1 + z)
-    rate = growth_rate(cosmo, z)
-    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(rate, x=np.log(a))))
-    growth_factor = np.exp(ln_growth)
-
-    # Construct interpolating functions and return
-    distance_fn = scipy.interpolate.interp1d(z, distance, kind="linear", bounds_error=False)
-    hubble_fn = scipy.interpolate.interp1d(z, hubble, kind="linear", bounds_error=False)
-    growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind="linear", bounds_error=False)
-    growth_rate_fn = scipy.interpolate.interp1d(z, rate, kind="linear", bounds_error=False)
-    return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
+    return background_evolution_splines(cosmo)._replace(hubble=functools.partial(_hubble_rate, cosmo))
 
 
 ################################################################################
@@ -789,7 +770,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     parameters (see chime.py) and one baseline-density table, ``'n(d)'`` in
     meters (load_baseline_density) or ``'n(x)'`` in x (load_interferom_file),
     which becomes the interpolant n(x). ``cosmo_fns`` is (H, r, D, f) from
-    background_evolution_splines. ``cosmo`` and ``expt`` are copied and filled
+    background() (background_evolution_splines on the published path). ``cosmo`` and ``expt`` are copied and filled
     in at the bin center; the BAO derivative is the direct central difference
     of step ``bao_step`` [Mpc^-1] (DirectBAODerivative). ``kmax`` [Mpc^-1] is
     the largest wavenumber of the integration. Vfac [Mpc^3] is the volume
@@ -863,8 +844,51 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
 
 
 ################################################################################
-# The published code's integration grid (validation only; no forecast calls it)
+# The published code's background and integration grid (validation only; no forecast calls them)
 ################################################################################
+
+# The background of RadioFisher at commit ae723f7 and of the published CHIME pipeline: H(z) and r(z) sampled at
+# 500 redshifts from 0 to 10 and interpolated linearly, r(z) by the trapezoid rule on those samples. The
+# forecast's background is background(); this one reproduces numbers those codes produced, with the inputs of
+# rfisher.validation.published().
+
+def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
+    """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
+
+    Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
+    comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
+    normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
+    between ``nsamples`` equally spaced redshifts and NaN outside them. The
+    speed of light is light_speed_km_s(cosmo). The cosmology must be flat
+    LambdaCDM (check_flat_lcdm).
+    """
+    check_flat_lcdm(cosmo)
+    light_speed = light_speed_km_s(cosmo)
+    z = np.linspace(0, zmax, nsamples)
+    hubble_0 = 100*cosmo["h"]
+
+    # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
+    e_z = hubble_ratio(cosmo, z)
+    hubble = hubble_0 * e_z
+
+    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
+    distance = (light_speed/hubble_0) * r_c
+
+    # Integrate linear growth rate to find linear growth factor, D(z)
+    # (ln D is integrated from z = 0, so D(z=0) = 1)
+    a = 1 / (1 + z)
+    rate = growth_rate(cosmo, z)
+    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(rate, x=np.log(a))))
+    growth_factor = np.exp(ln_growth)
+
+    # Construct interpolating functions and return
+    distance_fn = scipy.interpolate.interp1d(z, distance, kind="linear", bounds_error=False)
+    hubble_fn = scipy.interpolate.interp1d(z, hubble, kind="linear", bounds_error=False)
+    growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind="linear", bounds_error=False)
+    growth_rate_fn = scipy.interpolate.interp1d(z, rate, kind="linear", bounds_error=False)
+    return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
+
+
 
 # The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
 # at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.
