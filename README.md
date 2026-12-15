@@ -229,8 +229,8 @@ Interference enters in two places: masked channels lose bursts, and interference
 the DMs. The assumptions are the fields of `frb.Model` and `frb.SURVEYS` (CHIME, CHORD and the published case), and the
 module's docstring lists what to check first. With the noise levels that Sharma et al. (arXiv:2509.05866) print, it
 gives their signal-to-noise ratio within 3% (17.6 against 18.07 for 10^4 bursts, 80.4 against 79.87 for 10^5). With its
-own CHIME values it falls well short of the detection reported from CHIME/FRB Catalog 2 (arXiv:2607.04106), which is
-an open question.
+own CHIME values it gives 0.2 standard deviations, and 0.5 with the most favorable ones, where arXiv:2607.04106
+reports about 2.8 from CHIME/FRB Catalog 2. That is an open question (item 7 of the docstring).
 
 ## What is not here, and where to find it
 

@@ -40,8 +40,10 @@ What an expert should check first:
     4. The loss model: a flat burst spectrum, one slope of the counts, no threshold change with DM or width.
     5. The residual model: how interference left in the data moves a fitted DM, and whether it is white in ell.
     6. ell below about 10, where the Limber integral and the survey window both fail.
-    7. The size of the CHIME signal. With the values here the detection is far below one standard deviation, while
-       Wang et al. (arXiv:2607.04106) report about 2.8 from the same 3455 bursts. The cause is not known.
+    7. The size of the CHIME signal. Wang et al. (arXiv:2607.04106) report about 2.8 standard deviations from the same
+       3455 bursts. The values here give 0.2. The most favorable ones (no burst clustering, no feedback, perfect
+       localization) give 0.5, and 2.8 would need about five times that signal power. Their noise level is not
+       printed, and they name the Milky Way model and DM-dependent selection as possible systematics.
 """
 
 from typing import NamedTuple
