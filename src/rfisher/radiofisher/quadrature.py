@@ -27,9 +27,9 @@ def radial_edges(cosmo, expt, knots, *, kmin=1e-7, kmax=1.0, bao_step=1e-7):
     template = np.asarray(cosmo["fbao"].x)
     pk = np.asarray(cosmo["pk_nobao"].x)
     h = bao_step / 2
-    active = template[(template + h >= .03) & (template - h <= kmax)]
+    active = template[(template + h >= 0.03) & (template - h <= kmax)]
     baseline = 2 * np.pi * nu * np.asarray(knots) / cosmo["r"]
-    parts = [np.array([kmin, .03, kmax, knl, kfg]), template, pk, active - h,
+    parts = [np.array([kmin, 0.03, kmax, knl, kfg]), template, pk, active - h,
              active + h, baseline, np.sqrt(baseline ** 2 + kfg ** 2)]
     edges = np.unique(np.concatenate(parts))
     return edges[(edges >= kmin) & (edges <= kmax)]
@@ -45,7 +45,7 @@ def angular_edges(k, cosmo, expt, knots):
     xratio = xratio[(xratio > 0) & (xratio < 1)]
     mu = np.sqrt(np.maximum(0, 1 - xratio * xratio))
     edge = kfg / k
-    return np.unique(np.r_[0., 1., mu, edge if 0 < edge < 1 else []])
+    return np.unique(np.r_[0.0, 1.0, mu, edge if 0 < edge < 1 else []])
 
 
 def _edges(values, name, *, angular=False):
@@ -76,12 +76,12 @@ def quadrature_segments(radial_edges, angular_edges, radial_order=8, angular_ord
     qu, wu = leggauss(_order(angular_order, "angular_order"))
     for left, right in itertools.pairwise(edges):
         nodes, angles, weights = [], [], []
-        for k, kw in zip((left + right) / 2 + (right - left) * .5 * qk, (right - left) * .5 * wk):
+        for k, kw in zip((left + right) / 2 + (right - left) * 0.5 * qk, (right - left) * 0.5 * wk, strict=True):
             angular = _edges(angular_edges(k), "angular_edges", angular=True)
             width = np.diff(angular)
             midpoint = (angular[:-1] + angular[1:]) / 2
-            mu = (midpoint[:, None] + width[:, None] * .5 * qu).ravel()
-            angular_weight = (width[:, None] * .5 * wu).ravel()
+            mu = (midpoint[:, None] + width[:, None] * 0.5 * qu).ravel()
+            angular_weight = (width[:, None] * 0.5 * wu).ravel()
             nodes.append(np.full(mu.size, k))
             angles.append(mu)
             weights.append(2 * k * k * kw * angular_weight)

@@ -9,10 +9,10 @@ import pytest
 from rfisher.radiofisher import summarize_fisher
 
 NAMES = ("x", "y", "_Pres")
-FISHER = np.array([[4., 1.], [1., 3.]])
-PROJECTION = np.array([5., -7.])
-COVARIANCE = np.array([[3., -1.], [-1., 4.]]) / 11
-SHIFT = np.array([2., -3.])
+FISHER = np.array([[4.0, 1.0], [1.0, 3.0]])
+PROJECTION = np.array([5.0, -7.0])
+COVARIANCE = np.array([[3.0, -1.0], [-1.0, 4.0]]) / 11
+SHIFT = np.array([2.0, -3.0])
 
 
 def augmented():
@@ -57,9 +57,9 @@ def test_clean_forecast_has_no_assumed_bias():
 
 def test_projection_preserves_correlations_sign_and_cancellation():
     result = summarize_fisher(augmented(), NAMES, ("x", "y"))
-    projected = result.project([[3., 2.], [-1., 0.]], ("cancel", "negative_x"))
+    projected = result.project([[3.0, 2.0], [-1.0, 0.0]], ("cancel", "negative_x"))
     np.testing.assert_allclose(projected.bias, [0, -2], atol=1e-14)
-    np.testing.assert_allclose(projected.covariance, np.array([[31., -7.], [-7., 3.]]) / 11)
+    np.testing.assert_allclose(projected.covariance, np.array([[31.0, -7.0], [-7.0, 3.0]]) / 11)
     np.testing.assert_allclose(result.project([3, 2], ("cancel",)).sigma, [np.sqrt(31 / 11)])
 
 
@@ -123,7 +123,7 @@ def test_invalid_projection_is_refused(jacobian, names):
 def test_symmetry_is_judged_after_normalization():
     """1e-14 [[1, 4], [0, 1]] passes an absolute tolerance but is far from symmetric."""
     with pytest.raises(ValueError, match="symmetric"):
-        summarize_fisher(1e-14 * np.array([[1., 4.], [0., 1.]]), ("x", "y"), ("x", "y"))
+        summarize_fisher(1e-14 * np.array([[1.0, 4.0], [0.0, 1.0]]), ("x", "y"), ("x", "y"))
     tiny = summarize_fisher(1e-14 * FISHER, ("x", "y"), ("x", "y"))
     np.testing.assert_allclose(tiny.covariance, 1e14 * COVARIANCE)
 
@@ -142,17 +142,17 @@ def test_masked_input_is_refused():
     with pytest.raises(ValueError, match="masked"):
         summarize_fisher(masked, NAMES, ("x", "y"))
     with pytest.raises(ValueError, match="masked"):
-        summarize_fisher(FISHER, ("x", "y"), ("x", "y"), bias_projection=np.ma.masked_array([1., 2.], [1, 0]))
+        summarize_fisher(FISHER, ("x", "y"), ("x", "y"), bias_projection=np.ma.masked_array([1.0, 2.0], [1, 0]))
 
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
 def test_overflowing_covariance_is_refused():
     with pytest.raises(ValueError, match="finite"):
-        summarize_fisher(np.diag([1e-310, 1.]), ("x", "y"), ("x", "y"))
+        summarize_fisher(np.diag([1e-310, 1.0]), ("x", "y"), ("x", "y"))
 
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
 def test_overflowing_projection_is_refused():
-    result = summarize_fisher(np.diag([1e-300, 1.]), ("x", "y"), ("x", "y"))
+    result = summarize_fisher(np.diag([1e-300, 1.0]), ("x", "y"), ("x", "y"))
     with pytest.raises(ValueError, match="finite"):
-        result.project([1e200, 0.], ("big",))
+        result.project([1e200, 0.0], ("big",))

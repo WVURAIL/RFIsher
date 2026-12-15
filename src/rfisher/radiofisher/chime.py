@@ -24,14 +24,14 @@ cosmo = {
     'ns': 0.96605,
     'sigma_8': 0.8120,
     'gamma': 0.55,  # growth index, f = Omega_m(z)^gamma
-    'w0': -1.,
-    'wa': 0.,
+    'w0': -1.0,
+    'wa': 0.0,
     'mnu': 0.06,  # eV
     'k_piv': 0.05,  # n_s pivot [Mpc^-1]
-    'aperp': 1.,
-    'apar': 1.,
-    'A': 1.,  # BAO wiggle amplitude
-    'sigma_nl': 7.,  # nonlinear damping scale [Mpc]
+    'aperp': 1.0,
+    'apar': 1.0,
+    'A': 1.0,  # BAO wiggle amplitude
+    'sigma_nl': 7.0,  # nonlinear damping scale [Mpc]
 }
 
 # Only the BAO shift enters the dilation derivatives
@@ -57,13 +57,13 @@ CHIME = {
     'Ndish': 1024,  # feeds (receivers)
     'Nbeam': 1,
     'Ncyl': 4,  # cylinders
-    'Ddish': 20.,  # cylinder width [m]
+    'Ddish': 20.0,  # cylinder width [m]
     'cyl_area': 20 * (256*0.3048),  # illuminated area of one cylinder [m^2]
     'Tsys_tot(z)': lambda z: 55 * 1e3,  # total system temperature [mK]
-    'survey_dnutot': 400.,  # bandwidth of the whole survey [MHz]
-    'survey_numax': 800.,  # top of the survey band [MHz]
+    'survey_dnutot': 400.0,  # bandwidth of the whole survey [MHz]
+    'survey_numax': 800.0,  # top of the survey band [MHz]
     'dnu': 0.390,  # channel width [MHz]
-    'Sarea': 31e3*(DEG_TO_RAD)**2.,  # survey area [rad^2]
+    'Sarea': 31e3 * DEG_TO_RAD**2,  # survey area [rad^2]
     'n(x)': os.path.join(os.path.dirname(__file__), 'data', 'nx_CHIME_800.dat'),
 }
 CHIME.update(SURVEY)

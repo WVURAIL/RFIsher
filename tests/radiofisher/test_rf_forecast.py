@@ -182,8 +182,8 @@ def test_brightness_temperature_follows_the_dark_energy_model():
     assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, rf.chime.cosmo))
     # LambdaCDM keeps the earlier expression to the last bit
     om, ol = rf.chime.cosmo["omega_M_0"], rf.chime.cosmo["omega_lambda_0"]
-    flat = (188 * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.
-            / np.sqrt(om * (1 + z) ** 3. + (1 - om - ol) * (1 + z) ** 2. + ol))
+    flat = (188 * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
+            / np.sqrt(om * (1 + z) ** 3.0 + (1 - om - ol) * (1 + z) ** 2.0 + ol))
     np.testing.assert_array_equal(bf.Tb(z, rf.chime.cosmo), flat)
 
 
@@ -202,7 +202,7 @@ def test_the_reference_grid_takes_the_grid_derivative(inputs, monkeypatch):
                         lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
     reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
     kgrid, _ = reference_grid.grids()
-    k = np.array([.01, .03, .075, .15])
+    k = np.array([0.01, 0.03, 0.075, 0.15])
     np.testing.assert_array_equal(seen["c"]["dfbao_dk"](k), reference_grid.fbao_derivative(cosmo["fbao"], kgrid)(k))
 
 
@@ -226,7 +226,7 @@ def test_rows_follow_their_names(inputs):
     k, mu = np.array([0.06, 0.1, 0.15]), np.array([0.3, 0.6, 0.8])
     derivs, names = rf.fisher_integrands(k, mu, c, e)
     assert names == FITTED
-    row = dict(zip(names, np.asarray(derivs)))
+    row = dict(zip(names, np.asarray(derivs), strict=True))
     mu2 = mu[:, None] ** 2
     np.testing.assert_allclose(row["aperp"] / row["apar"], (1 - mu2) / mu2 + 0 * k, rtol=1e-12)
     np.testing.assert_allclose(row["fs8"] / row["bs8"], mu2 + 0 * k, rtol=1e-12)

@@ -38,7 +38,7 @@ from .instrument import MODES, beam_width, collecting_area_m2, mode_limits, wave
 from .units import FORECAST_LIGHT_SPEED_KM_S
 
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
-EXP_OVERFLOW_VAL = 250.  # cap on exponents before np.exp() overflows
+EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 
 
 ################################################################################
@@ -58,7 +58,7 @@ def load_interferom_file(fname):
         raise ValueError(f"{fname}: the baseline density needs at least two finite, nonnegative, strictly "
                          "increasing knots x and finite, nonnegative n(x)")
     interp_nx = scipy.interpolate.interp1d(x, _nx, kind='linear',
-                                           bounds_error=False, fill_value=1./INF_NOISE)
+                                           bounds_error=False, fill_value=1 / INF_NOISE)
     return interp_nx
 
 
@@ -146,9 +146,9 @@ def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
 
     # Construct interpolating functions
     ipk = scipy.interpolate.interp1d(k_in, pk_nobao, kind='linear',
-                                     bounds_error=False, fill_value=0.)
+                                     bounds_error=False, fill_value=0.0)
     ifk = scipy.interpolate.interp1d(k_in, fk, kind='linear',
-                                     bounds_error=False, fill_value=0.)
+                                     bounds_error=False, fill_value=0.0)
     return ipk, ifk
 
 
@@ -159,23 +159,23 @@ def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
 def fgrowth(cosmo, z):
     """Linear growth rate f(z) = Omega_m(z)^gamma (dimensionless)."""
     c = cosmo
-    Oma = c['omega_M_0'] * (1.+z)**3. / Ez(cosmo, z)**2.
+    Oma = c['omega_M_0'] * (1+z)**3 / Ez(cosmo, z)**2
     return Oma**c['gamma']
 
 
 def Ez(cosmo, z):
     """Dimensionless Hubble rate E(z) = H(z) / H0, with w0-wa dark energy."""
-    a = 1. / (1. + z)
+    a = 1 / (1 + z)
     w0 = cosmo['w0']
     wa = cosmo['wa']
     om = cosmo['omega_M_0']
     ol = cosmo['omega_lambda_0']
-    ok = 1. - om - ol
-    omegaDE = ol * np.exp(3.*wa*(a - 1.)) / a**(3.*(1. + w0 + wa))
-    return np.sqrt(om * a**(-3.) + ok * a**(-2.) + omegaDE)
+    ok = 1 - om - ol
+    omegaDE = ol * np.exp(3*wa*(a - 1)) / a**(3*(1 + w0 + wa))
+    return np.sqrt(om * a**(-3) + ok * a**(-2) + omegaDE)
 
 
-def background_evolution_splines(cosmo, zmax=10., nsamples=500):
+def background_evolution_splines(cosmo, zmax=10.0, nsamples=500):
     """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
 
     Returns (H, r, D, f): the Hubble rate H(z) [km/s/Mpc], the comoving
@@ -183,27 +183,27 @@ def background_evolution_splines(cosmo, zmax=10., nsamples=500):
     normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
     between ``nsamples`` equally spaced redshifts and NaN outside them.
     """
-    _z = np.linspace(0., zmax, nsamples)
-    H0 = 100.*cosmo['h']
-    ok = 1. - cosmo['omega_M_0'] - cosmo['omega_lambda_0']
+    _z = np.linspace(0, zmax, nsamples)
+    H0 = 100*cosmo['h']
+    ok = 1 - cosmo['omega_M_0'] - cosmo['omega_lambda_0']
 
     # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
     E = Ez(cosmo, _z)
     _H = H0 * E
 
-    r_c = np.concatenate(([0.], scipy.integrate.cumulative_trapezoid(1./E, x=_z)))
-    if ok > 0.:
+    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/E, x=_z)))
+    if ok > 0:
         _r = FORECAST_LIGHT_SPEED_KM_S/(H0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
-    elif ok < 0.:
+    elif ok < 0:
         _r = FORECAST_LIGHT_SPEED_KM_S/(H0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
     else:
         _r = (FORECAST_LIGHT_SPEED_KM_S/H0) * r_c
 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
-    a = 1. / (1. + _z)
+    a = 1 / (1 + _z)
     _f = fgrowth(cosmo, _z)
-    _D = np.concatenate(([0.,], scipy.integrate.cumulative_trapezoid(_f, x=np.log(a))))
+    _D = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(_f, x=np.log(a))))
     _D = np.exp(_D)
 
     # Construct interpolating functions and return
@@ -232,12 +232,12 @@ def Tb(z, cosmo):
     omegaHI = omega_HI(z)
     om = cosmo['omega_M_0']
     ol = cosmo['omega_lambda_0']
-    ok = 1. - om - ol
+    ok = 1 - om - ol
     # E(z) of Ez(), kept in powers of (1 + z) so that the LambdaCDM values do not change in the last bit
-    a = 1. / (1. + z)
-    omegaDE = ol * np.exp(3.*cosmo['wa']*(a - 1.)) / a**(3.*(1. + cosmo['w0'] + cosmo['wa']))
-    E = np.sqrt(om*(1.+z)**3. + ok*(1.+z)**2. + omegaDE)
-    return 188. * cosmo['h'] * omegaHI * (1.+z)**2. / E
+    a = 1 / (1 + z)
+    omegaDE = ol * np.exp(3*cosmo['wa']*(a - 1)) / a**(3*(1 + cosmo['w0'] + cosmo['wa']))
+    E = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omegaDE)
+    return 188 * cosmo['h'] * omegaHI * (1+z)**2 / E
 
 
 ################################################################################
@@ -251,7 +251,7 @@ def inverse_interpfn(f):
     ends of its input range, where 1 / 0 would give infinite values.
     """
     values = np.asarray(f, dtype=float)
-    return np.divide(1., values, out=np.zeros_like(values), where=values != 0)
+    return np.divide(1.0, values, out=np.zeros_like(values), where=values != 0)
 
 
 ################################################################################
@@ -276,15 +276,15 @@ def interferometer_response(q, y, cosmo, expt):
     kperp = q / (c['aperp']*c['r'])
 
     # Baseline density n(u) from n(x) = n(u) nu^2, with x = u / nu [MHz]
-    u = kperp * c['r'] / (2. * np.pi)  # UV plane: |u| = d / lambda
-    nu = expt['nu_line'] / (1. + c['z'])
+    u = kperp * c['r'] / (2 * np.pi)  # UV plane: |u| = d / lambda
+    nu = expt['nu_line'] / (1 + c['z'])
     x = u / nu
-    n_u = expt['n(x)'](x) / nu**2.
-    n_u = np.where(n_u == 0., 1. / INF_NOISE, n_u)
+    n_u = expt['n(x)'](x) / nu**2
+    n_u = np.where(n_u == 0, 1 / INF_NOISE, n_u)
 
     # Gaussian channel response in the parallel direction
-    sigma_kpar = np.sqrt(16.*np.log(2)) * expt['nu_line'] / (expt['dnu'] * c['rnu'])
-    B_par = (y/(c['rnu']*sigma_kpar))**2.
+    sigma_kpar = np.sqrt(16*np.log(2)) * expt['nu_line'] / (expt['dnu'] * c['rnu'])
+    B_par = (y/(c['rnu']*sigma_kpar))**2
     B_par = np.where(B_par > EXP_OVERFLOW_VAL, EXP_OVERFLOW_VAL, B_par)
     invbeam2 = np.exp(B_par)
     return invbeam2 / n_u
@@ -303,29 +303,29 @@ def Cnoise(q, y, cosmo, expt):
     kperp = q / (c['aperp']*c['r'])
     kpar = y / (c['apar']*c['rnu'])
 
-    nu = expt['nu_line'] / (1. + c['z'])
+    nu = expt['nu_line'] / (1 + c['z'])
     wavelength = wavelength_m(nu)
 
     # Number of receiver polarization channels (default is two)
-    npol = expt['npol'] if 'npol' in list(expt.keys()) else 2.
+    npol = expt.get('npol', 2.0)
 
     # Radiometer noise, T_sys^2 S_area / (n_pol t_tot nu_line)
     Vsurvey = expt['Sarea'] * expt['dnutot'] / expt['nu_line']
     Tsys = Tsys_tot(c['z'], expt)
-    noise = Tsys**2. * Vsurvey / (npol * expt['ttot'] * expt['dnutot'])
+    noise = Tsys**2 * Vsurvey / (npol * expt['ttot'] * expt['dnutot'])
 
     # Collecting area per receiver and the square root of the field of view
     Aeff = collecting_area_m2(expt)
     theta_b = beam_width(wavelength, expt)
     noise *= interferometer_response(q, y, cosmo, expt)
-    noise *= wavelength**4. / (expt['Nbeam'] * (Aeff * theta_b)**2.)
+    noise *= wavelength**4 / (expt['Nbeam'] * (Aeff * theta_b)**2)
 
     # Cut-off in parallel direction due to (freq.-dep.) foreground subtraction
     kfg, kmax = mode_limits(c, expt)
     noise = np.where(np.abs(kpar) < kfg, INF_NOISE, noise)
 
     # Cut off nonlinear scales, k_NL = k_NL,0 (1 + z)^(2 / (2 + n_s)) (Bull et al. 2015, Section 2.5)
-    noise = np.where(np.sqrt(kpar**2. + kperp**2.) > kmax, INF_NOISE, noise)
+    noise = np.where(np.sqrt(kpar**2 + kperp**2) > kmax, INF_NOISE, noise)
 
     return noise
 
@@ -345,17 +345,17 @@ def Csignal(q, y, cosmo, expt):
     # the same convention.
     kperp = c['aperp'] * q / c['r']
     kpar = c['apar'] * y / c['rnu']
-    k = np.sqrt(kpar**2. + kperp**2.)
-    u2 = (kpar / k)**2.
+    k = np.sqrt(kpar**2 + kperp**2)
+    u2 = (kpar / k)**2
     f, D = c['f'], c['D']
 
     # Kaiser redshift-space distortion with Gaussian nonlinear damping
-    Frsd = (c['bHI'] + f*u2)**2. * np.exp(-u2*(k*c['sigma_nl'])**2.)
+    Frsd = (c['bHI'] + f*u2)**2 * np.exp(-u2*(k*c['sigma_nl'])**2)
 
     # Construct signal covariance and return
-    cs = Frsd * (1. + c['A'] * c['fbao'](k)) * D**2. * c['pk_nobao'](k)
-    cs *= c['aperp']**2. * c['apar']
-    cs = cs * c['Tb']**2. / (c['r']**2. * c['rnu'])
+    cs = Frsd * (1 + c['A'] * c['fbao'](k)) * D**2 * c['pk_nobao'](k)
+    cs *= c['aperp']**2 * c['apar']
+    cs = cs * c['Tb']**2 / (c['r']**2 * c['rnu'])
 
     return cs
 
@@ -392,11 +392,11 @@ def fisher_integrands(kgrid, ugrid, cosmo, expt, *, paired=False):
     K, U = (np.broadcast_arrays(np.atleast_1d(kgrid), np.atleast_1d(ugrid))
             if paired else np.meshgrid(kgrid, ugrid))
     y = rnu * K * U
-    q = r * K * np.sqrt(1. - U**2.)
+    q = r * K * np.sqrt(1 - U**2)
 
     # Calculate k, mu
-    k = np.sqrt((aperp*q/r)**2. + (apar*y/rnu)**2.)
-    u2 = y**2. / (y**2. + (q * rnu/r * aperp/apar)**2.)
+    k = np.sqrt((aperp*q/r)**2 + (apar*y/rnu)**2)
+    u2 = y**2 / (y**2 + (q * rnu/r * aperp/apar)**2)
 
     # Only the six fitted coordinates of the adopted BAO forecast are evaluated.
     if use != {"f_rsd": False, "alpha_volume": False, "alpha_rsd_angle": False,
@@ -468,7 +468,7 @@ class DirectBAODerivative:
 
     fbao: object
     step: float = 1e-7
-    cutoff: float = .03
+    cutoff: float = 0.03
 
     def __post_init__(self):
         if not callable(self.fbao):
@@ -480,7 +480,7 @@ class DirectBAODerivative:
 
     def __call__(self, k):
         k = np.asarray(k, dtype=float)   # the step is below single precision at k ~ 0.1
-        return np.where(k <= self.cutoff, 0.,
+        return np.where(k <= self.cutoff, 0.0,
                         (self.fbao(k + self.step / 2) - self.fbao(k - self.step / 2)) / self.step)
 
 
@@ -535,8 +535,8 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     HH, rr, DD, ff = cosmo_fns
 
     # Survey redshift bounds, central redshift, and total bandwidth
-    numin = expt['nu_line'] / (1. + zmax)
-    numax = expt['nu_line'] / (1. + zmin)
+    numin = expt['nu_line'] / (1 + zmax)
+    numax = expt['nu_line'] / (1 + zmin)
     expt['dnutot'] = numax - numin
     z = 0.5 * (zmax + zmin)
 
@@ -552,7 +552,7 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     cosmo['D'] = DD(z)
     cosmo['f'] = ff(z)
     cosmo['r'] = rr(z)
-    cosmo['rnu'] = FORECAST_LIGHT_SPEED_KM_S*(1.+z)**2. / HH(z)  # Perp/par. dist. scales
+    cosmo['rnu'] = FORECAST_LIGHT_SPEED_KM_S*(1+z)**2 / HH(z)  # Perp/par. dist. scales
     if not np.isfinite([HH(z), cosmo['r'], cosmo['D'], cosmo['f']]).all():
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
     if 'Tsys_tot(z)' in expt and not _positive(Tsys_tot(z, expt)):
@@ -565,8 +565,8 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
 
     # Physical volume (in rad^2 Mpc^3) (note factor of nu_line in here)
     Vphys = (expt['Sarea'] * (expt['dnutot']/expt['nu_line'])
-             * cosmo['r']**2. * cosmo['rnu'])
-    Vfac = np.pi * Vphys / (2. * np.pi)**3.
+             * cosmo['r']**2 * cosmo['rnu'])
+    Vfac = np.pi * Vphys / (2 * np.pi)**3
 
     # fbao(k) derivative
     cosmo['dfbao_dk'] = DirectBAODerivative(cosmo['fbao'], bao_step)
