@@ -15,13 +15,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import scipy.integrate
 
 from rfisher import radiofisher as rf
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher as bf
 from rfisher.radiofisher import reference_grid
 from rfisher.radiofisher.instrument import mode_limits
-from rfisher.radiofisher.units import HOUR_IN_MHZ_INVERSE
+from rfisher.radiofisher.units import FORECAST_LIGHT_SPEED_KM_S, HOUR_IN_MHZ_INVERSE
 
 DATA = Path(__file__).parent / "data"
 REFERENCE = json.loads((DATA / "reference_ae723f7.json").read_text())
@@ -394,3 +395,47 @@ def test_a_nonfinite_fisher_matrix_is_refused(inputs, small_grid):
     cosmo, expt, fns = inputs
     with pytest.raises(ValueError, match="not finite"):
         reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=lambda k, u, cn, cs: np.full_like(k, np.inf)), fns)
+
+
+# Options another telescope or survey would select. CHIME leaves them at their defaults, so these tests pin what
+# each one does.
+
+@pytest.mark.parametrize("omega_k", [0.05, -0.05])
+def test_a_curved_background_uses_the_curved_distance(omega_k):
+    """r(z) = c / (H0 sqrt|Omega_k|) sinh or sin of sqrt|Omega_k| times the integral of dz / E(z)."""
+    cosmo = dict(rf.chime.cosmo, omega_lambda_0=1 - rf.chime.cosmo["omega_M_0"] - omega_k)
+    _, distance, _, _ = rf.background_evolution_splines(cosmo, zmax=3.0, nsamples=3001)
+    z = 1.5
+    chi, _ = scipy.integrate.quad(lambda x: 1 / bf.Ez(cosmo, x), 0, z, epsabs=0, epsrel=1e-12)
+    shape = np.sinh if omega_k > 0 else np.sin
+    hubble_distance = FORECAST_LIGHT_SPEED_KM_S / (100 * cosmo["h"])
+    expected = hubble_distance / np.sqrt(abs(omega_k)) * shape(np.sqrt(abs(omega_k)) * chi)
+    assert distance(z) == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize("key,value,power", [("npol", 1.0, -1), ("Nbeam", 2, -1), ("effic", 0.35, -2)])
+def test_the_noise_follows_the_receiver_inputs(inputs, key, value, power):
+    """C_N scales as 1 / n_pol, 1 / N_beam and 1 / effic^2 (the collecting area enters squared)."""
+    cosmo, expt, fns = inputs
+    c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
+    default = {"npol": 2.0, "Nbeam": 1, "effic": 0.7}[key]
+    q, y = c["r"] * np.array([0.05, 0.08]), c["rnu"] * np.array([0.05, 0.1])
+    ratio = rf.Cnoise(q, y, c, dict(e, **{key: value})) / rf.Cnoise(q, y, c, e)
+    np.testing.assert_allclose(ratio, (value / default) ** power, rtol=1e-13)
+
+
+def test_the_foreground_cut_follows_its_factor(inputs):
+    cosmo, expt, fns = inputs
+    c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
+    kfg, knl = mode_limits(c, e)
+    wider, same = mode_limits(c, dict(e, kfg_fac=3.0))
+    assert wider == pytest.approx(3 * kfg, rel=1e-15) and same == knl
+
+
+@pytest.mark.parametrize("change", [{"epsilon_fg": 0.1}, {"use": dict(rf.chime.USE, alpha_volume=True)}])
+def test_a_forecast_outside_the_adopted_model_is_refused(inputs, change):
+    """Only the BAO-shift dilations with no foreground residual are implemented; other settings are refused."""
+    cosmo, expt, fns = inputs
+    c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
+    with pytest.raises(ValueError, match="BAO-shift|epsilon_fg"):
+        rf.fisher_integrands(np.array([0.1]), np.array([0.5]), c, dict(e, **change))
