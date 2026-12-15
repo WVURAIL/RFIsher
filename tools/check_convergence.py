@@ -28,6 +28,7 @@ version on one Overview bin.
 """
 import argparse
 import copy
+import itertools
 import json
 import os
 import sys
@@ -74,12 +75,7 @@ def tasks():
 def prepared(case):
     kind, label = case
     if kind == "overview":
-        zmin, zmax = overview.overview_bins()[label]
-        cosmo = inputs.cosmology(overview.OVERVIEW_COSMOLOGY)
-        expt = inputs.experiment(baselines="all")
-        c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), forecast.K_RANGE[1],
-                                           bao_step=forecast.STEP)
-        return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]}
+        return overview.prepared_bin(*overview.overview_bins()[label])
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
     import rfisher.radiofisher as rf
@@ -92,11 +88,17 @@ def prepared(case):
             "k_breaks": np.array([0.2]), "mu_breaks": np.array([])}
 
 
-def simpson_integrate(p, nk, nu, chunk=200):
-    """reference_grid.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory."""
+def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
+    """reference_grid.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
+
+    derivative "grid" interpolates the BAO derivative on the k grid, as the published code does; "direct" keeps
+    the forecast's own central difference (the cosmo of prepare_bin).
+    """
     kgrid = np.logspace(-7, 0, nk)
     ugrid = np.linspace(-1, 1, nu)
-    c = dict(p["cosmo"], dfbao_dk=reference_grid.fbao_derivative(p["cosmo"]["fbao"], kgrid))
+    c = dict(p["cosmo"])
+    if derivative == "grid":
+        c["dfbao_dk"] = reference_grid.fbao_derivative(p["cosmo"]["fbao"], kgrid)
     pieces, names = [], None
     for s in range(0, nk, chunk):
         kk = kgrid[s:s + chunk]
@@ -110,6 +112,32 @@ def simpson_integrate(p, nk, nu, chunk=200):
                                                                   axis=0)
         pieces.append(part)
     return p["Vfac"] * scipy.integrate.simpson(np.concatenate(pieces, axis=2), x=kgrid, axis=2), list(names)
+
+
+def aligned_simpson(p, m):
+    """Composite Simpson with m subintervals inside every quadrature segment (forecast.radial_edges and
+    forecast.angular_edges), on the forecast's own integrand (direct BAO derivative)."""
+    t = np.linspace(-1, 1, 2 * m + 1)
+    t[[0, -1]] = -1 + 1e-10, 1 - 1e-10   # end values from inside the segment: the integrand jumps at the edges
+    w = np.full(t.size, 2.0)
+    w[1::2] = 4.0
+    w[0] = w[-1] = 1.0
+    w *= (2 / (2 * m)) / 3
+
+    def segments():
+        edges = forecast.radial_edges(p)
+        for left, right in itertools.pairwise(edges):
+            nodes, angles, weights = [], [], []
+            for k, kw in zip((left + right) / 2 + (right - left) / 2 * t, (right - left) / 2 * w, strict=True):
+                angular = forecast.angular_edges(k, p)
+                lo, hi = angular[:-1, None], angular[1:, None]
+                nodes.append(np.full((angular.size - 1) * t.size, k))
+                angles.append(((lo + hi) / 2 + (hi - lo) / 2 * t).ravel())
+                weights.append((2 * k * k * kw * (hi - lo) / 2 * w).ravel())
+            yield np.concatenate(nodes), np.concatenate(angles), np.concatenate(weights)
+
+    from rfisher.radiofisher import quadrature
+    return quadrature.integrate_segments(segments(), p["cosmo"], p["expt"], p["Vfac"])
 
 
 def one(task):
@@ -182,6 +210,85 @@ def summarize(path, out_path):
     Path(out_path).write_text(json.dumps(record, indent=1) + "\n")
 
 
+INDEPENDENT = [("channel", 14), ("channel", 21), ("channel", 29), ("channel", 37), ("overview", 0), ("overview", 14)]
+
+
+def independent_one(case):
+    """Production and doubled quadrature orders against the nested adaptive Gauss-Kronrod integral."""
+    from rfisher.radiofisher import adaptive
+    start = time.time()
+    p = prepared(case)
+    production = forecast.integrate(p)
+    refined = forecast.integrate(p, 2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
+    scale = np.sqrt(np.abs(np.diag(production[0])) / p["Vfac"])
+    F, names, error = adaptive.fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p), scale)
+    return {"case": list(case), "names": names, "adaptive": F.tolist(), "adaptive_error_scaled": error,
+            "production": production[0].tolist(), "refined": refined[0].tolist(), "seconds": time.time() - start}
+
+
+def independent(out_path, workers):
+    prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
+    with ProcessPoolExecutor(workers) as pool:
+        runs = list(pool.map(independent_one, INDEPENDENT))
+    record = {"reference": "nested adaptive Gauss-Kronrod (radiofisher/adaptive.py, absolute tolerance 1e-11 on "
+                           "the matrix scaled to unit diagonal); differences are relative, and for Fisher elements "
+                           "|F_ij - A_ij| / sqrt(A_ii A_jj)", "cases": {}}
+    for r in runs:
+        case, names = tuple(r["case"]), r["names"]
+        A = np.array(r["adaptive"])
+        norm = np.sqrt(np.outer(np.diag(A), np.diag(A)))
+        out = {"adaptive_error_scaled": r["adaptive_error_scaled"], "seconds": r["seconds"]}
+        qa = quantities(case, A, names, prior)
+        for level in ("production", "refined"):
+            F = np.array(r[level])
+            qf = quantities(case, F, names, prior)
+            out[level] = {"max_element": float(np.max(np.abs(F - A) / norm)),
+                          **{k: qf[k] / qa[k] - 1 for k in ("sigma_dv", "response_dv", "a_tol") if k in qa}}
+        out["adaptive_values"] = {k: qa[k] for k in ("sigma_dv", "response_dv", "a_tol") if k in qa}
+        record["cases"][f"{case[0]}:{case[1]}"] = out
+    Path(out_path).write_text(json.dumps(record, indent=1) + "\n")
+
+
+ATTRIBUTION = [("overview", i) for i in range(15)] + [("channel", 29)]
+
+
+def attribution_one(case):
+    """The published grid, the same grid with the direct derivative, and Simpson aligned with the segments."""
+    p = prepared(case)
+    out = {"case": list(case), "quadrature": forecast.integrate(p)}
+    out["grid, grid derivative 500x1500"] = simpson_integrate(p, 500, 1500)
+    for nk, nu in ((500, 1500), (1000, 3000), (2000, 6000)):
+        out[f"grid, direct derivative {nk}x{nu}"] = simpson_integrate(p, nk, nu, derivative="direct")
+    for m in (2, 4, 8, 16):
+        out[f"segment-aligned Simpson, m={m}"] = aligned_simpson(p, m)
+    return {k: (v if k == "case" else (v[0].tolist(), list(v[1]))) for k, v in out.items()}
+
+
+def attribution(out_path, workers):
+    prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
+    with ProcessPoolExecutor(workers) as pool:
+        runs = list(pool.map(attribution_one, ATTRIBUTION))
+    record = {"note": "each value relative to the production quadrature; the route difference (published grid) "
+                      "splits into the derivative (grid vs direct on the same 500x1500 grid) and the rule (direct "
+                      "derivative on the grid vs the quadrature)", "cases": {}, "overview_joint_sigma_dv": {}}
+    for r in runs:
+        case = tuple(r["case"])
+        key = "a_tol" if case[0] == "channel" else "sigma_dv"
+        values = {name: quantities(case, np.array(F), names, prior)[key] for name, (F, names) in r.items()
+                  if name != "case"}
+        q = values["quadrature"]
+        record["cases"][f"{case[0]}:{case[1]}"] = {
+            "quantity": key, "quadrature": q, **{n: v / q - 1 for n, v in values.items() if n != "quadrature"},
+            "derivative part": values["grid, grid derivative 500x1500"] / values["grid, direct derivative 500x1500"] - 1,
+            "rule part": values["grid, direct derivative 500x1500"] / q - 1}
+    labels = [k for k in runs[0] if k != "case"]
+    for label in labels:
+        mats = [r[label] for r in runs if r["case"][0] == "overview"]
+        record["overview_joint_sigma_dv"][label] = overview.combine([np.array(F) for F, _ in mats],
+                                                                    mats[0][1])["sigma_dv"]
+    Path(out_path).write_text(json.dumps(record, indent=1) + "\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -191,11 +298,19 @@ def main(argv=None):
     s = sub.add_parser("summarize")
     s.add_argument("path")
     s.add_argument("out")
+    for name in ("independent", "attribution"):
+        c = sub.add_parser(name)
+        c.add_argument("out")
+        c.add_argument("--workers", type=int, default=4)
     args = parser.parse_args(argv)
     if args.command == "run":
         run(args.path, args.workers)
-    else:
+    elif args.command == "summarize":
         summarize(args.path, args.out)
+    elif args.command == "independent":
+        independent(args.out, args.workers)
+    else:
+        attribution(args.out, args.workers)
 
 
 if __name__ == "__main__":

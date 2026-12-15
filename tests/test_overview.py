@@ -104,3 +104,22 @@ def test_malformed_bin_matrices_are_refused():
     bigger = np.eye(len(NAMES) + 1)
     with pytest.raises(ValueError, match="as its names"):
         overview.combine([diagonal(0.02, 0.03), bigger], NAMES)
+
+
+# The 15 bins on the published code's grid (reference_grid.published_overview), as RFIsher 2.0.0 recorded them for
+# rfisher overview (compare_backend run of 2026-12-14 on fbfb777). The fixture tests allow 3e-8 between numerical
+# builds (tests/radiofisher/test_rf_forecast.py); the same bound is used here.
+PUBLISHED_GRID_SIGMA_DV = [0.004665256752366983, 0.004813760184644658, 0.004977072737409138, 0.005125894787413232,
+                           0.005444331373093754, 0.00582762505512333, 0.006147890778241905, 0.006587785605442573,
+                           0.0070592314334236945, 0.007608365975687433, 0.008508262439565198, 0.007749683007344059,
+                           0.007846674152114123, 0.009444471726034192, 0.010292086701606029]
+PUBLISHED_GRID_SIGMA_FS8 = [0.003103417412436511, 0.003086814271139201, 0.003133621713774164, 0.003173639875792125,
+                            0.003252491093870675, 0.0033299724704388737, 0.003439003766442918, 0.0035687638814930773,
+                            0.003688088535657992, 0.0038423027924709614, 0.003983616562589397, 0.0034794178479690845,
+                            0.0034687970537572157, 0.003706675390089008, 0.003838117806181209]
+
+
+def test_the_published_grid_repeats_the_recorded_overview():
+    result = reference_grid.published_overview()
+    np.testing.assert_allclose(result["sigma_dv"], PUBLISHED_GRID_SIGMA_DV, rtol=3e-8, atol=0)
+    np.testing.assert_allclose(result["sigma_fs8"], PUBLISHED_GRID_SIGMA_FS8, rtol=3e-8, atol=0)
