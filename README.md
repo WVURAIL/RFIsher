@@ -141,7 +141,17 @@ every sharp edge of the integrand (mode cuts, baseline knots, BAO template
 knots). The Simpson grid of the published RadioFisher code is kept only as a
 validation reference (`radiofisher/reference_grid.py`, not a forecast route):
 the tests compare it, and the integrands, with the numbers of the full code at
-commit ae723f7 (`tests/radiofisher/data/reference_ae723f7.json`).
+commit ae723f7 (`tests/radiofisher/data/reference_ae723f7.json`). No command
+reaches it. To repeat the Overview's 15 bins on the published grid, for a
+comparison with the published CHIME pipeline:
+
+```python
+from rfisher.radiofisher import reference_grid
+
+published = reference_grid.published_overview()  # Planck 2018, all baselines, clean
+published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
+published["sigma_fs8"]   # sigma(f sigma_8) per bin
+```
 
 ## What is not here, and where to find it
 
