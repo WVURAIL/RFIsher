@@ -840,7 +840,6 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
         expt["n(x)"] = load_interferom_file(expt["n(x)"])
 
     # Bin-center values
-    cosmo["omega_HI"] = hi_density(z)  # recorded in the full code's bin setup (tests/radiofisher)
     cosmo["bHI"] = hi_bias(z)
     cosmo["Tb"] = brightness_temperature(z, cosmo)
     cosmo["z"] = z

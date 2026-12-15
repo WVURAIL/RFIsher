@@ -67,7 +67,7 @@ def test_bin_setup_matches_the_full_code(inputs):
     cosmo, expt, fns = inputs
     c, e, volume_factor = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     for key, value in REFERENCE["setup"].items():
-        got = e[key] if key == "dnutot" else c[key]
+        got = e[key] if key == "dnutot" else rf.hi_density(c["z"]) if key == "omega_HI" else c[key]
         assert got == pytest.approx(value, rel=1e-13), key
     assert volume_factor > 0
 
