@@ -553,16 +553,6 @@ def system_temperature(z: ArrayLike, expt: dict) -> np.ndarray:
 # Signal and noise covariances
 ################################################################################
 
-def inverse_interpfn(f: ArrayLike) -> np.ndarray:
-    """Return 1 / f, with the zero entries of f kept at zero.
-
-    This is used on arrays from an interpolator that returns zero past the
-    ends of its input range, where 1 / 0 would give infinite values.
-    """
-    values = np.asarray(f, dtype=float)
-    return np.divide(1.0, values, out=np.zeros_like(values), where=values != 0)
-
-
 def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """Return the interferometer noise factor (1 / n(u)) * exp[(k_par / sigma_kpar)^2].
 
@@ -704,7 +694,8 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
     bao = cosmo["A"] * cosmo["dfbao_dk"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
     daperp_k = (aperp*q/r)**2 / (k*aperp)
     dapar_k = (apar*y/rnu)**2 / (k*apar)
-    common = 2 * inverse_interpfn(growth_factor) / (cosmo["sigma_8"] * (bias + growth_rate*u2))
+    # D(z) is an exponential (background_evolution_splines), so positive
+    common = 2 * (1 / growth_factor) / (cosmo["sigma_8"] * (bias + growth_rate*u2))
     deriv_list = [
         amplitude * fraction,
         -k**2 * u2 * fraction,
