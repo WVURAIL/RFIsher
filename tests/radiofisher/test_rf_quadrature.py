@@ -36,7 +36,7 @@ def channel():
 
 
 def test_polynomial_moments_and_positive_mu_symmetry():
-    segments = list(quadrature_segments([0., .2, .7, 1.], lambda k: [0., .3, 1.], 4, 3))
+    segments = list(quadrature_segments([0.0, 0.2, 0.7, 1.0], lambda k: [0.0, 0.3, 1.0], 4, 3))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     assert w.sum() == pytest.approx(2 / 3)
     assert (w * k**2).sum() == pytest.approx(2 / 5)
@@ -44,15 +44,15 @@ def test_polynomial_moments_and_positive_mu_symmetry():
 
 
 def test_breakpoints_follow_each_radial_node():
-    segments = list(quadrature_segments([0., .4, 1.], lambda k: [0., k / 2, 1.], 4, 2))
+    segments = list(quadrature_segments([0.0, 0.4, 1.0], lambda k: [0.0, k / 2, 1.0], 4, 2))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     # Integrates 2*k^2*(3-k) after the angular step is integrated.
-    assert (w * np.where(mu < k / 2, 1., 3.)).sum() == pytest.approx(1.5)
+    assert (w * np.where(mu < k / 2, 1.0, 3.0)).sum() == pytest.approx(1.5)
 
 
 def test_partial_positive_mu_interval():
-    segments = quadrature_segments([0., 1.], lambda k: [.2, .8], 3, 2)
-    assert sum(w.sum() for _, _, w in segments) == pytest.approx(.4)
+    segments = quadrature_segments([0.0, 1.0], lambda k: [0.2, 0.8], 3, 2)
+    assert sum(w.sum() for _, _, w in segments) == pytest.approx(0.4)
 
 
 def test_segment_reduction_matches_independent_outer_products(monkeypatch):
@@ -60,12 +60,12 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
         assert paired
         return [np.ones_like(k), k, mu], ["constant", "k", "_Pres"]
     monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
-    segments = list(quadrature_segments([.1, .3, .8], lambda k: [0., .4, 1.], 3, 3))
+    segments = list(quadrature_segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
     got, names = integrate_segments(iter(segments), {}, {}, 2.5)
     expected = np.zeros((3, 3))
     for k, mu, weight in segments:
-        for kval, uval, wval in zip(k, mu, weight):
-            row = np.array([1., kval, uval])
+        for kval, uval, wval in zip(k, mu, weight, strict=True):
+            row = np.array([1.0, kval, uval])
             expected += wval * np.outer(row, row)
     np.testing.assert_allclose(got, 2.5 * expected, rtol=1e-14, atol=1e-14)
     assert names == ["constant", "k", "_Pres"]
@@ -75,36 +75,36 @@ def test_direct_derivative_cutoff_and_centered_rule():
     def fbao(k):
         return np.asarray(k) ** 3
     derivative = baofisher.DirectBAODerivative(fbao)
-    k = np.array([.01, .03, .031, .1])
-    expected = np.where(k <= .03, 0., (fbao(k + 1e-7 / 2) - fbao(k - 1e-7 / 2)) / 1e-7)
+    k = np.array([0.01, 0.03, 0.031, 0.1])
+    expected = np.where(k <= 0.03, 0.0, (fbao(k + 1e-7 / 2) - fbao(k - 1e-7 / 2)) / 1e-7)
     np.testing.assert_array_equal(derivative(k), expected)
-    assert derivative.fbao is fbao and derivative.step == 1e-7 and derivative.cutoff == .03
+    assert derivative.fbao is fbao and derivative.step == 1e-7 and derivative.cutoff == 0.03
 
 
-@pytest.mark.parametrize("edges", [[0.], [0., 0., 1.], [1., 0.], [0., np.nan]])
+@pytest.mark.parametrize("edges", [[0.0], [0.0, 0.0, 1.0], [1.0, 0.0], [0.0, np.nan]])
 def test_invalid_radial_edges(edges):
     with pytest.raises(ValueError, match="radial_edges"):
-        list(quadrature_segments(edges, lambda k: [0., 1.]))
+        list(quadrature_segments(edges, lambda k: [0.0, 1.0]))
 
 
-@pytest.mark.parametrize("edges", [[-.1, 1.], [0., 1.1], [.5], [0., 0., 1.]])
+@pytest.mark.parametrize("edges", [[-0.1, 1.0], [0.0, 1.1], [0.5], [0.0, 0.0, 1.0]])
 def test_invalid_angular_edges(edges):
     with pytest.raises(ValueError, match="angular_edges"):
-        list(quadrature_segments([.1, 1.], lambda k: edges))
+        list(quadrature_segments([0.1, 1.0], lambda k: edges))
 
 
 @pytest.mark.parametrize("order", [0, -1, 2.5, True])
 def test_invalid_orders(order):
     with pytest.raises(ValueError):
-        list(quadrature_segments([.1, 1.], lambda k: [0., 1.], radial_order=order))
+        list(quadrature_segments([0.1, 1.0], lambda k: [0.0, 1.0], radial_order=order))
 
 
 def test_empty_integration():
     with pytest.raises(ValueError, match="at least one"):
-        integrate_segments([], {}, {}, 1.)
+        integrate_segments([], {}, {}, 1.0)
 
 
-@pytest.mark.parametrize("step", [0., -1., np.inf, np.nan])
+@pytest.mark.parametrize("step", [0.0, -1.0, np.inf, np.nan])
 def test_invalid_derivative_steps(step):
     with pytest.raises(ValueError):
         baofisher.DirectBAODerivative(lambda k: k, step)
@@ -144,7 +144,8 @@ def test_angular_edges_are_the_baseline_and_foreground_crossings(channel):
 
 def test_supported_mode_volume_is_analytic(channel):
     """Weights summed over supported modes give Int 2 k^2 dk dmu = 2 Int k_perp (sqrt(k_NL^2 - k_perp^2) - k_fg)
-    over the baseline support, exactly to roundoff once each break is in the quadrature."""
+    over the baseline support, exactly to roundoff once each break is in the quadrature.
+    """
     c, e, _, knots = channel
     kfg, knl = mode_limits(c, e)
     nu = e["nu_line"] / (1 + c["z"])
@@ -168,7 +169,8 @@ def test_supported_mode_volume_is_analytic(channel):
 
 def test_real_additive_run_converges_with_a_positive_response(channel):
     """The D_V response to flat additive power at two orders, against the independent angle-integral
-    reference of the 2026-12-13 review (sigma 0.01543713, R 4.088815e9 per mK^2 at 16 x 32)."""
+    reference of the 2026-12-13 review (sigma 0.01543713, R 4.088815e9 per mK^2 at 16 x 32).
+    """
     c, e, vfac, knots = channel
     out = []
     for orders in ((2, 4), (4, 8)):

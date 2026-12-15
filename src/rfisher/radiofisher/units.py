@@ -7,9 +7,9 @@ the SI value of 299792.458 km/s is used in only one of them, the distances and
 the baselines no longer agree.
 """
 
-from math import pi
+import math
 
-FORECAST_LIGHT_SPEED_KM_S = 300_000.0
-DEG_TO_RAD = pi / 180.0
-HOUR_IN_MHZ_INVERSE = 3600 * 1_000_000  # exact, seconds per hour times Hz per MHz
+FORECAST_LIGHT_SPEED_KM_S = 300_000.0  # RadioFisher's convention (above), not the SI value
+DEG_TO_RAD = math.radians(1.0)
+HOUR_IN_MHZ_INVERSE = 3600 * 1_000_000  # exact, seconds per hour times Hz per MHz (an integer, as recorded)
 NU21_MHZ = 1420.406  # 21 cm rest frequency used by the CHIME Overview

@@ -253,8 +253,8 @@ def attach_fit(cosmo: dict, path, table) -> dict:
     from scipy.interpolate import interp1d
 
     parts = read_fit(path, table)
-    cosmo["pk_nobao"] = interp1d(parts["k"], parts["pk_nobao"], kind="linear", bounds_error=False, fill_value=0.)
-    cosmo["fbao"] = interp1d(parts["k"], parts["fbao"], kind="linear", bounds_error=False, fill_value=0.)
+    cosmo["pk_nobao"] = interp1d(parts["k"], parts["pk_nobao"], kind="linear", bounds_error=False, fill_value=0.0)
+    cosmo["fbao"] = interp1d(parts["k"], parts["fbao"], kind="linear", bounds_error=False, fill_value=0.0)
     cosmo["k_in_max"] = np.max(parts["k"])
     cosmo["k_in_min"] = np.min(parts["k"])
     return cosmo

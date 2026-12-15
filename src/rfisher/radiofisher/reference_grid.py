@@ -18,9 +18,13 @@ like-for-like comparison with the published pipeline.
 
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
+import itertools
+from collections.abc import Callable
+
 import numpy as np
 import scipy.integrate
 import scipy.interpolate
+from numpy.typing import ArrayLike
 
 from .baofisher import fisher_integrands, prepare_bin
 
@@ -30,21 +34,13 @@ NSAMP_K = 500
 NSAMP_U = 1500
 
 
-def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
-    """
-    Calculate the first derivative of the fbao(k) function.
+def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
+                    kref: tuple[float, float] = (3e-2, 4.5e-1)) -> scipy.interpolate.interp1d:
+    """Return the derivative dfbao/dk [Mpc], interpolated linearly on the k grid.
 
-    Parameters
-    ----------
-
-    fbao : function
-        Callable function (usually an interpolation fn.) for fbao(k).
-
-    kgrid : array_like
-        Array of k values on which the integral will be computed.
-
-    kref : array_like, size 2
-        k range for which f_bao(k) was defined.
+    ``fbao`` is the template interpolant, ``kgrid`` the k values [Mpc^-1] of
+    the integration and ``kref`` the k range [Mpc^-1] on which fbao(k) was
+    defined. The derivative is zero past the ends of the grid.
     """
     # Calculate dfbao/dk using central difference technique
     # (Sets lowest-k values to zero since P(k) not defined there)
@@ -55,65 +51,60 @@ def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
 
     # The derivative is set to zero for k <= kref[0] and at the next grid
     # point, which removes the sharp edge at the low-k end of the template.
-    idxs = np.where(kgrid <= kref[0])
-    if len(idxs[0]) > 0:
-        dfbao_dk[idxs] = 0.
-        next_index = np.max(idxs) + 1
+    low = kgrid <= kref[0]
+    if low.any():
+        dfbao_dk[low] = 0.0
+        next_index = np.flatnonzero(low).max() + 1
         if next_index < kgrid.size:
-            dfbao_dk[next_index] = 0.
+            dfbao_dk[next_index] = 0.0
 
     # Interpolate
-    idfbao_dk = scipy.interpolate.interp1d( kgrid, dfbao_dk, kind='linear',
-                                            bounds_error=False, fill_value=0. )
+    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind="linear",
+                                           bounds_error=False, fill_value=0.0)
     return idfbao_dk
 
 
-def grids(kmin=1e-7, kmax=1.0):
+def grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
     """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
     if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
         raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
-    ugrid = np.linspace(-1., 1., NSAMP_U) # N.B. Order of integ. limits is correct
+    ugrid = np.linspace(-1, 1, NSAMP_U)
     kgrid = np.logspace(np.log10(kmin), np.log10(kmax), NSAMP_K)
     return kgrid, ugrid
 
 
-def integrate_grid(integrand, kgrid, ugrid):
-    """
-    Integrate over a 2D grid of sample points using the Simpson rule.
-    """
-    Ik = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
-    return scipy.integrate.simpson(Ik, x=kgrid)
+def integrate_grid(integrand: ArrayLike, kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
+    """Integrate samples on the (mu, k) grid with the Simpson rule, mu first."""
+    over_mu = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
+    return scipy.integrate.simpson(over_mu, x=kgrid)
 
 
-def integrate_fisher_elements(derivs, kgrid, ugrid):
-    """
-    Construct a Fisher matrix by performing the integrals for each element and
-    populating a matrix with the results.
-    """
-    Nparams = len(derivs)
-    K = np.asarray(kgrid)[None, :]
+def integrate_fisher_elements(derivs: list[np.ndarray], kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
+    """Fisher matrix from the integrand rows, one Simpson integral per element."""
+    size = len(derivs)
+    k_row = np.asarray(kgrid)[None, :]
 
     # Loop through matrix elements, performing the appropriate integral for each
-    F = np.zeros((Nparams, Nparams))
-    for i in range(Nparams):
-        for j in range(i, Nparams):
-            F[i, j] = F[j, i] = integrate_grid(K**2. * derivs[i]*derivs[j], kgrid, ugrid)
+    F = np.zeros((size, size))
+    for i, j in itertools.combinations_with_replacement(range(size), 2):
+        F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
     return F
 
 
-def fisher(zmin, zmax, cosmo, expt, cosmo_fns, kmin=1e-7, kmax=1.0):
-    """
-    Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
+def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
+           kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
+    """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
-    The arguments are those of baofisher.prepare_bin, with the k range of the grid.
+    The arguments are those of baofisher.prepare_bin, with the k range of the
+    grid [Mpc^-1].
 
     Returns (F, paramnames).
     """
     kgrid, ugrid = grids(kmin, kmax)
-    cosmo, expt, Vfac = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
-    cosmo['dfbao_dk'] = fbao_derivative(cosmo['fbao'], kgrid)
+    cosmo, expt, volume_factor = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
+    cosmo["dfbao_dk"] = fbao_derivative(cosmo["fbao"], kgrid)
     derivs, paramnames = fisher_integrands(kgrid, ugrid, cosmo, expt)
-    F = Vfac * integrate_fisher_elements(derivs, kgrid, ugrid)
+    F = volume_factor * integrate_fisher_elements(derivs, kgrid, ugrid)
     if not np.isfinite(F).all():
         raise ValueError("the Fisher matrix is not finite")
     return F, paramnames

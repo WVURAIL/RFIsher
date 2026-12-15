@@ -15,16 +15,19 @@ equivalents (393,216 pairs in the table), of which 5,421.0 (1.379%) lie below
 22 m. This is a convention of the continuous model, not a count of physical
 pairs.
 """
+import os
 from pathlib import Path
 
 import numpy as np
+import scipy.constants
+from numpy.typing import ArrayLike
 
 from . import chime
 from .units import FORECAST_LIGHT_SPEED_KM_S
 
 CYLINDERS, CYLINDER_SPACING_M = 4, 22.0
 FEEDS, FEED_SPACING_M = 256, 0.3048
-METERS_PER_X = FORECAST_LIGHT_SPEED_KM_S / 1000            # x = d / 300 m, the speed of light RadioFisher's file uses
+METERS_PER_X = FORECAST_LIGHT_SPEED_KM_S / scipy.constants.kilo   # x = d / 300 m, RadioFisher's speed of light
 INTER_FILE = "nx_CHIME_inter.dat"   # the inter-cylinder table's name; RFIsher ships it (rfisher.baselines)
 
 
@@ -33,7 +36,7 @@ def radiofisher_file() -> Path:
     return Path(chime.CHIME["n(x)"])
 
 
-def grid_density(x, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float,
+def grid_density(x: ArrayLike, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float,
                  inter_row_only: bool = False) -> np.ndarray:
     """n(x) of a filled rectangular grid of receivers at the supplied bin centers x.
 
@@ -56,17 +59,17 @@ def grid_density(x, rows: int, columns: int, row_spacing_m: float, column_spacin
     edges = np.r_[x - dx / 2, x[-1] + dx / 2]
     e = np.arange(-(rows - 1), rows)
     n = np.arange(-(columns - 1), columns)
-    E, N = np.meshgrid(e, n, indexing="ij")
+    row_offset, column_offset = np.meshgrid(e, n, indexing="ij")
     pairs = np.outer(rows - np.abs(e), columns - np.abs(n)).astype(float)   # ordered pairs per offset
-    d = np.hypot(E * row_spacing_m, N * column_spacing_m) / METERS_PER_X
+    d = np.hypot(row_offset * row_spacing_m, column_offset * column_spacing_m) / METERS_PER_X
     keep = d > 0
     if inter_row_only:
-        keep &= E != 0
+        keep &= row_offset != 0
     counts, _ = np.histogram(d[keep], bins=edges, weights=pairs[keep])
     return counts / (2 * np.pi * x * dx) / 2
 
 
-def density(x, inter_only: bool = True) -> np.ndarray:
+def density(x: ArrayLike, inter_only: bool = True) -> np.ndarray:
     """Compute the CHIME n(x) from the array layout at the supplied bin centers x.
 
     The bins are uniform and start at zero.
@@ -74,7 +77,7 @@ def density(x, inter_only: bool = True) -> np.ndarray:
     return grid_density(x, CYLINDERS, FEEDS, CYLINDER_SPACING_M, FEED_SPACING_M, inter_row_only=inter_only)
 
 
-def build(path) -> Path:
+def build(path: str | os.PathLike) -> Path:
     """Write the inter-cylinder density on RadioFisher's grid to ``path``.
 
     Compare the result with rfisher.baselines.inter_file() rather than
@@ -84,4 +87,3 @@ def build(path) -> Path:
     path = Path(path)
     np.savetxt(path, np.c_[x, density(x, inter_only=True)])
     return path
-

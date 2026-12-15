@@ -153,6 +153,27 @@ published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
 published["sigma_fs8"]   # sigma(f sigma_8) per bin
 ```
 
+## What is not here, and where to find it
+
+The backend keeps only what the CHIME forecast uses, plus the options another
+telescope would set in its experiment dict (receiver polarizations `npol`,
+beams `Nbeam`, aperture efficiency `effic`, foreground-cut factor `kfg_fac`,
+curved and w0-wa backgrounds). The rest of the RadioFisher lineage is
+elsewhere:
+
+- The original RadioFisher, about 33,000 lines of Python: the other
+  experiments, galaxy surveys and CMB priors, the full parameter set and the
+  plotting scripts. `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
+- The WVURAIL fork this backend was cut from, archived: nominal inputs for
+  CHORD, HIRAX and the CHIME/FRB outriggers (`arrays.py`), the dish
+  interferometer mode, and the grid BAO derivative outside the published
+  grid. `WVURAIL/RadioFisher`, tag v1.2.0.
+- The published CHIME Overview pipeline: the CHIME configuration, the baseline
+  scripts and the forecast and plotting scripts (`chime2021/`).
+  `sjforeman/RadioFisher`, branch `chime-update` (99a80dd). The branch
+  `chord-update` (4a75e22) is an earlier state of the same work, five commits
+  behind `chime-update`.
+
 ## Changes
 
 2.1.0 (unreleased). `rfisher overview` runs on the segmented quadrature like
@@ -168,7 +189,13 @@ sigma(D_V)/D_V and up to 140% in the signed responses. The Overview
 reproduction therefore moves by -1.13% to +0.56% per bin, which is the
 published grid's integration error. Every other output (tolerance table,
 joint forecast, spectra, direct covariances, the fixture bin) is bit-identical
-to 2.0.0 (`tools/compare_backend.py`).
+to 2.0.0 (`tools/compare_backend.py`). The backend is brought to current
+Python (PEP 8 layout and names inside functions, type hints on public
+signatures, unit conversions from `scipy.constants` and `math`, lint rules E,
+W, F, I, UP, B and Q across the package), with the unread pivot k_piv and the
+unread shot-noise column of the Castorina bias table removed and every output
+unchanged bit for bit; "What is not here" says where the rest of RadioFisher
+lives.
 
 2.0.0 (2026-12-14). The separate `radiofisher` package is no longer needed:
 its forecast lives in `rfisher.radiofisher` (see above). Every forecast output

@@ -119,7 +119,7 @@ def reference(workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY) -
     """Both binnings in one cosmology: the Overview's 15 bins and the 6 MHz channels."""
     bands = channels()
     dtv = forecast(channel_bins(), workers, cosmology)
-    for row, b in zip(dtv["bins"], bands):
+    for row, b in zip(dtv["bins"], bands, strict=True):
         row["channel"] = b.channel
     return {"cosmology": cosmology, "overview_bins": forecast(overview_bins(), workers, cosmology),
             "channels": dtv, "method": __doc__.split("\n\n")[1].replace("\n", " ")}

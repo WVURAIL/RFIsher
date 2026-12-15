@@ -1,7 +1,6 @@
 # Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""
-HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
+"""HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
 
 The bias follows their Equations (4) to (7) with alpha = 1 and
 M_min = 5e9 Msun/h, the value that fits the DLA bias at z = 2.3. The table
@@ -14,7 +13,7 @@ import io
 import numpy as np
 from scipy.interpolate import interp1d
 
-_redshift, _bias, _shot_noise = np.loadtxt(io.StringIO(
+_redshift, _bias = np.loadtxt(io.StringIO(
 """0.2 	1.0826043	118.89453
 0.3 	1.0826043	118.89453
 0.35	1.1184118	120.58044
@@ -131,5 +130,5 @@ _redshift, _bias, _shot_noise = np.loadtxt(io.StringIO(
 5.9 	4.0567169	19.507655
 5.95	4.0939672	19.618291
 6.0  	4.131457 	19.737877
-6.1  	4.131457 	19.737877 """), unpack=True)
+6.1  	4.131457 	19.737877 """), usecols=(0, 1), unpack=True)
 hi_bias = interp1d(_redshift, _bias)

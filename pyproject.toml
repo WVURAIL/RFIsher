@@ -44,3 +44,15 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+# pyflakes and pycodestyle errors (ruff's defaults), plus pycodestyle warnings and line length, isort,
+# pyupgrade, bugbear and double quotes
+extend-select = ["E", "W", "I", "UP", "B", "Q"]
+
+[tool.ruff.lint.per-file-ignores]
+# the tools pin the BLAS thread count before numpy is imported
+"tools/*.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rfisher"]

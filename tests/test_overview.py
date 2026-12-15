@@ -29,7 +29,7 @@ def diagonal(sig_perp, sig_par, coupling=0.0):
 
 def test_independent_bins_give_each_bin_its_own_d_v():
     out = overview.combine([diagonal(0.02, 0.03), diagonal(0.01, 0.01)], NAMES)
-    for (sp, sa), got in zip(((0.02, 0.03), (0.01, 0.01)), out["sigma_dv"]):
+    for (sp, sa), got in zip(((0.02, 0.03), (0.01, 0.01)), out["sigma_dv"], strict=True):
         assert got == pytest.approx(np.sqrt((DV_WEIGHTS ** 2 * np.array([sp, sa]) ** 2).sum()))
 
 

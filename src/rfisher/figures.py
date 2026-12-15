@@ -145,12 +145,13 @@ def overview_figure(ref: dict, out) -> Path:
               ("(b) 6 MHz bins over the DTV range (channels 14 to 37)", ref["channels"], (1.30, 2.03)))
     with plt.rc_context(STYLE):
         fig, axes = plt.subplots(1, 2, figsize=(15, 5.4), sharey=True, constrained_layout=True)
-        for ax, (title, fc, xlim) in zip(axes, panels):
+        for ax, (title, fc, xlim) in zip(axes, panels, strict=True):
             zc = [b["z_center"] for b in fc["bins"]]
             ax.errorbar(zc, np.ones(len(zc)), yerr=fc["sigma_dv"], fmt="none", capsize=3, color=LINE, lw=1.6)
             ax.set(xlim=xlim, ylim=(0.982, 1.018), xlabel="redshift z", title=title)
-            top = ax.secondary_xaxis("top", functions=(lambda z: NU21_MHZ / np.maximum(1 + np.asarray(z, float), 1e-9),
-                                                       lambda nu: NU21_MHZ / np.maximum(np.asarray(nu, float), 1e-9) - 1))
+            top = ax.secondary_xaxis("top", functions=(
+                lambda z: NU21_MHZ / np.maximum(1 + np.asarray(z, float), 1e-9),
+                lambda nu: NU21_MHZ / np.maximum(np.asarray(nu, float), 1e-9) - 1))
             top.set_xlabel("frequency (MHz)")
             top.tick_params(colors=MUTED)
             _tidy(ax)
