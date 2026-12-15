@@ -56,12 +56,12 @@ def grid_density(x, rows: int, columns: int, row_spacing_m: float, column_spacin
     edges = np.r_[x - dx / 2, x[-1] + dx / 2]
     e = np.arange(-(rows - 1), rows)
     n = np.arange(-(columns - 1), columns)
-    E, N = np.meshgrid(e, n, indexing="ij")
+    row_offset, column_offset = np.meshgrid(e, n, indexing="ij")
     pairs = np.outer(rows - np.abs(e), columns - np.abs(n)).astype(float)   # ordered pairs per offset
-    d = np.hypot(E * row_spacing_m, N * column_spacing_m) / METERS_PER_X
+    d = np.hypot(row_offset * row_spacing_m, column_offset * column_spacing_m) / METERS_PER_X
     keep = d > 0
     if inter_row_only:
-        keep &= E != 0
+        keep &= row_offset != 0
     counts, _ = np.histogram(d[keep], bins=edges, weights=pairs[keep])
     return counts / (2 * np.pi * x * dx) / 2
 

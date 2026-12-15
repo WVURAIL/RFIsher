@@ -64,11 +64,11 @@ def test_fisher_matches_the_full_code(inputs, small_grid, label, pres):
 
 def test_bin_setup_matches_the_full_code(inputs):
     cosmo, expt, fns = inputs
-    c, e, Vfac = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
+    c, e, volume_factor = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     for key, value in REFERENCE["setup"].items():
         got = e[key] if key == "dnutot" else c[key]
         assert got == pytest.approx(value, rel=1e-13), key
-    assert Vfac > 0
+    assert volume_factor > 0
 
 
 def test_integrands_match_the_full_code(inputs, small_grid):
@@ -76,12 +76,12 @@ def test_integrands_match_the_full_code(inputs, small_grid):
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
     c["dfbao_dk"] = reference_grid.fbao_derivative(c["fbao"], reference_grid.grids()[0])   # as it was recorded
     ref = REFERENCE["integrands"]
-    D, names = rf.fisher_integrands(np.array(ref["k"]), np.array(ref["u"]), c, e)
+    rows, names = rf.fisher_integrands(np.array(ref["k"]), np.array(ref["u"]), c, e)
     expected_names = list(ref["names"])
     expected_names[3] = "s_NL"  # the reference file names this variance row sigma_NL
     ix = [expected_names.index(n) for n in names]
     assert names == FITTED + ["_Pres"]
-    np.testing.assert_allclose(np.asarray(D), np.array(ref["D"])[ix], rtol=RTOL_REFERENCE, atol=1e-300)
+    np.testing.assert_allclose(np.asarray(rows), np.array(ref["D"])[ix], rtol=RTOL_REFERENCE, atol=1e-300)
 
 
 def test_residual_never_enters_the_covariance(inputs, small_grid):
@@ -252,13 +252,13 @@ def test_noise_masks_are_elementwise_after_broadcasting(inputs):
     q = c["r"] * np.array([[0.04], [0.05], [0.06]])      # a column of k_perp
     y = c["rnu"] * np.array([[0.0, 0.05]])               # a row: k_par = 0 is below the foreground cut
     cn = rf.Cnoise(q, y, c, e)
-    Q, Y = (np.array(a) for a in np.broadcast_arrays(q, y))
-    np.testing.assert_array_equal(cn, rf.Cnoise(Q, Y, c, e))
+    q_full, y_full = (np.array(a) for a in np.broadcast_arrays(q, y))
+    np.testing.assert_array_equal(cn, rf.Cnoise(q_full, y_full, c, e))
     assert np.all(cn[:, 0] == bf.INF_NOISE) and np.all(cn[:, 1] < bf.INF_NOISE)
     assert rf.Cnoise(q[1, 0], y[0, 0], c, e) == bf.INF_NOISE
     assert rf.Cnoise(q[1, 0], y[0, 1], c, e) == cn[1, 1]
     np.testing.assert_array_equal(rf.interferometer_response(q, y, c, e),
-                                  rf.interferometer_response(Q, Y, c, e))
+                                  rf.interferometer_response(q_full, y_full, c, e))
 
 
 def test_the_signal_reads_the_prepared_bias(inputs):

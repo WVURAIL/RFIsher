@@ -66,20 +66,20 @@ def grids(kmin=1e-7, kmax=1.0):
 
 def integrate_grid(integrand, kgrid, ugrid):
     """Integrate samples on the (mu, k) grid with the Simpson rule, mu first."""
-    Ik = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
-    return scipy.integrate.simpson(Ik, x=kgrid)
+    over_mu = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
+    return scipy.integrate.simpson(over_mu, x=kgrid)
 
 
 def integrate_fisher_elements(derivs, kgrid, ugrid):
     """Fisher matrix from the integrand rows, one Simpson integral per element."""
-    Nparams = len(derivs)
-    K = np.asarray(kgrid)[None, :]
+    size = len(derivs)
+    k_row = np.asarray(kgrid)[None, :]
 
     # Loop through matrix elements, performing the appropriate integral for each
-    F = np.zeros((Nparams, Nparams))
-    for i in range(Nparams):
-        for j in range(i, Nparams):
-            F[i, j] = F[j, i] = integrate_grid(K**2 * derivs[i]*derivs[j], kgrid, ugrid)
+    F = np.zeros((size, size))
+    for i in range(size):
+        for j in range(i, size):
+            F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
     return F
 
 
@@ -92,10 +92,10 @@ def fisher(zmin, zmax, cosmo, expt, cosmo_fns, kmin=1e-7, kmax=1.0):
     Returns (F, paramnames).
     """
     kgrid, ugrid = grids(kmin, kmax)
-    cosmo, expt, Vfac = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
+    cosmo, expt, volume_factor = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
     cosmo['dfbao_dk'] = fbao_derivative(cosmo['fbao'], kgrid)
     derivs, paramnames = fisher_integrands(kgrid, ugrid, cosmo, expt)
-    F = Vfac * integrate_fisher_elements(derivs, kgrid, ugrid)
+    F = volume_factor * integrate_fisher_elements(derivs, kgrid, ugrid)
     if not np.isfinite(F).all():
         raise ValueError("the Fisher matrix is not finite")
     return F, paramnames

@@ -52,12 +52,12 @@ def load_interferom_file(fname):
     strictly increasing knots) and n(x) (finite and nonnegative). Past the
     ends of the table the interpolant returns 1 / INF_NOISE.
     """
-    x, _nx = np.genfromtxt(fname).T
-    if (x.size < 2 or not np.isfinite(x).all() or not np.isfinite(_nx).all()
-            or x[0] < 0 or np.any(np.diff(x) <= 0) or np.any(_nx < 0)):
+    x, nx = np.genfromtxt(fname).T
+    if (x.size < 2 or not np.isfinite(x).all() or not np.isfinite(nx).all()
+            or x[0] < 0 or np.any(np.diff(x) <= 0) or np.any(nx < 0)):
         raise ValueError(f"{fname}: the baseline density needs at least two finite, nonnegative, strictly "
                          "increasing knots x and finite, nonnegative n(x)")
-    interp_nx = scipy.interpolate.interp1d(x, _nx, kind='linear',
+    interp_nx = scipy.interpolate.interp1d(x, nx, kind='linear',
                                            bounds_error=False, fill_value=1 / INF_NOISE)
     return interp_nx
 
@@ -114,42 +114,42 @@ def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
     # The broadband shape is splined in log-log space through the points off
     # the wiggle region.
     idxs = np.where(np.logical_or(k_in <= kref[0], k_in >= kref[1]))
-    _pk_smooth = scipy.interpolate.UnivariateSpline(np.log(k_in[idxs]),
+    log_broadband = scipy.interpolate.UnivariateSpline(np.log(k_in[idxs]),
                                                     np.log(pk_in[idxs]), k=3, s=0)
 
-    def pk_smooth(x):
-        return np.exp(_pk_smooth(np.log(x)))
+    def broadband(x):
+        return np.exp(log_broadband(np.log(x)))
 
     # Dividing P(k) by the broadband spline leaves the wiggles. This ratio is
     # splined, and its second derivative is splined again with smoothing.
-    fwiggle = scipy.interpolate.UnivariateSpline(k_in, pk_in / pk_smooth(k_in), k=3, s=0)
+    fwiggle = scipy.interpolate.UnivariateSpline(k_in, pk_in / broadband(k_in), k=3, s=0)
     second_derivative = fwiggle.derivative(2)(k_in)
-    d2 = scipy.interpolate.UnivariateSpline(k_in, second_derivative, k=3, s=1.0)
+    curvature = scipy.interpolate.UnivariateSpline(k_in, second_derivative, k=3, s=1.0)
     # (s=1 to get sensible smoothing)
 
     # The zeros of the second derivative locate the extrema of the gradient. A
     # spline through the ratio at these zeros and at kref[1] estimates the
     # smooth trend left in the wiggle region.
-    wzeros = d2.roots()
+    wzeros = curvature.roots()
     wzeros = wzeros[np.where(np.logical_and(wzeros >= kref[0], wzeros <= kref[1]))]
     wzeros = np.concatenate((wzeros, [kref[1],]))
     wtrend = scipy.interpolate.UnivariateSpline(wzeros, fwiggle(wzeros), k=3, s=0)
 
     # In the wiggle region, the smooth "no-bao" spectrum is the broadband spline
-    # multiplied by the trend. The template fk is the fractional residual.
+    # multiplied by the trend. The template fbao is the fractional residual.
     idxs = np.where(np.logical_and(k_in > kref[0], k_in < kref[1]))
-    pk_nobao = pk_smooth(k_in)
+    pk_nobao = broadband(k_in)
     pk_nobao[idxs] *= wtrend(k_in[idxs])
     if not np.isfinite(pk_nobao).all() or np.any(pk_nobao <= 0):
         raise ValueError("the fitted smooth power spectrum is not positive and finite over the table")
-    fk = (pk_in - pk_nobao)/pk_nobao
+    fbao = (pk_in - pk_nobao)/pk_nobao
 
     # Construct interpolating functions
-    ipk = scipy.interpolate.interp1d(k_in, pk_nobao, kind='linear',
+    pk_nobao_interp = scipy.interpolate.interp1d(k_in, pk_nobao, kind='linear',
                                      bounds_error=False, fill_value=0.0)
-    ifk = scipy.interpolate.interp1d(k_in, fk, kind='linear',
+    fbao_interp = scipy.interpolate.interp1d(k_in, fbao, kind='linear',
                                      bounds_error=False, fill_value=0.0)
-    return ipk, ifk
+    return pk_nobao_interp, fbao_interp
 
 
 ################################################################################
@@ -158,9 +158,8 @@ def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
 
 def fgrowth(cosmo, z):
     """Linear growth rate f(z) = Omega_m(z)^gamma (dimensionless)."""
-    c = cosmo
-    Oma = c['omega_M_0'] * (1+z)**3 / Ez(cosmo, z)**2
-    return Oma**c['gamma']
+    omega_m_z = cosmo['omega_M_0'] * (1+z)**3 / Ez(cosmo, z)**2
+    return omega_m_z**cosmo['gamma']
 
 
 def Ez(cosmo, z):
@@ -171,8 +170,8 @@ def Ez(cosmo, z):
     om = cosmo['omega_M_0']
     ol = cosmo['omega_lambda_0']
     ok = 1 - om - ol
-    omegaDE = ol * np.exp(3*wa*(a - 1)) / a**(3*(1 + w0 + wa))
-    return np.sqrt(om * a**(-3) + ok * a**(-2) + omegaDE)
+    omega_de = ol * np.exp(3*wa*(a - 1)) / a**(3*(1 + w0 + wa))
+    return np.sqrt(om * a**(-3) + ok * a**(-2) + omega_de)
 
 
 def background_evolution_splines(cosmo, zmax=10.0, nsamples=500):
@@ -183,35 +182,35 @@ def background_evolution_splines(cosmo, zmax=10.0, nsamples=500):
     normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
     between ``nsamples`` equally spaced redshifts and NaN outside them.
     """
-    _z = np.linspace(0, zmax, nsamples)
-    H0 = 100*cosmo['h']
+    z = np.linspace(0, zmax, nsamples)
+    hubble_0 = 100*cosmo['h']
     ok = 1 - cosmo['omega_M_0'] - cosmo['omega_lambda_0']
 
     # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
-    E = Ez(cosmo, _z)
-    _H = H0 * E
+    e_z = Ez(cosmo, z)
+    hubble = hubble_0 * e_z
 
-    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/E, x=_z)))
+    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
     if ok > 0:
-        _r = FORECAST_LIGHT_SPEED_KM_S/(H0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
+        distance = FORECAST_LIGHT_SPEED_KM_S/(hubble_0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
     elif ok < 0:
-        _r = FORECAST_LIGHT_SPEED_KM_S/(H0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
+        distance = FORECAST_LIGHT_SPEED_KM_S/(hubble_0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
     else:
-        _r = (FORECAST_LIGHT_SPEED_KM_S/H0) * r_c
+        distance = (FORECAST_LIGHT_SPEED_KM_S/hubble_0) * r_c
 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
-    a = 1 / (1 + _z)
-    _f = fgrowth(cosmo, _z)
-    _D = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(_f, x=np.log(a))))
-    _D = np.exp(_D)
+    a = 1 / (1 + z)
+    growth_rate = fgrowth(cosmo, z)
+    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(growth_rate, x=np.log(a))))
+    growth_factor = np.exp(ln_growth)
 
     # Construct interpolating functions and return
-    r = scipy.interpolate.interp1d(_z, _r, kind='linear', bounds_error=False)
-    H = scipy.interpolate.interp1d(_z, _H, kind='linear', bounds_error=False)
-    D = scipy.interpolate.interp1d(_z, _D, kind='linear', bounds_error=False)
-    f = scipy.interpolate.interp1d(_z, _f, kind='linear', bounds_error=False)
-    return H, r, D, f
+    distance_fn = scipy.interpolate.interp1d(z, distance, kind='linear', bounds_error=False)
+    hubble_fn = scipy.interpolate.interp1d(z, hubble, kind='linear', bounds_error=False)
+    growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind='linear', bounds_error=False)
+    growth_rate_fn = scipy.interpolate.interp1d(z, growth_rate, kind='linear', bounds_error=False)
+    return hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn
 
 
 def omega_HI(z):
@@ -229,15 +228,15 @@ def bias_HI(z):
 
 def Tb(z, cosmo):
     """Mean HI brightness temperature Tb(z) [mK] (Hall, Bonvin & Challinor 2013)."""
-    omegaHI = omega_HI(z)
+    omega_hi = omega_HI(z)
     om = cosmo['omega_M_0']
     ol = cosmo['omega_lambda_0']
     ok = 1 - om - ol
     # E(z) of Ez(), kept in powers of (1 + z) so that the LambdaCDM values do not change in the last bit
     a = 1 / (1 + z)
-    omegaDE = ol * np.exp(3*cosmo['wa']*(a - 1)) / a**(3*(1 + cosmo['w0'] + cosmo['wa']))
-    E = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omegaDE)
-    return 188 * cosmo['h'] * omegaHI * (1+z)**2 / E
+    omega_de = ol * np.exp(3*cosmo['wa']*(a - 1)) / a**(3*(1 + cosmo['w0'] + cosmo['wa']))
+    e_z = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omega_de)
+    return 188 * cosmo['h'] * omega_hi * (1+z)**2 / e_z
 
 
 ################################################################################
@@ -271,23 +270,22 @@ def interferometer_response(q, y, cosmo, expt):
     exponential is the inverse square of the Gaussian channel response along
     the line of sight.
     """
-    c = cosmo
     q, y = np.broadcast_arrays(q, y)   # the masks below are elementwise on the common shape
-    kperp = q / (c['aperp']*c['r'])
+    kperp = q / (cosmo['aperp']*cosmo['r'])
 
     # Baseline density n(u) from n(x) = n(u) nu^2, with x = u / nu [MHz]
-    u = kperp * c['r'] / (2 * np.pi)  # UV plane: |u| = d / lambda
-    nu = expt['nu_line'] / (1 + c['z'])
+    u = kperp * cosmo['r'] / (2 * np.pi)  # UV plane: |u| = d / lambda
+    nu = expt['nu_line'] / (1 + cosmo['z'])
     x = u / nu
     n_u = expt['n(x)'](x) / nu**2
     n_u = np.where(n_u == 0, 1 / INF_NOISE, n_u)
 
     # Gaussian channel response in the parallel direction
-    sigma_kpar = np.sqrt(16*np.log(2)) * expt['nu_line'] / (expt['dnu'] * c['rnu'])
-    B_par = (y/(c['rnu']*sigma_kpar))**2
-    B_par = np.where(B_par > EXP_OVERFLOW_VAL, EXP_OVERFLOW_VAL, B_par)
-    invbeam2 = np.exp(B_par)
-    return invbeam2 / n_u
+    sigma_kpar = np.sqrt(16*np.log(2)) * expt['nu_line'] / (expt['dnu'] * cosmo['rnu'])
+    exponent = (y/(cosmo['rnu']*sigma_kpar))**2
+    exponent = np.where(exponent > EXP_OVERFLOW_VAL, EXP_OVERFLOW_VAL, exponent)
+    inverse_beam_squared = np.exp(exponent)
+    return inverse_beam_squared / n_u
 
 
 def Cnoise(q, y, cosmo, expt):
@@ -298,30 +296,29 @@ def Cnoise(q, y, cosmo, expt):
     """
     if expt['mode'] not in MODES:
         raise ValueError(f"only the interferometer modes {MODES} are supported")
-    c = cosmo
     q, y = np.broadcast_arrays(q, y)   # the masks below are elementwise on the common shape
-    kperp = q / (c['aperp']*c['r'])
-    kpar = y / (c['apar']*c['rnu'])
+    kperp = q / (cosmo['aperp']*cosmo['r'])
+    kpar = y / (cosmo['apar']*cosmo['rnu'])
 
-    nu = expt['nu_line'] / (1 + c['z'])
+    nu = expt['nu_line'] / (1 + cosmo['z'])
     wavelength = wavelength_m(nu)
 
     # Number of receiver polarization channels (default is two)
     npol = expt.get('npol', 2.0)
 
     # Radiometer noise, T_sys^2 S_area / (n_pol t_tot nu_line)
-    Vsurvey = expt['Sarea'] * expt['dnutot'] / expt['nu_line']
-    Tsys = Tsys_tot(c['z'], expt)
-    noise = Tsys**2 * Vsurvey / (npol * expt['ttot'] * expt['dnutot'])
+    survey_volume = expt['Sarea'] * expt['dnutot'] / expt['nu_line']
+    t_sys = Tsys_tot(cosmo['z'], expt)
+    noise = t_sys**2 * survey_volume / (npol * expt['ttot'] * expt['dnutot'])
 
     # Collecting area per receiver and the square root of the field of view
-    Aeff = collecting_area_m2(expt)
+    effective_area = collecting_area_m2(expt)
     theta_b = beam_width(wavelength, expt)
     noise *= interferometer_response(q, y, cosmo, expt)
-    noise *= wavelength**4 / (expt['Nbeam'] * (Aeff * theta_b)**2)
+    noise *= wavelength**4 / (expt['Nbeam'] * (effective_area * theta_b)**2)
 
     # Cut-off in parallel direction due to (freq.-dep.) foreground subtraction
-    kfg, kmax = mode_limits(c, expt)
+    kfg, kmax = mode_limits(cosmo, expt)
     noise = np.where(np.abs(kpar) < kfg, INF_NOISE, noise)
 
     # Cut off nonlinear scales, k_NL = k_NL,0 (1 + z)^(2 / (2 + n_s)) (Bull et al. 2015, Section 2.5)
@@ -335,27 +332,26 @@ def Csignal(q, y, cosmo, expt):
 
     The bias is cosmo['bHI'], as prepare_bin sets it.
     """
-    c = cosmo
-    if 'btot' in c and c['btot'] != c['bHI']:
+    if 'btot' in cosmo and cosmo['btot'] != cosmo['bHI']:
         raise ValueError("the signal uses the bias cosmo['bHI']; cosmo['btot'] differs from it")
 
     # Wavenumber and mu = cos(theta)
     # The dilations are aperp = D_M(fid)/D_M and apar = H/H(fid). The volume
     # factor aperp^2 apar below and the derivatives in fisher_integrands use
     # the same convention.
-    kperp = c['aperp'] * q / c['r']
-    kpar = c['apar'] * y / c['rnu']
+    kperp = cosmo['aperp'] * q / cosmo['r']
+    kpar = cosmo['apar'] * y / cosmo['rnu']
     k = np.sqrt(kpar**2 + kperp**2)
     u2 = (kpar / k)**2
-    f, D = c['f'], c['D']
+    growth_rate, growth_factor = cosmo['f'], cosmo['D']
 
     # Kaiser redshift-space distortion with Gaussian nonlinear damping
-    Frsd = (c['bHI'] + f*u2)**2 * np.exp(-u2*(k*c['sigma_nl'])**2)
+    kaiser_damping = (cosmo['bHI'] + growth_rate*u2)**2 * np.exp(-u2*(k*cosmo['sigma_nl'])**2)
 
     # Construct signal covariance and return
-    cs = Frsd * (1 + c['A'] * c['fbao'](k)) * D**2 * c['pk_nobao'](k)
-    cs *= c['aperp']**2 * c['apar']
-    cs = cs * c['Tb']**2 / (c['r']**2 * c['rnu'])
+    cs = kaiser_damping * (1 + cosmo['A'] * cosmo['fbao'](k)) * growth_factor**2 * cosmo['pk_nobao'](k)
+    cs *= cosmo['aperp']**2 * cosmo['apar']
+    cs = cs * cosmo['Tb']**2 / (cosmo['r']**2 * cosmo['rnu'])
 
     return cs
 
@@ -381,18 +377,17 @@ def fisher_integrands(kgrid, ugrid, cosmo, expt, *, paired=False):
 
     Returns (deriv_list, paramnames).
     """
-    c = cosmo
     use = expt['use']
-    r = c['r']
-    rnu = c['rnu']
-    aperp = c['aperp']
-    apar = c['apar']
+    r = cosmo['r']
+    rnu = cosmo['rnu']
+    aperp = cosmo['aperp']
+    apar = cosmo['apar']
 
     # Convert (k, u) into (q, y)
-    K, U = (np.broadcast_arrays(np.atleast_1d(kgrid), np.atleast_1d(ugrid))
+    k_nodes, mu_nodes = (np.broadcast_arrays(np.atleast_1d(kgrid), np.atleast_1d(ugrid))
             if paired else np.meshgrid(kgrid, ugrid))
-    y = rnu * K * U
-    q = r * K * np.sqrt(1 - U**2)
+    y = rnu * k_nodes * mu_nodes
+    q = r * k_nodes * np.sqrt(1 - mu_nodes**2)
 
     # Calculate k, mu
     k = np.sqrt((aperp*q/r)**2 + (apar*y/rnu)**2)
@@ -404,17 +399,17 @@ def fisher_integrands(kgrid, ugrid, cosmo, expt, *, paired=False):
         raise ValueError("only BAO-shift dilation derivatives are supported")
     if expt.get("epsilon_fg", 0) != 0:
         raise ValueError("the adopted forecast requires epsilon_fg=0")
-    f, D = c["f"], c["D"]
-    b = c["bHI"]
+    growth_rate, growth_factor = cosmo["f"], cosmo["D"]
+    bias = cosmo["bHI"]
     cs = Csignal(q, y, cosmo, expt)
     cn = Cnoise(q, y, cosmo, expt)
     ctot = cs + cn
     fraction = cs / ctot
-    amplitude = c["fbao"](k) / (1 + c["A"] * c["fbao"](k))
-    bao = c["A"] * c["dfbao_dk"](k) / (1 + c["A"] * c["fbao"](k))
+    amplitude = cosmo["fbao"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
+    bao = cosmo["A"] * cosmo["dfbao_dk"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
     daperp_k = (aperp*q/r)**2 / (k*aperp)
     dapar_k = (apar*y/rnu)**2 / (k*apar)
-    common = 2 * inverse_interpfn(D) / (c["sigma_8"] * (b + f*u2))
+    common = 2 * inverse_interpfn(growth_factor) / (cosmo["sigma_8"] * (bias + growth_rate*u2))
     deriv_list = [
         amplitude * fraction,
         -k**2 * u2 * fraction,
@@ -430,7 +425,7 @@ def fisher_integrands(kgrid, ugrid, cosmo, expt, *, paired=False):
     #
     # An additive dP biases the fitted parameters at first order by
     #   dtheta_i = sum_j (F^-1)_ij B_j,
-    #   B_j = Vfac * Int K^2 (dlnP/dtheta_j) (cs/ctot) (dP/ctot) dk du.
+    #   B_j = Vfac * Int k^2 (dlnP/dtheta_j) (cs/ctot) (dP/ctot) dk du.
     # The factor (dlnP/dtheta_j) (cs/ctot) is deriv_list[j], so B_j has the
     # form of a Fisher element with dP/ctot in place of deriv_list[i]. When
     # dP/ctot is appended as one more row, the bias vector B is the last row
@@ -532,7 +527,7 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     # Work on copies so preparing this bin does not change the caller's inputs.
     cosmo = copy.deepcopy(cosmo)
     expt = copy.deepcopy(expt)
-    HH, rr, DD, ff = cosmo_fns
+    hubble, distance, growth_factor, growth_rate = cosmo_fns
 
     # Survey redshift bounds, central redshift, and total bandwidth
     numin = expt['nu_line'] / (1 + zmax)
@@ -549,11 +544,11 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     cosmo['bHI'] = bias_HI(z)
     cosmo['Tb'] = Tb(z, cosmo)
     cosmo['z'] = z
-    cosmo['D'] = DD(z)
-    cosmo['f'] = ff(z)
-    cosmo['r'] = rr(z)
-    cosmo['rnu'] = FORECAST_LIGHT_SPEED_KM_S*(1+z)**2 / HH(z)  # Perp/par. dist. scales
-    if not np.isfinite([HH(z), cosmo['r'], cosmo['D'], cosmo['f']]).all():
+    cosmo['D'] = growth_factor(z)
+    cosmo['f'] = growth_rate(z)
+    cosmo['r'] = distance(z)
+    cosmo['rnu'] = FORECAST_LIGHT_SPEED_KM_S*(1+z)**2 / hubble(z)  # Perp/par. dist. scales
+    if not np.isfinite([hubble(z), cosmo['r'], cosmo['D'], cosmo['f']]).all():
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
     if 'Tsys_tot(z)' in expt and not _positive(Tsys_tot(z, expt)):
         raise ValueError(f"T_sys at z = {z:.4g} must be finite and positive")
@@ -564,10 +559,10 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
                              f"Mpc^-1, does not cover the supported modes, k = {kfg:.4g} to {min(kmax, knl):.4g}")
 
     # Physical volume (in rad^2 Mpc^3) (note factor of nu_line in here)
-    Vphys = (expt['Sarea'] * (expt['dnutot']/expt['nu_line'])
+    physical_volume = (expt['Sarea'] * (expt['dnutot']/expt['nu_line'])
              * cosmo['r']**2 * cosmo['rnu'])
-    Vfac = np.pi * Vphys / (2 * np.pi)**3
+    volume_factor = np.pi * physical_volume / (2 * np.pi)**3
 
     # fbao(k) derivative
     cosmo['dfbao_dk'] = DirectBAODerivative(cosmo['fbao'], bao_step)
-    return cosmo, expt, Vfac
+    return cosmo, expt, volume_factor
