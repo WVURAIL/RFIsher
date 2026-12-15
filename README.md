@@ -328,8 +328,7 @@ are folded into it).
 Interferers are described in frequency (`residual.spectrum`: a spectrum across
 the band, coherent or noise-like across frequency) and transformed to k_par. A
 second interferer, `dtv` (a DTV channel, coherent and level across the channel,
-sinc^2 in k_par),
-sits beside `flat` (the noise-like case and the default).
+sinc^2 in k_par), sits beside `flat` (the noise-like case and the default).
 
 Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
 and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;
