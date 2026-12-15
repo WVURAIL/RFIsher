@@ -1,8 +1,4 @@
-"""Quadrature measures, moving discontinuities, and direct BAO derivatives.
-
-(Moved from RadioFisher's tests/test_quadrature.py, release 1.2.0; Academic Free License 3.0,
-see src/rfisher/radiofisher/NOTICE.)
-"""
+"""Quadrature measures, moving discontinuities, and direct BAO derivatives."""
 import copy
 
 import numpy as np
@@ -12,8 +8,7 @@ from rfisher import cosmologies, forecast, telescopes, validation
 from rfisher import radiofisher as rf
 from rfisher.cosmologies import pk_table_path
 from rfisher.forecast import integrate_segments
-from rfisher.radiofisher import baofisher
-from rfisher.radiofisher.instrument import mode_limits
+from rfisher.radiofisher import mode_limits
 from rfisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
@@ -27,7 +22,8 @@ def unit_power(k, mu, cn, cs):
 @pytest.fixture(scope="module")
 def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual, with the inputs
-    of the review's independent values (2026-12-13): the published codes' constants and year (reference_grid)."""
+    of the review's independent values (2026-12-13): the published codes' constants and year
+    (validation.published)."""
     cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
     del expt["n(x)"]
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(pk_table_path("planck2018")))
@@ -61,7 +57,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
     def integrands(k, mu, cosmo, expt, *, paired):
         assert paired
         return [np.ones_like(k), k, mu], ["constant", "k", "_Pres"]
-    monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
+    monkeypatch.setattr(rf, "fisher_integrands", integrands)
     segments = list(forecast.segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
     got, names = integrate_segments(iter(segments), {}, {}, 2.5)
     expected = np.zeros((3, 3))
@@ -76,7 +72,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
 def test_direct_derivative_cutoff_and_centered_rule():
     def fbao(k):
         return np.asarray(k) ** 3
-    derivative = baofisher.DirectBAODerivative(fbao)
+    derivative = rf.DirectBAODerivative(fbao)
     k = np.array([0.01, 0.03, 0.031, 0.1])
     expected = np.where(k <= 0.03, 0.0, (fbao(k + 1e-7 / 2) - fbao(k - 1e-7 / 2)) / 1e-7)
     np.testing.assert_array_equal(derivative(k), expected)
@@ -109,7 +105,7 @@ def test_empty_integration():
 @pytest.mark.parametrize("step", [0.0, -1.0, np.inf, np.nan])
 def test_invalid_derivative_steps(step):
     with pytest.raises(ValueError):
-        baofisher.DirectBAODerivative(lambda k: k, step)
+        rf.DirectBAODerivative(lambda k: k, step)
 
 
 def _segments(c, e, knots, orders, **kwargs):
@@ -156,7 +152,7 @@ def test_supported_mode_volume_is_analytic(channel):
     for k, mu, w in _segments(c, e, knots, (8, 1), kmax=knl):
         x = k * np.sqrt(1 - mu**2) * c["r"] / (2 * np.pi * nu)
         q, y = c["r"] * k * np.sqrt(1 - mu**2), c["rnu"] * k * mu
-        supported = ((rf.Cnoise(q, y, c, e) < baofisher.INF_NOISE) & (density(x) > 0)
+        supported = ((rf.Cnoise(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0)
                      & (x >= knots[0]) & (x <= knots[-1]))
         total += w[supported].sum()
     values = density.y
@@ -190,7 +186,7 @@ def test_real_additive_run_converges_with_a_positive_response(channel):
 def _mock(monkeypatch, rows):
     def integrands(k, mu, cosmo, expt, *, paired):
         return rows(k), ["x"]
-    monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
+    monkeypatch.setattr(rf, "fisher_integrands", integrands)
 
 
 @pytest.mark.parametrize("k,mu,w", [([0.0, 0.1], [0.5, 0.5], [1.0, 1.0]),

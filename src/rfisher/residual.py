@@ -67,14 +67,13 @@ def normalization(cosmo, expt, k_range=None):
     the nonlinear scale knl. k_range, the forecast's integration range
     (kmin, kmax), caps knl at kmax; kmin must not exceed kfg.
     """
-    from .radiofisher import baofisher as rf
-    from .radiofisher.instrument import mode_limits
+    from . import radiofisher as rf
 
     density = expt["n(x)"]
     knots, values = np.asarray(density.x), np.asarray(density.y)
     if np.any(values < 0) or not np.isfinite(values).all():
         raise ValueError("baseline density must be finite and nonnegative")
-    kfg, knl = mode_limits(cosmo, expt)
+    kfg, knl = rf.mode_limits(cosmo, expt)
     if k_range is not None:
         kmin, kmax = k_range
         if kmin > kfg:

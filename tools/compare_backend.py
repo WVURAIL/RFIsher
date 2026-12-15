@@ -1,12 +1,11 @@
-"""Bit-identity check of the forecast between two installs of the code.
+"""Bit-identity check of the forecast between two checkouts of the code.
 
-    compute OUT.json [--two-package]   write every output below as JSON
-    compare A.json B.json              compare every leaf exactly (float.hex)
+    compute OUT.json        write every output below as JSON
+    compare A.json B.json   compare every leaf exactly (float.hex)
 
-Run `compute` once on the two-package setup (RFIsher 1.2.0 with the separate
-radiofisher package on PYTHONPATH, --two-package) and once on this tree
-(without the flag, `import radiofisher` is blocked, so nothing can reach an
-installed copy). What is computed:
+Run `compute` once on each checkout (with its src/ on PYTHONPATH), then
+`compare` the two files. `import radiofisher` is blocked, so nothing can
+reach an installed copy of the separate RadioFisher package. What is computed:
 
   table      rfisher.table.build_table(): the 24 channels 14-37, survey damping
   joint      the joint forecast over the CHIME Overview's 15 bins, as the
@@ -19,7 +18,7 @@ installed copy). What is computed:
   direct     Csignal, Cnoise, interferometer_response and fisher_integrands of
              channel 29, as the dissertation's figure and check scripts call them
   historical the bin 1.20-1.25 of the ae723f7 fixture on the published code's
-             Simpson grid (radiofisher/reference_grid.py), full size
+             Simpson grid (the last section of radiofisher.py), full size
 
 Only two kinds of leaf are left out of the comparison, and `compare` lists them:
 the table's provenance (it names the code that ran) and each row's run time
@@ -42,29 +41,18 @@ from pathlib import Path
 import numpy as np
 
 WORKERS = int(os.environ.get("COMPARE_WORKERS", "8"))
-TWO_PACKAGE = "--two-package" in sys.argv
-if not TWO_PACKAGE:
-    sys.modules["radiofisher"] = None   # any import of a separate radiofisher package now fails
+sys.modules["radiofisher"] = None   # any import of a separate radiofisher package now fails
 EXCLUDED = (re.compile(r"^table\.provenance(\.|$)"), re.compile(r"^table\.channels\[\d+\]\.seconds$"))
 DTV = range(14, 37)
 PER = ("A", "bs8", "fs8", "aperp", "apar")
 
 
-def backend():
-    """(package, its baofisher module, the reference-grid fisher, the two fixture files) of the setup under test."""
-    if TWO_PACKAGE:
-        import radiofisher
-        from radiofisher import baofisher
-        data = Path(radiofisher.__file__).resolve().parents[2] / "tests/data"
-        return (radiofisher, baofisher, radiofisher.fisher,
-                {"pk": data / "pk_planck2018.dat", "reference": data / "reference_ae723f7.json"})
+def fixture_paths():
+    """The two fixture files: the Planck 2018 P(k) table and the ae723f7 reference."""
     import rfisher
-    from rfisher import radiofisher
-    from rfisher.radiofisher import baofisher, reference_grid
     root = Path(rfisher.__file__).resolve()
-    return (radiofisher, baofisher, reference_grid.fisher,
-            {"pk": root.parent / "data/pk_planck2018.dat",
-             "reference": root.parents[2] / "tests/radiofisher/data/reference_ae723f7.json"})
+    return {"pk": root.parent / "data/pk_planck2018.dat",
+            "reference": root.parents[2] / "tests/data/reference_ae723f7.json"}
 
 
 def plain(value):
@@ -122,18 +110,15 @@ def joint_response(bins, shared):
 
 
 def historical(label):
-    from rfisher import cosmologies, telescopes
-    rf, _, fisher, data = backend()
+    from rfisher import cosmologies, telescopes, validation
+    from rfisher import radiofisher as rf
     cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
-    if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (validation.published)
-        from rfisher import validation
-        cosmo, expt = validation.published(cosmo, expt)
-    else:
-        expt["ttot"] = 8760.0 * 3600 * 1_000_000   # one retained year of 365 days in MHz^-1
-    cosmo = rf.load_power_spectrum(cosmo, str(data["pk"]))
+    # the fixture's inputs: the published constants, table and year (validation.published)
+    cosmo, expt = validation.published(cosmo, expt)
+    cosmo = rf.load_power_spectrum(cosmo, str(fixture_paths()["pk"]))
     fns = rf.background_evolution_splines(cosmo)
     pres = {"scalar": 0.25, "callable": shelf, "clean": None}[label]
-    F, names = fisher(1.20, 1.25, cosmo, expt if pres is None else dict(expt, P_res=pres), fns)
+    F, names = rf.fisher(1.20, 1.25, cosmo, expt if pres is None else dict(expt, P_res=pres), fns)
     return {"F": F, "names": list(names)}
 
 
@@ -144,8 +129,9 @@ def shelf(k, u, cn, cs):
 def compute():
     import rfisher
     from rfisher import bands, cosmologies, forecast, overview, table
-    _, baofisher, _, data = backend()
-    out = {"setup": {"two_package": TWO_PACKAGE}}
+    from rfisher import radiofisher as rf
+    data = fixture_paths()
+    out = {"setup": {}}
 
     channels = bands.channels()
     assert [b.channel for b in channels] == list(range(14, 38))
@@ -170,18 +156,17 @@ def compute():
     kp = np.logspace(-3, 0, 300)
     KP, KL = np.meshgrid(kp, kp)
     q, y = c["r"] * KP, c["rnu"] * KL
-    D, names = baofisher.fisher_integrands(kp[:50], np.linspace(0, 1, 40), c, e)
-    out["direct"] = {"Csignal": baofisher.Csignal(q, y, c, e), "Cnoise": baofisher.Cnoise(q, y, c, e),
-                     "interferometer_response": baofisher.interferometer_response(q, y, c, e),
-                     "INF_NOISE": baofisher.INF_NOISE, "integrands": np.asarray(D), "names": names}
+    D, names = rf.fisher_integrands(kp[:50], np.linspace(0, 1, 40), c, e)
+    out["direct"] = {"Csignal": rf.Csignal(q, y, c, e), "Cnoise": rf.Cnoise(q, y, c, e),
+                     "interferometer_response": rf.interferometer_response(q, y, c, e),
+                     "INF_NOISE": rf.INF_NOISE, "integrands": np.asarray(D), "names": names}
 
     fixtures = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in data.items()}
     out["historical"] = {"fixture_sha256": fixtures,
                          **dict(zip(("scalar", "callable", "clean"), hist, strict=True))}
     out["setup"]["rfisher"] = rfisher.__file__
-    out["setup"]["baofisher"] = baofisher.__file__
-    if not TWO_PACKAGE:
-        assert sys.modules.get("radiofisher") is None
+    out["setup"]["radiofisher"] = rf.__file__
+    assert sys.modules.get("radiofisher") is None
     return plain(out)
 
 
@@ -208,7 +193,6 @@ def same(a, b):
 def compare(a_path, b_path):
     a = dict(leaves(json.loads(Path(a_path).read_text())))
     b = dict(leaves(json.loads(Path(b_path).read_text())))
-    a.pop("setup.two_package", None), b.pop("setup.two_package", None)
     for side in (a, b):
         for key in [k for k in side if k.startswith("setup.")]:
             print(f"{key} = {side.pop(key)}")
@@ -235,7 +219,7 @@ def compare(a_path, b_path):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--two-package"]
+    args = sys.argv[1:]
     if args[:1] == ["compute"] and len(args) == 2:
         Path(args[1]).write_text(json.dumps(compute(), indent=0, allow_nan=True) + "\n")
         print(f"wrote {args[1]}")

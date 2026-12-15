@@ -36,9 +36,8 @@ from numpy.polynomial.legendre import leggauss
 from numpy.typing import ArrayLike
 
 from . import cosmologies, residual, telescopes
+from . import radiofisher as rf
 from .bands import Band
-from .radiofisher import baofisher
-from .radiofisher.instrument import mode_limits
 from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
@@ -75,7 +74,7 @@ def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_
     expt = telescopes.experiment() if expt is None else expt
     check_band(band, expt)
     fns = cosmologies.background(cosmo) if fns is None else fns
-    c, e, Vfac = baofisher.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
+    c, e, Vfac = rf.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     e["P_res"] = template
     return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,
             "knots": np.asarray(e["n(x)"].x),
@@ -94,7 +93,7 @@ def radial_edges(p: dict, *, kmin: float = K_RANGE[0], kmax: float = K_RANGE[1],
     if not np.isfinite([kmin, kmax, bao_step]).all() or not 0 <= kmin < kmax or bao_step <= 0:
         raise ValueError("invalid quadrature range or BAO derivative step")
     cosmo, expt = p["cosmo"], p["expt"]
-    kfg, knl = mode_limits(cosmo, expt)
+    kfg, knl = rf.mode_limits(cosmo, expt)
     nu = expt["nu_line"] / (1 + cosmo["z"])
     template = np.asarray(cosmo["fbao"].x)
     pk = np.asarray(cosmo["pk_nobao"].x)
@@ -115,7 +114,7 @@ def angular_edges(k: float, p: dict) -> np.ndarray:
     if not np.isfinite(k) or k <= 0:
         raise ValueError("k must be finite and positive")
     cosmo, expt = p["cosmo"], p["expt"]
-    kfg, _ = mode_limits(cosmo, expt)
+    kfg, _ = rf.mode_limits(cosmo, expt)
     nu = expt["nu_line"] / (1 + cosmo["z"])
     xratio = 2 * np.pi * nu * np.asarray(p["knots"]) / (cosmo["r"] * k)
     xratio = xratio[(xratio > 0) & (xratio < 1)]
@@ -192,7 +191,7 @@ def integrate_segments(segments: Iterable[tuple[ArrayLike, ArrayLike, ArrayLike]
                 or not all(np.isfinite(v).all() for v in (k, mu, weight))
                 or np.any(k <= 0) or np.any(np.abs(mu) > 1) or np.any(weight < 0)):
             raise ValueError("segments require finite paired k > 0, mu and nonnegative weights")
-        deriv, current_names = baofisher.fisher_integrands(k, mu, cosmo, expt, paired=True)
+        deriv, current_names = rf.fisher_integrands(k, mu, cosmo, expt, paired=True)
         current_names = list(current_names)
         if names is not None and current_names != names:
             raise ValueError("parameter names changed between quadrature segments")

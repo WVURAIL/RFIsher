@@ -2,14 +2,14 @@
 
 A reduced version of tools/check_convergence.py (record: tools/convergence_2026-12-14.json): the standard route at
 its production orders (forecast.RADIAL_ORDER, forecast.ANGULAR_ORDER) against the same route at doubled orders,
-and the published code's Simpson grid (radiofisher/reference_grid.py, 500 log k by 1500 mu) against the same
+and the published code's Simpson grid (the Simpson section of radiofisher.py, 500 log k by 1500 mu) against the same
 refined value.
 """
 import numpy as np
 import pytest
 
 from rfisher import bands, forecast, overview, read_table
-from rfisher.radiofisher import baofisher, reference_grid
+from rfisher import radiofisher as rf
 from rfisher.tolerance import tolerance
 
 PRODUCTION = (forecast.RADIAL_ORDER, forecast.ANGULAR_ORDER)
@@ -18,10 +18,10 @@ REFINED = (2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
 
 def _published_grid(p):
     """The Fisher matrix of a prepared bin on the published code's Simpson grid, with its grid BAO derivative."""
-    kgrid, ugrid = reference_grid.grids()
-    cosmo = dict(p["cosmo"], dfbao_dk=reference_grid.fbao_derivative(p["cosmo"]["fbao"], kgrid))
-    derivs, names = baofisher.fisher_integrands(kgrid, ugrid, cosmo, p["expt"])
-    return p["Vfac"] * reference_grid.integrate_fisher_elements(derivs, kgrid, ugrid), names
+    kgrid, ugrid = rf.grids()
+    cosmo = dict(p["cosmo"], dfbao_dk=rf.fbao_derivative(p["cosmo"]["fbao"], kgrid))
+    derivs, names = rf.fisher_integrands(kgrid, ugrid, cosmo, p["expt"])
+    return p["Vfac"] * rf.integrate_fisher_elements(derivs, kgrid, ugrid), names
 
 
 @pytest.fixture(scope="module")

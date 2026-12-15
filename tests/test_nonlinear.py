@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from rfisher import bands, forecast
+from rfisher import radiofisher as rf
 from rfisher.nonlinear import PARAMETERS, FiniteBAOModel, check_conventions
-from rfisher.radiofisher import baofisher as rf
 
 
 @pytest.fixture(scope="module")

@@ -75,7 +75,7 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[test]"
       - run: python -c "import importlib.util; assert importlib.util.find_spec('radiofisher') is None; import rfisher.radiofisher as rf; print(rf.__file__)"
-      - run: python -m pytest -q tests/radiofisher
+      - run: python -m pytest -q tests/test_radiofisher.py tests/test_quadrature.py tests/test_results.py tests/test_baselines.py
       - run: rfisher table --out "$RUNNER_TEMP/table" --channels 14,29,37
       - name: The rebuilt rows match the shipped table
         run: |
@@ -114,6 +114,6 @@ jobs:
           cd /tmp
           /tmp/rfisher-wheel-smoke/bin/python -m pip check
           /tmp/rfisher-wheel-smoke/bin/rfisher --help > /dev/null
-          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher') == '3.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
-          # the backend ships with its licence, its notice and the all-baseline density
-          /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib import resources; from rfisher import validation; from rfisher.telescopes import chime; d = resources.files('rfisher.radiofisher'); assert d.joinpath('LICENSE').is_file() and d.joinpath('NOTICE').is_file() and all(os.path.isfile(f) for f in (chime.CHIME['n(d)'], str(validation.PUBLISHED_DENSITY), str(chime.inter_file())))"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher') == '3.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import cosmologies; cosmologies.cosmology()"
+          # the wheel ships both licences and the notice, and every baseline table
+          /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib.metadata import files; from rfisher import validation; from rfisher.telescopes import chime; assert {'LICENSE', 'LICENSE-AFL-3.0', 'NOTICE'} <= {f.name for f in files('rfisher')}; assert all(os.path.isfile(f) for f in (chime.CHIME['n(d)'], str(validation.PUBLISHED_DENSITY), str(chime.inter_file())))"

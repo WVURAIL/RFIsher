@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from rfisher import cosmologies, overview, telescopes, validation
-from rfisher.radiofisher import reference_grid
+from rfisher import radiofisher as rf
 from rfisher.tolerance import DV_WEIGHTS
 
 NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "fs8", "bs8", "pk"]
@@ -88,12 +88,12 @@ def test_the_one_bin_and_joint_values_of_the_central_bin_are_different_calculati
 
 
 def test_the_published_grid_gives_the_value_the_published_code_gives():
-    """On the published code's own grid (reference_grid), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
+    """On the published code's own grid (radiofisher.fisher), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
     value the published pipeline (RadioFisher chime-update 99a80dd) gives to 1e-8 with this package's power spectrum
     and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison
     regenerable."""
     cosmo, expt = validation.published(cosmologies.cosmology(overview.OVERVIEW_COSMOLOGY), telescopes.experiment())
-    F, names = reference_grid.fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
+    F, names = rf.fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
     assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
 
 
@@ -109,7 +109,7 @@ def test_malformed_bin_matrices_are_refused():
 
 # The 15 bins on the published code's grid (validation.published_overview), as RFIsher 2.0.0 recorded them for
 # rfisher overview (compare_backend run of 2026-12-14 on fbfb777). The fixture tests allow 3e-8 between numerical
-# builds (tests/radiofisher/test_rf_forecast.py); the same bound is used here.
+# builds (tests/test_radiofisher.py); the same bound is used here.
 PUBLISHED_GRID_SIGMA_DV = [0.004665256752366983, 0.004813760184644658, 0.004977072737409138, 0.005125894787413232,
                            0.005444331373093754, 0.00582762505512333, 0.006147890778241905, 0.006587785605442573,
                            0.0070592314334236945, 0.007608365975687433, 0.008508262439565198, 0.007749683007344059,

@@ -1,13 +1,18 @@
-# Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
-# (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""Fisher forecast for 21 cm intensity mapping with a cylinder interferometer.
+# SPDX-License-Identifier: AFL-3.0
+"""The BAO Fisher forecast of RadioFisher, the backend of RFIsher's default forecast.
 
-This module is the part of RadioFisher (Bull et al. 2015, ApJ 803, 21) used
-by the CHIME Overview forecast (CHIME Collaboration 2022, ApJS 261, 29,
-Appendix A). Only one path is kept: one redshift bin, the Kaiser
-redshift-space signal, the cylinder interferometer noise, and the BAO-shift
-dilations. One hook, ``expt['P_res']``, adds a power that is not part of the
-model.
+Derived from RadioFisher by Phil Bull and Pedro G. Ferreira (2013-2014; Bull,
+Ferreira, Patel & Santos 2015, ApJ 803, 21), with S. Foreman's system
+temperature, HI density and HI bias options for the CHIME Overview forecast
+(CHIME Collaboration 2022, ApJS 261, 29, Appendix A) and the HI bias table
+E. Castorina computed for the PUMANoise code. Licensed under the Academic Free
+License version 3.0 (LICENSE-AFL-3.0); NOTICE lists the credits and the
+modifications. This file is the only AFL-3.0 code in RFIsher.
+
+One path of RadioFisher is kept: one redshift bin, the Kaiser redshift-space
+signal, the cylinder interferometer noise, and the BAO-shift dilations. One
+hook, ``expt['P_res']``, adds a power that is not part of the model. The
+module knows no telescope and imports nothing from RFIsher.
 
     prepare_bin                    bin center, distances, HI signal amplitude, direct BAO derivative
     rfisher.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
@@ -15,18 +20,22 @@ model.
         Csignal                    HI signal power, C_S
         Cnoise                     thermal noise power, C_N (Tsys_tot, interferometer_response)
         expt['P_res']              extra row '_Pres' = dP / C_tot (enters only here)
+    rfisher.results.summarize_fisher     clean covariance and first-order bias
 
 The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
 its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F
 is inverted.
 
+The last section keeps the Simpson integration grid of the published code
+for validation only; no forecast calls it.
+
 Units: k in Mpc^-1, distances in Mpc, frequencies in MHz, temperatures and
 the square roots of the covariances in mK.
-
-(Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
 import copy
+import io
+import itertools
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -38,17 +47,55 @@ import scipy.interpolate
 from numpy.typing import ArrayLike
 from scipy import constants
 
-from .castorina import hi_bias
-from .instrument import (
-    LIGHT_SPEED_KM_S,
-    MODES,
-    beam_width,
-    collecting_area_m2,
-    light_speed_km_s,
-    meters_per_x,
-    mode_limits,
-    wavelength_m,
-)
+# The public names; the last section of the module (NSAMP_K, NSAMP_U, fbao_derivative, fisher, grids,
+# integrate_fisher_elements, integrate_grid) is for validation only.
+__all__ = [
+    "A10_PER_S",
+    "BRIGHTNESS_PREFACTOR_MK",
+    "EXP_OVERFLOW_VAL",
+    "FIDUCIAL_MODEL",
+    "INF_NOISE",
+    "LIGHT_SPEED_KM_S",
+    "MODES",
+    "NSAMP_K",
+    "NSAMP_U",
+    "NU21_MHZ",
+    "POSITIVE_INPUTS",
+    "SOURCE",
+    "Background",
+    "Cnoise",
+    "Csignal",
+    "DirectBAODerivative",
+    "Ez",
+    "PreparedBin",
+    "Tb",
+    "Tsys_tot",
+    "background_evolution_splines",
+    "beam_width",
+    "bias_HI",
+    "brightness_prefactor_mk",
+    "collecting_area_m2",
+    "fbao_derivative",
+    "fgrowth",
+    "fisher",
+    "fisher_integrands",
+    "grids",
+    "hi_bias",
+    "integrate_fisher_elements",
+    "integrate_grid",
+    "interferometer_response",
+    "light_speed_km_s",
+    "load_baseline_density",
+    "load_interferom_file",
+    "load_power_spectrum",
+    "meters_per_x",
+    "mode_limits",
+    "omega_HI",
+    "prepare_bin",
+    "spline_pk_nobao",
+    "wavelength_m",
+]
+
 
 # 21 cm rest frequency: the hyperfine transition of atomic hydrogen, 1420405751.768(2) Hz, measured by Hellwig
 # et al. (1970), IEEE Trans. Instrum. Meas. IM-19, 200. scipy.constants has no value for it.
@@ -79,9 +126,17 @@ BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
 # The BAO model's fiducials, as in S. Foreman's CHIME configuration (chime2021/experiments_CHIME.py): the growth
 # index (f = Omega_m(z)^gamma), the dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
 FIDUCIAL_MODEL = {"gamma": 0.55, "aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
+LIGHT_SPEED_KM_S = constants.c / constants.kilo   # speed of light [km/s], exact in the SI
+# The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
+SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
+          "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 
+
+################################################################################
+# Inputs: baseline density and power spectrum
+################################################################################
 
 def _density_interpolant(x: np.ndarray, nx: np.ndarray, fname) -> scipy.interpolate.interp1d:
     """n(x) linear between the knots x, 1 / INF_NOISE past the ends of the table."""
@@ -207,7 +262,7 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
 
 
 ################################################################################
-# Background cosmology and the HI signal amplitude
+# Background cosmology
 ################################################################################
 
 def fgrowth(cosmo: dict, z: ArrayLike) -> np.ndarray:
@@ -281,15 +336,147 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
 
 
+################################################################################
+# The HI signal: density, bias and brightness temperature
+################################################################################
+
 def omega_HI(z: ArrayLike) -> np.ndarray:
     """HI density parameter Omega_HI(z), the fit of Crighton et al. (2015)."""
     return 4e-4 * (1 + z)**0.6
 
 
+# HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
+#
+# The bias follows their Equations (4) to (7) with alpha = 1 and
+# M_min = 5e9 Msun/h, the value that fits the DLA bias at z = 2.3. The table
+# was computed by E. Castorina for the PUMANoise code
+# (https://github.com/slosar/PUMANoise, April 2019 update) and has the columns
+# z, b_HI, and shot noise. Only the bias is used.
+_redshift, _bias = np.loadtxt(io.StringIO(
+"""0.2 	1.0826043	118.89453
+0.3 	1.0826043	118.89453
+0.35	1.1184118	120.58044
+0.4 	1.1530133	122.0485
+0.45	1.1864525	123.30235
+0.5 	1.2187726	124.34564
+0.55	1.2500174	125.18202
+0.6 	1.2802301	125.81513
+0.65	1.3094544	126.24863
+0.7 	1.3377337	126.48614
+0.75	1.3651115	126.53134
+0.8 	1.3916313	126.38785
+0.85	1.4173365	126.05932
+0.9 	1.4422707	125.54941
+0.95	1.4664774	124.86175
+1.  	1.49     	124.
+1.05	1.512882 	122.9678
+1.1 	1.5351669	121.7688
+1.15	1.5568983	120.40663
+1.2 	1.5781195	118.88496
+1.25	1.5988741	117.20743
+1.3 	1.6192055	115.37767
+1.35	1.6391573	113.39935
+1.4 	1.6587729	111.2761
+1.45	1.6780959	109.01157
+1.5 	1.6971696	106.60941
+1.55	1.7160377	104.07326
+1.6 	1.7347435	101.40678
+1.65	1.7533306	98.613596
+1.7 	1.7718425	95.697368
+1.75	1.7903226	92.66174
+1.8 	1.8088144	89.51055
+1.85	1.8273531	86.259266
+1.9 	1.8459621	82.941369
+1.95	1.8646634	79.591894
+2.  	1.883479 	76.245874
+2.05	1.9024312	72.938343
+2.1 	1.921542 	69.704335
+2.15	1.9408335	66.578884
+2.2 	1.9603278	63.597022
+2.25	1.980047 	60.793784
+2.3 	2.0000086	58.193943
+2.35	2.0202115	55.781224
+2.4 	2.04065  	53.529093
+2.45	2.0613196	51.414446
+2.5 	2.0822205	49.427908
+2.55	2.103354 	47.563534
+2.6 	2.1247214	45.814965
+2.65	2.1463227	44.174184
+2.7 	2.168158 	42.632761
+2.75	2.1902271	41.182753
+2.8 	2.2125301	39.818173
+2.85	2.235067 	38.533522
+2.9 	2.2578378	37.323454
+2.95	2.2808428	36.18324
+3.  	2.304082 	35.108304
+3.05	2.3275557	34.094243
+3.1 	2.3512639	33.137354
+3.15	2.375207 	32.234107
+3.2 	2.399385 	31.381091
+3.25	2.423798 	30.575374
+3.3 	2.448446 	29.814142
+3.35	2.4733291	29.094677
+3.4 	2.4984473	28.414645
+3.45	2.523801 	27.771807
+3.5 	2.5493903	27.163996
+3.55	2.5752152	26.589344
+3.6 	2.601276 	26.046055
+3.65	2.6275727	25.532394
+3.7 	2.6541053	25.046856
+3.75	2.680874 	24.587997
+3.8 	2.7078789	24.15442
+3.85	2.7351202	23.744909
+3.9 	2.762598 	23.358297
+3.95	2.7903126	22.993454
+4.  	2.8182639	22.649396
+4.05	2.846452 	22.325176
+4.1 	2.874877 	22.019878
+4.15	2.9035389	21.732704
+4.2 	2.932438 	21.462889
+4.25	2.9615744	21.20969
+4.3 	2.990948 	20.972459
+4.35	3.020559 	20.750573
+4.4 	3.0504074	20.543428
+4.45	3.0804933	20.350502
+4.5 	3.110817 	20.171291
+4.55	3.1413787	20.005309
+4.6 	3.1721784	19.852135
+4.65	3.203216 	19.711363
+4.7 	3.2344916	19.582601
+4.75	3.2660052	19.465513
+4.8 	3.297757 	19.359776
+4.85	3.3297472	19.26508
+4.9 	3.3619758	19.18116
+4.95	3.394443 	19.107763
+5.  	3.4271487	19.044646
+5.05	3.4600931	18.991606
+5.1 	3.493276 	18.948452
+5.15	3.5266975	18.915
+5.2 	3.5603578	18.891101
+5.25	3.594257 	18.876615
+5.3 	3.6283953	18.871408
+5.35	3.6627726	18.875379
+5.4 	3.697389 	18.888435
+5.45	3.7322445	18.910487
+5.5 	3.7673391	18.941478
+5.55	3.802673 	18.981358
+5.6 	3.8382462	19.030081
+5.65	3.8740588	19.087627
+5.7 	3.910111 	19.15398
+5.75	3.946403 	19.229132
+5.8 	3.9829347	19.313107
+5.85	4.019706 	19.405938
+5.9 	4.0567169	19.507655
+5.95	4.0939672	19.618291
+6.0  	4.131457 	19.737877
+6.1  	4.131457 	19.737877 """), usecols=(0, 1), unpack=True)
+hi_bias = scipy.interpolate.interp1d(_redshift, _bias)
+
+
 def bias_HI(z: ArrayLike) -> np.ndarray:
     """HI bias b_HI(z), the halo-model fit of Castorina & Villaescusa-Navarro (2017).
 
-    The values are tabulated in castorina.py.
+    The values are tabulated above (hi_bias).
     """
     return hi_bias(z)
 
@@ -313,7 +500,57 @@ def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
 
 
 ################################################################################
-# Numerical helpers
+# Instrument: geometry, mode cuts and system temperature
+################################################################################
+
+def light_speed_km_s(cosmo: dict) -> float:
+    """The speed of light of a forecast [km/s]: LIGHT_SPEED_KM_S unless ``cosmo['light_speed_km_s']`` sets
+    another (the validation module sets the published code's)."""
+    return cosmo.get("light_speed_km_s", LIGHT_SPEED_KM_S)
+
+
+def wavelength_m(frequency_mhz: ArrayLike, light_speed: float = LIGHT_SPEED_KM_S) -> np.ndarray:
+    """Wavelength in meters at the speed of light ``light_speed`` [km/s]."""
+    return light_speed * constants.kilo / (frequency_mhz * constants.mega)
+
+
+def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
+    """The baseline length [m] per unit of x = u / nu [MHz^-1], that is c / (1 MHz)."""
+    return light_speed * constants.kilo / constants.mega
+
+
+MODES = ("icyl",)   # the cylinder interferometer (the CHORD pull request adds the dish array)
+
+
+def collecting_area_m2(expt: dict) -> float:
+    """Effective collecting area per receiver, in square meters."""
+    return expt.get("effic", 0.7) * expt["Ncyl"] * expt["cyl_area"] / expt["Ndish"]
+
+
+def beam_width(wavelength: ArrayLike, expt: dict) -> np.ndarray:
+    """Square root of the field of view in steradians.
+
+    A cylinder sees about 90 deg x lambda/D (Bull et al. 2015).
+    """
+    return np.sqrt(0.5 * np.pi * wavelength / expt["Ddish"])
+
+
+def mode_limits(cosmo: dict, expt: dict) -> tuple[float, float]:
+    """Foreground k_parallel minimum and nonlinear |k| maximum, in Mpc^-1."""
+    foreground = 2 * np.pi * expt["nu_line"] / (expt["survey_dnutot"] * cosmo["rnu"])
+    foreground *= expt.get("kfg_fac", 1.0)
+    # k_NL = k_NL,0 (1 + z)^(2 / (2 + n_s)), the prescription of Bull et al. (2015), Section 2.5
+    nonlinear = expt["k_nl0"] * (1 + cosmo["z"]) ** (2 / (2 + cosmo["ns"]))
+    return foreground, nonlinear
+
+
+def Tsys_tot(z: ArrayLike, expt: dict) -> np.ndarray:
+    """Total system temperature T_sys(z) [mK], from ``expt['Tsys_tot(z)']``."""
+    return expt["Tsys_tot(z)"](z)
+
+
+################################################################################
+# Signal and noise covariances
 ################################################################################
 
 def inverse_interpfn(f: ArrayLike) -> np.ndarray:
@@ -324,15 +561,6 @@ def inverse_interpfn(f: ArrayLike) -> np.ndarray:
     """
     values = np.asarray(f, dtype=float)
     return np.divide(1.0, values, out=np.zeros_like(values), where=values != 0)
-
-
-################################################################################
-# Signal and noise covariances
-################################################################################
-
-def Tsys_tot(z: ArrayLike, expt: dict) -> np.ndarray:
-    """Total system temperature T_sys(z) [mK], from ``expt['Tsys_tot(z)']``."""
-    return expt["Tsys_tot(z)"](z)
 
 
 def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
@@ -650,3 +878,96 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     # fbao(k) derivative
     cosmo["dfbao_dk"] = DirectBAODerivative(cosmo["fbao"], bao_step)
     return PreparedBin(cosmo, expt, volume_factor)
+
+
+################################################################################
+# The published code's integration grid (validation only; no forecast calls it)
+################################################################################
+
+# The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
+# at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.
+# Every forecast in RFIsher, the CHIME Overview reproduction included, integrates with the segmented quadrature
+# (rfisher.forecast). This grid only compares like with like against numbers those codes produced: the fixture
+# tests/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of the published pipeline, with the inputs
+# of rfisher.validation.published().
+
+# Samples in k and mu for the Simpson integration in fisher(). Both counts are even, and scipy's
+# rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.
+NSAMP_K = 500
+NSAMP_U = 1500
+
+
+def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
+                    kref: tuple[float, float] = (3e-2, 4.5e-1)) -> scipy.interpolate.interp1d:
+    """Return the derivative dfbao/dk [Mpc], interpolated linearly on the k grid.
+
+    ``fbao`` is the template interpolant, ``kgrid`` the k values [Mpc^-1] of
+    the integration and ``kref`` the k range [Mpc^-1] on which fbao(k) was
+    defined. The derivative is zero past the ends of the grid.
+    """
+    # Calculate dfbao/dk using central difference technique
+    # (Sets lowest-k values to zero since P(k) not defined there)
+    # The step is far below single precision at k ~ 0.1, so the grid is promoted first.
+    kgrid = np.asarray(kgrid, dtype=float)
+    dk = 1e-7
+    dfbao_dk = (fbao(kgrid + 0.5*dk) - fbao(kgrid - 0.5*dk)) / dk
+
+    # The derivative is set to zero for k <= kref[0] and at the next grid
+    # point, which removes the sharp edge at the low-k end of the template.
+    low = kgrid <= kref[0]
+    if low.any():
+        dfbao_dk[low] = 0.0
+        next_index = np.flatnonzero(low).max() + 1
+        if next_index < kgrid.size:
+            dfbao_dk[next_index] = 0.0
+
+    # Interpolate
+    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind="linear",
+                                           bounds_error=False, fill_value=0.0)
+    return idfbao_dk
+
+
+def grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+    """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
+    if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
+        raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
+    ugrid = np.linspace(-1, 1, NSAMP_U)
+    kgrid = np.logspace(np.log10(kmin), np.log10(kmax), NSAMP_K)
+    return kgrid, ugrid
+
+
+def integrate_grid(integrand: ArrayLike, kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
+    """Integrate samples on the (mu, k) grid with the Simpson rule, mu first."""
+    over_mu = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
+    return scipy.integrate.simpson(over_mu, x=kgrid)
+
+
+def integrate_fisher_elements(derivs: list[np.ndarray], kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
+    """Fisher matrix from the integrand rows, one Simpson integral per element."""
+    size = len(derivs)
+    k_row = np.asarray(kgrid)[None, :]
+
+    # Loop through matrix elements, performing the appropriate integral for each
+    F = np.zeros((size, size))
+    for i, j in itertools.combinations_with_replacement(range(size), 2):
+        F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
+    return F
+
+
+def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
+           kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
+    """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
+
+    The arguments are those of baofisher.prepare_bin, with the k range of the
+    grid [Mpc^-1].
+
+    Returns (F, paramnames).
+    """
+    kgrid, ugrid = grids(kmin, kmax)
+    cosmo, expt, volume_factor = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
+    cosmo["dfbao_dk"] = fbao_derivative(cosmo["fbao"], kgrid)
+    derivs, paramnames = fisher_integrands(kgrid, ugrid, cosmo, expt)
+    F = volume_factor * integrate_fisher_elements(derivs, kgrid, ugrid)
+    if not np.isfinite(F).all():
+        raise ValueError("the Fisher matrix is not finite")
+    return F, paramnames

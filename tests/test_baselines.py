@@ -3,8 +3,8 @@ and their receiver-pair counts from the CHIME geometry."""
 import numpy as np
 import pytest
 
+from rfisher import radiofisher as rf
 from rfisher import telescopes
-from rfisher.radiofisher import baofisher as bf
 from rfisher.telescopes import baselines, chime
 
 
@@ -12,10 +12,9 @@ def test_the_all_pair_table_is_radiofishers_density_in_meters():
     """RadioFisher's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in the same
     bins: at that speed of light the meter table loads to it within rounding."""
     from rfisher import validation
-    from rfisher.radiofisher import baofisher
 
-    ours = baofisher.load_baseline_density(chime.all_file(), validation.PUBLISHED_LIGHT_SPEED_KM_S)
-    theirs = baofisher.load_interferom_file(validation.PUBLISHED_DENSITY)
+    ours = rf.load_baseline_density(chime.all_file(), validation.PUBLISHED_LIGHT_SPEED_KM_S)
+    theirs = rf.load_interferom_file(validation.PUBLISHED_DENSITY)
     np.testing.assert_allclose(ours.x, theirs.x, rtol=1e-15, atol=0)
     np.testing.assert_allclose(ours.y, theirs.y, rtol=1e-14, atol=0)
 
@@ -84,7 +83,7 @@ def test_a_meter_table_converts_to_x_at_the_speed_of_light(tmp_path):
     np.savetxt(path, np.c_[[0.5, 1.5, 2.5], [0.0, 2.0, 1.0]])
     for light_speed in (300000.0, 299792.458):
         length = light_speed * 1e3 / 1e6
-        nx = bf.load_baseline_density(path, light_speed)
+        nx = rf.load_baseline_density(path, light_speed)
         np.testing.assert_allclose(nx.x, np.array([0.5, 1.5, 2.5]) / length, rtol=1e-15)
         np.testing.assert_allclose(nx.y, np.array([0.0, 2.0, 1.0]) * length**2, rtol=1e-15)
 
@@ -108,9 +107,9 @@ def test_invalid_density_files_are_refused(tmp_path, rows):
     path = tmp_path / "nx.dat"
     np.savetxt(path, np.array(rows))
     with pytest.raises(ValueError, match="baseline density"):
-        bf.load_interferom_file(str(path))
+        rf.load_interferom_file(str(path))
     with pytest.raises(ValueError, match="baseline density"):
-        bf.load_baseline_density(str(path))
+        rf.load_baseline_density(str(path))
 
 
 def test_build_needs_an_output_path():

@@ -14,7 +14,7 @@ Cases
 Levels
   quadrature  segmented Gauss-Legendre orders (radial, angular) = (8, 16), the production setting, then
               (16, 32) and (32, 64) on every case and (64, 128) on two cases
-  simpson     the published grid (radiofisher/reference_grid.py), 500 log k by 1500 mu, the production
+  simpson     the published grid (the Simpson section of radiofisher.py), 500 log k by 1500 mu, the production
               setting of RadioFisher ae723f7 and of the published CHIME pipeline, then 1000 x 3000 on every
               case, 2000 x 6000 on seven and 4000 x 12000 on two; the BAO derivative is interpolated on
               each k grid, as the published code does
@@ -44,7 +44,7 @@ import numpy as np
 import scipy.integrate
 
 from rfisher import bands, cosmologies, forecast, overview, read_table, telescopes
-from rfisher.radiofisher import baofisher, reference_grid
+from rfisher import radiofisher as rf
 from rfisher.tolerance import tolerance
 
 CHANNELS = (14, 21, 29, 36, 37)
@@ -80,17 +80,16 @@ def prepared(case):
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
 
-    import rfisher.radiofisher as rf
     cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(cosmologies.pk_table_path("planck2018")))
     expt = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), P_res=shelf)
-    c, e, vfac = baofisher.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
+    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
                                        bao_step=forecast.STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x),
             "k_breaks": np.array([0.2]), "mu_breaks": np.array([])}
 
 
 def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
-    """reference_grid.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
+    """rf.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
 
     derivative "grid" interpolates the BAO derivative on the k grid, as the published code does; "direct" keeps
     the forecast's own central difference (the cosmo of prepare_bin).
@@ -99,11 +98,11 @@ def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
     ugrid = np.linspace(-1, 1, nu)
     c = dict(p["cosmo"])
     if derivative == "grid":
-        c["dfbao_dk"] = reference_grid.fbao_derivative(p["cosmo"]["fbao"], kgrid)
+        c["dfbao_dk"] = rf.fbao_derivative(p["cosmo"]["fbao"], kgrid)
     pieces, names = [], None
     for s in range(0, nk, chunk):
         kk = kgrid[s:s + chunk]
-        rows, names = baofisher.fisher_integrands(kk, ugrid, c, p["expt"])
+        rows, names = rf.fisher_integrands(kk, ugrid, c, p["expt"])
         rows = np.asarray(rows)
         n = len(names)
         part = np.empty((n, n, kk.size))

@@ -9,7 +9,7 @@ prefactor of 188 mK, a channel width of 0.390 MHz, a year of 365 days and
 RadioFisher's CHIME baseline table in x (data/nx_CHIME_800.dat, made with
 that c). published() applies them to a cosmology and an experiment, and
 published_overview() repeats the CHIME Overview reproduction with them on the
-published code's Simpson grid (radiofisher/reference_grid.py), the
+published code's Simpson grid (the last section of radiofisher.py), the
 like-for-like comparison with the published pipeline. These values appear
 nowhere else in RFIsher.
 
@@ -31,7 +31,7 @@ import numpy as np
 from scipy.constants import hour, mega
 
 from . import cosmologies, overview, telescopes
-from .radiofisher import baofisher, reference_grid
+from . import radiofisher as rf
 
 # The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
 # width [MHz], year [h] and CHIME baseline table (all pairs, in x).
@@ -59,7 +59,7 @@ def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
 def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     """The CHIME Overview reproduction on the published code's grid: per-bin sigma(D_V)/D_V and sigma(f sigma_8).
 
-    Each bin is reference_grid.fisher() with the Overview's inputs (Planck 2018 by default) and the published
+    Each bin is rf.fisher() with the Overview's inputs (Planck 2018 by default) and the published
     constants and baseline table (published()), and the bins are combined jointly with s_NL shared, as
     rfisher.overview.forecast combines them. This is a validation helper for comparisons with the published
     pipeline, which integrates on this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the
@@ -68,7 +68,7 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     bins = overview.overview_bins() if bins is None else list(bins)
     cosmo, expt = published(cosmologies.cosmology(cosmology), telescopes.experiment(baselines="all"))
     background = cosmologies.background(cosmo)
-    results = [reference_grid.fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
+    results = [rf.fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
     return overview.combine([F for F, _ in results], results[0][1])
 
 
@@ -137,12 +137,12 @@ def adaptive_fisher(p, radial_edges, angular_edges, scale, atol=1e-11, chunk=400
     (F, names, error), error being the summed estimate on the scaled elements.
     """
     cosmo, expt = p["cosmo"], p["expt"]
-    names = list(baofisher.fisher_integrands(np.array([0.1]), np.array([0.5]), cosmo, expt, paired=True)[1])
+    names = list(rf.fisher_integrands(np.array([0.1]), np.array([0.5]), cosmo, expt, paired=True)[1])
     scale = np.asarray(scale, dtype=float)
     iu = np.triu_indices(len(names))
 
     def integrand(k, mu):
-        rows = np.asarray(baofisher.fisher_integrands(k, mu, cosmo, expt, paired=True)[0]) / scale[:, None]
+        rows = np.asarray(rf.fisher_integrands(k, mu, cosmo, expt, paired=True)[0]) / scale[:, None]
         return (2 * k * k * rows[iu[0]] * rows[iu[1]]).T
 
     def outer(k, _owner):
