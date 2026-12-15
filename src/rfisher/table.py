@@ -28,6 +28,7 @@ import scipy
 from . import __version__, forecast, inputs, pk_cache, residual
 from . import damping as _damping
 from .bands import Band, channels
+from .results import DECLARED
 from .tolerance import FITTED, target_tolerance, tolerance
 
 SCHEMA = "rfisher-channel-table-v3"
@@ -50,12 +51,12 @@ def _survey(damping, telescope, backend):
 
 
 def _declaration(result: dict) -> dict:
-    """The backend's declaration of what its rows are (forecast.radiofisher lists the keys)."""
+    """The backend's declaration of what its rows are (results.DECLARED lists the keys)."""
     declared = result.get("declaration")
-    missing = [k for k in forecast.DECLARED if not isinstance(declared, dict) or k not in declared]
+    missing = [k for k in DECLARED if not isinstance(declared, dict) or k not in declared]
     if missing:
         raise ValueError(f"the backend does not declare {missing}: a backend returns a 'declaration' with "
-                         f"{list(forecast.DECLARED)} (see forecast.radiofisher)")
+                         f"{list(DECLARED)} (see rfisher.results)")
     if not isinstance(declared["power_units"], str) or not declared["power_units"]:
         raise ValueError("the backend must declare the units of the template amplitude (power_units)")
     return declared
@@ -74,7 +75,7 @@ def row(band: Band, template=residual.unit_power, target=None,
     """Forecast one channel and reduce it to its table row.
 
     backend is a name in forecast.BACKENDS or a function with the same
-    signature (forecast.radiofisher describes it). A target other than None
+    signature (results.py describes it). A target other than None
     adds its tolerance to the row. damping is "survey", "local" or a
     survey_information() result.
     """

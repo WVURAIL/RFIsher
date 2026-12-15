@@ -6,6 +6,7 @@ import pytest
 
 from rfisher import read_table
 from rfisher.bands import channel, channels
+from rfisher.results import DECLARED
 from rfisher.table import CSV_COLUMNS, SCHEMA, build_table, row, write_table
 
 
@@ -180,7 +181,7 @@ def test_another_backend_declares_its_model_units_and_support(tmp_path):
 def test_the_radiofisher_backend_declares_what_the_table_records():
     from rfisher import forecast
     declared = forecast.declaration()
-    assert set(forecast.DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
+    assert set(DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
     assert declared["quadrature"] == read_table()["inputs"]["quadrature"]
     assert declared["support"]["frequency_mhz"] == [400.0, 800.0]
 

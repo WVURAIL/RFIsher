@@ -14,6 +14,7 @@ from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher, quadrature, reference_grid
 from rfisher.radiofisher.instrument import mode_limits
 from rfisher.radiofisher.quadrature import integrate_segments, quadrature_segments
+from rfisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])   # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
@@ -177,7 +178,7 @@ def test_real_additive_run_converges_with_a_positive_response(channel):
     for orders in ((2, 4), (4, 8)):
         F, names = integrate_segments(_segments(c, e, knots, orders), c, e, vfac)
         assert names == list(FITTED) + ["_Pres"]
-        d = rf.summarize_fisher(F, names, FITTED).project(DV, ("ln_alpha_V",))
+        d = summarize_fisher(F, names, FITTED).project(DV, ("ln_alpha_V",))
         out.append((d.sigma[0], d.bias[0] / d.sigma[0]))
     (_sigma1, r1), (sigma2, r2) = out
     assert r1 > 0 and r2 > 0

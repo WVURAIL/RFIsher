@@ -30,7 +30,7 @@ Zero fits s_NL on the channel alone.
 """
 import numpy as np
 
-from .radiofisher.results import summarize_fisher
+from .results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DILATIONS = ("aperp", "apar")

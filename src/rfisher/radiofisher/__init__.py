@@ -18,7 +18,7 @@ Call sequence of a forecast of one redshift bin (rfisher.forecast does this):
     prepare_bin                                         one bin, direct BAO derivative
     quadrature.radial_edges, angular_edges              segment boundaries
     quadrature.quadrature_segments, integrate_segments  the Fisher matrix, with the '_Pres' row
-    results.summarize_fisher                            clean covariance and first-order bias
+    rfisher.results.summarize_fisher                    clean covariance and first-order bias
 """
 from . import chime
 from .baofisher import (
@@ -32,7 +32,6 @@ from .baofisher import (
     prepare_bin,
     spline_pk_nobao,
 )
-from .results import FisherResult, ProjectedResult, summarize_fisher
 
 # The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
 SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
@@ -43,8 +42,6 @@ __all__ = [
     "Cnoise",
     "Csignal",
     "DirectBAODerivative",
-    "FisherResult",
-    "ProjectedResult",
     "background_evolution_splines",
     "chime",
     "fisher_integrands",
@@ -52,5 +49,4 @@ __all__ = [
     "load_power_spectrum",
     "prepare_bin",
     "spline_pk_nobao",
-    "summarize_fisher",
 ]

@@ -1,13 +1,8 @@
 """The science side of the study: a backend turns a channel and a residual into a Fisher matrix.
 
-The seam is plain functions and plain data, with no framework:
-
-    backend(band, template, telescope) -> {"F", "names", "z_center", "normalization", "declaration"}
-        band       a bands.Band, the channel's frequency range
-        template   the interferer: f(k, mu, cn, cs) -> residual power at each mode (residual.py)
-        telescope  a name in inputs.TELESCOPES; inputs.experiment() gives its plain description (a dict)
-        F, names   the Fisher matrix with a '_Pres' row and column, the residual's projection
-    tolerance.tolerance(F, names, prior) -> the residual limit of the channel (a_tol: one clean sigma of D_V)
+BACKENDS registers the backends; results.py describes what a backend takes
+and returns (the seam), and tolerance.tolerance(F, names, prior) turns the
+matrix into the residual limit of the channel (a_tol: one clean sigma of D_V).
 
 The BAO Fisher forecast of RadioFisher (the subpackage rfisher.radiofisher,
 under its own licence) is the one backend, radiofisher() below. It owns the BAO
@@ -30,6 +25,7 @@ import numpy as np
 from . import inputs, residual
 from .bands import Band
 from .radiofisher import baofisher, quadrature
+from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
 ANGULAR_ORDER = 16
@@ -114,9 +110,6 @@ def channel_fisher(band: Band, **kwargs):
     return F, names, p
 
 
-DECLARED = ("model", "power_units", "support", "quadrature")
-
-
 def declaration(template=residual.unit_power, telescope: str = inputs.DEFAULT_TELESCOPE) -> dict:
     """What a row of the RadioFisher backend is: its model, amplitude units, support and quadrature."""
     expt = inputs.experiment(telescope=telescope)
@@ -131,18 +124,10 @@ def declaration(template=residual.unit_power, telescope: str = inputs.DEFAULT_TE
                            "bao_derivative_step": STEP}}
 
 
-def radiofisher(band: Band, template=residual.unit_power, telescope: str = inputs.DEFAULT_TELESCOPE) -> dict:
-    """The RadioFisher backend: F, its names and the bin details a table row records.
+def radiofisher(band: Band, template=residual.unit_power, telescope: str = inputs.DEFAULT_TELESCOPE) -> BackendResult:
+    """The RadioFisher backend: F, its names and the bin details a table row records (results.BackendResult).
 
-    Another backend is a module-level function of (band, template, telescope) (importable by name, so worker
-    processes started by spawn or forkserver can load it) that returns
-      F             the Fisher matrix with a '_Pres' row and column, the residual's projection
-      names         the parameter names of F
-      z_center      the redshift the bin is evaluated at
-      normalization the amplitude normalization of the template, or None
-      declaration   a dict with the keys DECLARED: what the backend computes (model), the units of the
-                    template amplitude (power_units), where the forecast is valid (support) and how it
-                    integrates (quadrature, or None); the table records these in place of RadioFisher's
+    Another backend is a module-level function with the same signature and return (results.py).
     """
     F, names, p = channel_fisher(band, expt=inputs.experiment(telescope=telescope), template=template)
     return {"F": F, "names": names, "z_center": float(p["cosmo"]["z"]),
@@ -151,5 +136,5 @@ def radiofisher(band: Band, template=residual.unit_power, telescope: str = input
             "declaration": declaration(template, telescope)}
 
 
-BACKENDS = {"radiofisher": radiofisher}
+BACKENDS: dict[str, Backend] = {"radiofisher": radiofisher}
 DEFAULT_BACKEND = "radiofisher"

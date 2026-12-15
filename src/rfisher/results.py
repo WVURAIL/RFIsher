@@ -1,11 +1,54 @@
-# Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
-# (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""Named clean covariance and first-order bias from a Fisher matrix."""
-from collections.abc import Iterable
+"""The seam between a backend and the studies: what a backend returns, and how a Fisher matrix is reduced.
+
+A backend turns a channel and a residual into a Fisher matrix. The seam is
+plain functions and plain data, with no framework:
+
+    backend(band, template, telescope) -> BackendResult
+        band       an rfisher.bands.Band, the channel's frequency range
+        template   the interferer: f(k, mu, cn, cs) -> residual power at each mode (rfisher.residual)
+        telescope  a name in rfisher.telescopes.TELESCOPES; telescopes.experiment() gives its plain
+                   description (a dict)
+
+A backend is a module-level function (importable by name, so worker
+processes started by spawn or forkserver can load it). It returns a dict
+with the keys of BackendResult:
+
+    F              the Fisher matrix with a '_Pres' row and column, the residual's projection
+    names          the parameter names of F
+    z_center       the redshift the bin is evaluated at
+    normalization  the amplitude normalization of the template, or None
+    declaration    a dict with the keys DECLARED: what the backend computes (model), the units of the
+                   template amplitude (power_units), where the forecast is valid (support) and how it
+                   integrates (quadrature, or None); a table records these
+
+rfisher.forecast registers the backends; rfisher.forecast.radiofisher is the
+default. summarize_fisher below reduces any backend's matrix to a clean
+covariance and a first-order bias, and rfisher.tolerance turns that into the
+residual limit of the channel.
+"""
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Any, TypedDict
 
 import numpy as np
 from numpy.typing import ArrayLike
+
+DECLARED = ("model", "power_units", "support", "quadrature")
+
+
+class BackendResult(TypedDict):
+    """What a backend returns for one channel (the module docstring describes each key)."""
+
+    F: np.ndarray
+    names: list[str]
+    z_center: float
+    normalization: dict | None
+    declaration: dict
+
+
+# backend(band, template, telescope): band is an rfisher.bands.Band, template a residual template
+# (rfisher.residual.Template) and telescope a name in rfisher.telescopes.TELESCOPES
+type Backend = Callable[[Any, Callable[..., np.ndarray], str], BackendResult]
 
 
 def _names(values: Iterable[str], label: str) -> tuple[str, ...]:

@@ -28,7 +28,7 @@ from . import inputs
 from .bands import NU21_MHZ, channels
 from .forecast import K_RANGE, STEP, integrate
 from .radiofisher import baofisher
-from .radiofisher.results import summarize_fisher
+from .results import summarize_fisher
 from .tolerance import DV_WEIGHTS
 
 # The Overview's redshift bins (CHIME Collaboration 2022, Table 2)
