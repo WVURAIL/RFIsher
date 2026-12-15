@@ -199,7 +199,7 @@ def test_the_dtv_template_is_bound_to_its_channel(shared):
 
 
 def test_a_constant_spectrum_transforms_to_the_analytic_sinc_squared(shared):
-    """The steady transform of a level spectrum across the channel against sinc^2(k_par * depth / 2), at k_par
+    """The coherent transform of a level spectrum across the channel against sinc^2(k_par * depth / 2), at k_par
     off the table and at the sinc's zeros."""
     p = forecast.prepare(channel(29), *shared)
     bound = residual.dtv.bind(p["cosmo"], p["expt"], forecast.K_RANGE)
@@ -214,7 +214,7 @@ def test_a_triangular_spectrum_transforms_to_sinc_to_the_fourth(shared):
     width depth/2 is a sinc^2, so its power is sinc^4(k_par * depth / 4)."""
     p = forecast.prepare(channel(29), *shared)
     nu = np.linspace(-3, 3, 241)
-    template = residual.spectrum((nu, 1 - np.abs(nu) / 3), steady=True)
+    template = residual.spectrum((nu, 1 - np.abs(nu) / 3), coherent=True)
     bound = template.bind(p["cosmo"], p["expt"], forecast.K_RANGE)
     k_par = np.linspace(0, 1, 20001)
     analytic = bound.amplitude * np.sinc(k_par * bound.depth_mpc / (4 * np.pi)) ** 4
@@ -227,21 +227,53 @@ def test_a_spectrum_file_is_read_and_checked(shared, tmp_path):
     nu = np.linspace(-3, 3, 61)
     path = tmp_path / "level.txt"
     np.savetxt(path, np.column_stack((nu, np.full_like(nu, 7.0))))
-    from_file = residual.spectrum(path, steady=True).bind(c, e, forecast.K_RANGE)
+    from_file = residual.spectrum(path, coherent=True).bind(c, e, forecast.K_RANGE)
     k_par = np.linspace(0, 1, 1001)
     np.testing.assert_allclose(
         from_file(k_par, 1.0, 0, 0), residual.dtv.bind(c, e, forecast.K_RANGE)(k_par, 1.0, 0, 0), rtol=1e-12, atol=1e-15
     )
     np.savetxt(path, np.column_stack((nu[5:], np.ones(56))))
     with pytest.raises(ValueError, match="not the band"):
-        residual.spectrum(path, steady=True).bind(c, e, forecast.K_RANGE)
+        residual.spectrum(path, coherent=True).bind(c, e, forecast.K_RANGE)
     coarse = np.linspace(-3, 3, 7)
     with pytest.raises(ValueError, match="too coarse"):
-        residual.spectrum((coarse, np.ones(7)), steady=True).bind(c, e, forecast.K_RANGE)
+        residual.spectrum((coarse, np.ones(7)), coherent=True).bind(c, e, forecast.K_RANGE)
 
 
 def test_a_noise_like_spectrum_is_the_flat_template(tmp_path):
-    assert residual.spectrum(lambda nu: 1 + nu**2, steady=False) is residual.unit_power
+    assert residual.spectrum(lambda nu: 1 + nu**2, coherent=False) is residual.unit_power
+    with pytest.raises(OSError):
+        residual.spectrum(tmp_path / "missing.txt", coherent=False)
+
+
+def _line(sigma, area=0.6, offset=-2.69):
+    """A level of one across the channel and a Gaussian line at the ATSC pilot holding 10% of the total."""
+    return lambda nu: 1 + area * np.exp(-0.5 * ((nu - offset) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
+
+
+def _line_power(k_par, scale, sigma, area=0.6, offset=-2.69, width=6.0):
+    x = np.asarray(k_par) * scale
+    shelf = np.where(x == 0, width, 2 * np.sin(x * width / 2) / np.where(x == 0, 1, x))
+    transform = shelf + area * np.exp(1j * x * offset - (x * sigma) ** 2 / 2)
+    return np.abs(transform) ** 2 / (width + area) ** 2
+
+
+@pytest.mark.parametrize("sigma", [0.01, 0.001])
+def test_a_narrow_line_goes_in_as_a_table(sigma):
+    """A function must be smooth on the scale of the quadrature nodes (0.047 MHz pieces here): a 0.01 MHz line
+    passes, a 0.001 MHz line is refused as a function and is right as a table, whose rows are piece edges."""
+    scale, width, k_max = 8.355, 6.0, 1.0  # CHIME's channel 29
+    k_par = np.linspace(0, k_max, 5001)
+    exact = _line_power(k_par, scale, sigma)
+    if sigma >= 0.01:
+        computed = residual.coherent_power(_line(sigma), width, scale, k_max)(k_par)
+        np.testing.assert_allclose(computed, exact, rtol=0, atol=1e-7)
+    else:
+        with pytest.raises(ValueError, match="as a table"):
+            residual.coherent_power(_line(sigma), width, scale, k_max)
+    rows = np.unique(np.r_[np.linspace(-3, 3, 1201), -2.69 + np.linspace(-10, 10, 401) * sigma])
+    computed = residual.coherent_power((rows, _line(sigma)(rows)), width, scale, k_max)(k_par)
+    np.testing.assert_allclose(computed, exact, rtol=0, atol=1e-6)
 
 
 @pytest.mark.parametrize("telescope", ["chime", "chord"])

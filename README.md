@@ -81,25 +81,35 @@ is refused. Named templates are kept in `residual.TEMPLATES`, which holds two
 interferers, both described in frequency. An interferer is its spectrum S(nu)
 across the band (a function of the offset from the band center in MHz, or a
 two-column file of offset and relative level; only the shape counts) and
-whether it is steady or noise-like across frequency; `residual.spectrum(S,
-steady=...)` transforms it to k_par, with the comoving distance r_nu * nu /
-nu_line along the line of sight as the forecast has it. A steady residual has
+whether it is coherent or noise-like across frequency; `residual.spectrum(S,
+coherent=...)` transforms it to k_par, with the comoving distance r_nu * nu /
+nu_line along the line of sight as the forecast has it. The option is about
+the frequency axis, not time: how steady the residual is in time decides how
+much of it survives averaging, which is its amplitude, and the shape in k_par
+comes from the frequency axis alone. A residual coherent across frequency has
 one smooth complex amplitude that follows S, and a visibility is linear in its
 power, so its template is |transform of S|^2 in k_par (no square root of S). A
-noise-like residual, independent from one frequency to the next, is flat in
-k_par for any S. The general rule transforms the frequency-frequency covariance
-on both sides; these are its two limits. `flat` is the noise-like case, the
-ideal example and the default. `dtv` is a DTV channel, steady with the same
+residual noise-like across frequency, independent from one frequency to the
+next, is flat in k_par for any S. The general rule transforms the
+frequency-frequency covariance on both sides; these are its two limits. A
+single narrow line, such as the DTV pilot, is also flat in k_par, since the
+transform of a spike is flat. A file or table is interpolated linearly between
+its rows, which must cover the band and be spaced finer than pi / (k_max *
+r_nu / nu_line), about 0.37 MHz on CHIME's channel 29; a function must be
+smooth on the scale of the quadrature nodes (about 0.05 MHz there) and is
+refused when halving them moves the transform, so a narrow feature such as a
+line goes in as a table. `flat` is the noise-like case, the ideal example and
+the default. `dtv` is a DTV channel, coherent across frequency with the same
 level across the channel (6 MHz for ATSC): a top-hat of depth r_nu * width /
 nu_line, whose power is sinc^2(k_par * depth / 2). The spectrum says nothing
 about k_perp, so the template is uniform there. Both templates, and any from
-`residual.spectrum`, have unit mean over the supported modes of the temperature
-normalization, so a = power_scale * x**2 holds for either and their tolerances
-compare directly. A template that depends on the channel carries a `bind(cosmo,
-expt, k_range)` function, which `forecast.prepare` calls with the prepared
-channel. A template is passed in Python as `template=` or on the command line
-as `--template flat`, `--template dtv` or `--template package.module:function`;
-both shipped templates run on CHIME and on CHORD.
+`residual.spectrum`, have unit mean over the supported modes of the
+temperature normalization, so a = power_scale * x**2 holds for either and
+their tolerances compare directly. A template that depends on the channel
+carries a `bind(cosmo, expt, k_range)` function, which `forecast.prepare`
+calls with the prepared channel. A template is passed in Python as `template=`
+or on the command line as `--template flat`, `--template dtv` or `--template
+package.module:function`; both shipped templates run on CHIME and on CHORD.
 
 The D_V tolerance is always computed. With `--target`, each row also gives
 the tolerance on aperp, apar or fs8, and `target_tolerance` accepts any
@@ -154,7 +164,8 @@ projection B in the order of names.
   `pk_cache.build_pk_cache`, which needs the optional camb). `forecast.band_fisher(..., cosmology=NAME)`
   and `rfisher overview --cosmology NAME` use it; the channel table uses the default cosmology. The model
   is flat LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
-- An interferer is its spectrum across the band, steady or noise-like: `residual.spectrum(S, steady=True)`
+- An interferer is its spectrum across the band, coherent or noise-like across frequency:
+  `residual.spectrum(S, coherent=True)`
   with S a function of the offset from the band center [MHz] or a two-column file, added to
   `residual.TEMPLATES` or given as `--template package.module:name` (see above). A template written directly
   in k is a function f(k, mu, cn, cs); one that depends on the channel also carries `bind(cosmo, expt,
@@ -315,8 +326,9 @@ Each cosmology is one entry in `cosmologies.COSMOLOGIES`
 are folded into it).
 
 Interferers are described in frequency (`residual.spectrum`: a spectrum across
-the band, steady or noise-like) and transformed to k_par. A second interferer,
-`dtv` (a DTV channel, steady and level across the channel, sinc^2 in k_par),
+the band, coherent or noise-like across frequency) and transformed to k_par. A
+second interferer, `dtv` (a DTV channel, coherent and level across the channel,
+sinc^2 in k_par),
 sits beside `flat` (the noise-like case and the default).
 
 Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`

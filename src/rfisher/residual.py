@@ -1,17 +1,17 @@
 """Additive residual power in the same covariance units (mK^2) as C_S: the interferers.
 
 An interferer is described in frequency, by its spectrum across the band and by
-whether it is steady or noise-like there; spectrum() transforms it to k_par
-along the line of sight. Two templates are shipped, both with unit mean over
-the supported modes (normalization below), so a = power_scale * x**2 converts a
-shelf ratio x to the amplitude for either and their tolerances compare
-directly:
+whether it is coherent or noise-like across frequency (not in time); spectrum()
+transforms it to k_par along the line of sight. Two templates are shipped, both
+with unit mean over the supported modes (normalization below), so
+a = power_scale * x**2 converts a shelf ratio x to the amplitude for either and
+their tolerances compare directly:
 
-    flat  noise-like across the band (any spectrum): one at every forecast
+    flat  noise-like across frequency (any spectrum): one at every forecast
           mode, the ideal example and the default
-    dtv   a DTV channel, steady with the same level at every frequency of the
-          channel: a top-hat of depth r_nu * width / nu_line along the line of
-          sight, whose power is sinc^2(k_par * depth / 2)
+    dtv   a DTV channel, coherent across frequency with the same level across
+          the channel: a top-hat of depth r_nu * width / nu_line along the line
+          of sight, whose power is sinc^2(k_par * depth / 2)
 
 A template's amplitude is a power, not a voltage, a power-to-noise ratio, or an
 integrated total over grid nodes. Quadrature weights supply the integration
@@ -62,8 +62,9 @@ def _support(cosmo, expt, k_range=None):
 
 
 AMPLITUDE_ORDER = 32  # Gauss-Legendre nodes per piece of the k_par integrals of unit_mean_amplitude
-SPECTRUM_ORDER = 8  # Gauss-Legendre nodes per piece of the frequency integral of a steady spectrum
+SPECTRUM_ORDER = 8  # Gauss-Legendre nodes per piece of the frequency integral of a coherent spectrum
 SPECTRUM_PHASE = np.pi / 8  # the largest phase k_par * (comoving length) across one piece of that integral
+FUNCTION_TOLERANCE = 1e-6  # of the power at k_par = 0, between the two node sets of a function
 TABLE_POINTS = 256  # points of the k_par table per period 2 pi / depth (cubic interpolation between them)
 
 
@@ -99,23 +100,34 @@ def unit_mean_amplitude(cosmo, expt, power, depth: float, k_range=None) -> float
     return float(total / shaped)
 
 
+def _check_table(nu, level) -> tuple[np.ndarray, np.ndarray]:
+    nu, level = (np.asarray(a, dtype=float) for a in (nu, level))
+    if nu.ndim != 1 or nu.shape != level.shape or nu.size < 2:
+        raise ValueError("a spectrum table has two columns, offset [MHz] and level, and two rows or more")
+    if not (np.isfinite(nu).all() and np.isfinite(level).all()) or np.any(np.diff(nu) <= 0) or np.any(level < 0):
+        raise ValueError("a spectrum table needs strictly increasing finite offsets and finite nonnegative levels")
+    return nu, level
+
+
 def read_spectrum(path) -> tuple[np.ndarray, np.ndarray]:
     """A spectrum file: two columns, the frequency offset from the band center [MHz] and the relative level."""
     table = np.loadtxt(path, ndmin=2)
-    if table.ndim != 2 or table.shape[1] != 2 or table.shape[0] < 2:
-        raise ValueError(f"{path}: a spectrum file has two columns, offset [MHz] and level, and two rows or more")
-    return table[:, 0], table[:, 1]
+    if table.shape[1] != 2:
+        raise ValueError(f"{path}: a spectrum file has two columns, offset [MHz] and level")
+    return _check_table(table[:, 0], table[:, 1])
 
 
-def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float):
-    """Gauss-Legendre nodes of the band [-width/2, width/2] in comoving distance [Mpc], their weights times S."""
+def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float, refine: int = 1):
+    """Gauss-Legendre nodes of the band [-width/2, width/2] in comoving distance [Mpc], their weights times S.
+
+    A table (offsets, levels) is interpolated linearly between its rows, whose offsets are piece edges, so the
+    integral of each linear piece is kept. ``refine`` splits every piece into that many.
+    """
     half = width / 2
     if callable(spectrum):
         knots = np.array([-half, half])
     else:
-        nu, level = (np.asarray(a, dtype=float) for a in spectrum)
-        if not (np.isfinite(nu).all() and np.isfinite(level).all()) or np.any(np.diff(nu) <= 0) or np.any(level < 0):
-            raise ValueError("a spectrum needs strictly increasing finite offsets and finite nonnegative levels")
+        nu, level = spectrum
         slack = 1e-9 * width
         if nu[0] > -half + slack or nu[-1] < half - slack:
             raise ValueError(f"the spectrum covers {nu[0]:g} to {nu[-1]:g} MHz, not the band, {-half:g} to {half:g}")
@@ -126,7 +138,7 @@ def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float):
                 f"the spectrum's spacing, up to {np.diff(knots).max():g} MHz, is too coarse for k_par up to "
                 f"{k_max:g} Mpc^-1 (it must be below {np.pi / (scale * k_max):.3g} MHz)"
             )
-    pieces = np.maximum(np.ceil(np.diff(knots) * scale * k_max / SPECTRUM_PHASE), 1).astype(int)
+    pieces = refine * np.maximum(np.ceil(np.diff(knots) * scale * k_max / SPECTRUM_PHASE), 1).astype(int)
     edges = np.concatenate(
         [np.linspace(a, b, n + 1)[:-1] for a, b, n in zip(knots[:-1], knots[1:], pieces, strict=True)] + [[half]]
     )
@@ -140,58 +152,78 @@ def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float):
     return scale * offsets, (h * w).ravel() * levels
 
 
-def steady_power(spectrum, width: float, scale: float, k_max: float):
+def _transform_power(spectrum, width, scale, k_table, refine=1):
+    chi, weighted = _spectrum_nodes(spectrum, width, scale, k_table[-1], refine)
+    return np.abs(np.exp(1j * np.outer(k_table, chi)) @ weighted) ** 2
+
+
+def coherent_power(spectrum, width: float, scale: float, k_max: float):
     """|integral of S(nu) exp(i k_par chi(nu)) dnu|^2 over the band relative to its value at k_par = 0, as a cubic
     interpolant in k_par on [0, k_max].
 
     chi = scale * nu is the comoving distance along the line of sight [Mpc] at the frequency offset nu [MHz] from
     the band center, with scale = r_nu / nu_line constant across the band. The transform is a quadrature over the
     band evaluated at any k_par (not a DFT, which would repeat in k_par), tabulated at TABLE_POINTS per period
-    2 pi / depth, depth = scale * width.
+    2 pi / depth, depth = scale * width. A spectrum given as a function is also transformed on pieces half as
+    long, and refused if the two differ by more than FUNCTION_TOLERANCE of the power at k_par = 0: a function must
+    be smooth on the scale of the nodes (SPECTRUM_PHASE / (scale * k_max) per piece, 0.047 MHz on CHIME's
+    channel 29), and a narrower feature, such as a line, goes in as a table.
     """
-    chi, weighted = _spectrum_nodes(spectrum, width, scale, k_max)
     depth = scale * width
     n = max(int(np.ceil(k_max * depth / (2 * np.pi) * TABLE_POINTS)) + 1, 2 * TABLE_POINTS)
     k_table = np.linspace(0.0, k_max, n)
-    power = np.abs(np.exp(1j * np.outer(k_table, chi)) @ weighted) ** 2
+    power = _transform_power(spectrum, width, scale, k_table)
     if not power[0] > 0:
         raise ValueError("the spectrum has no power across the band")
+    if callable(spectrum):
+        change = np.abs(_transform_power(spectrum, width, scale, k_table, refine=2) - power).max() / power[0]
+        if change > FUNCTION_TOLERANCE:
+            raise ValueError(
+                f"the spectrum function is not resolved by the quadrature (halving its pieces moves the power by "
+                f"{change:.1e} of its value at k_par = 0): give a narrow feature, such as a line, as a table"
+            )
     # relative to k_par = 0, so that a constant spectrum gives sinc^2 itself
     return scipy.interpolate.CubicSpline(k_table, power / power[0], extrapolate=False)
 
 
-def spectrum(spec, *, steady: bool, model: str | None = None):
+def spectrum(spec, *, coherent: bool, model: str | None = None):
     """The template of a residual described in frequency across the band.
 
     ``spec`` is the residual's brightness against frequency, a function of the offset from the band center [MHz],
     a two-column file (offset [MHz], relative level) or a tuple (offsets, levels) of the same. Only its shape
-    counts, as the template is normalized to unit mean over the supported modes. The forecast needs the shape in
-    k_par, and the spectrum alone does not fix it. The general rule transforms the frequency-frequency covariance
-    C(nu, nu') on both sides, P(k_par) = integral of C(nu, nu') exp(i k_par (chi - chi')) dnu dnu', with two limits:
+    counts, as the template is normalized to unit mean over the supported modes. A table is interpolated linearly
+    between its rows; a function must be smooth on the scale of the quadrature nodes (coherent_power), and a narrow
+    feature goes in as a table.
 
-        steady      one smooth complex amplitude that follows S (C = s(nu) s(nu')*): a visibility is linear in the
-                    interferer's power, so P is |transform of S|^2 along k_par (no square root of S anywhere)
-        noise-like  independent from one frequency to the next (C diagonal): P is flat in k_par for any S, the
-                    flat template
+    The forecast needs the shape in k_par, and the spectrum alone does not fix it: ``coherent`` says how the
+    residual behaves across frequency. This is not about time. How steady the residual is in time decides how much
+    of it survives averaging, which is its amplitude; the shape in k_par comes from the frequency axis alone. The
+    general rule transforms the frequency-frequency covariance C(nu, nu') on both sides,
+    P(k_par) = integral of C(nu, nu') exp(i k_par (chi - chi')) dnu dnu', with two limits:
+
+        coherent across frequency    one smooth complex amplitude that follows S (C = s(nu) s(nu')*): a
+                                     visibility is linear in the interferer's power, so P is |transform of S|^2
+                                     along k_par (no square root of S anywhere)
+        noise-like across frequency  independent from one frequency to the next (C diagonal): P is flat in k_par
+                                     for any S, the flat template
 
     The spectrum says nothing about k_perp: the template is uniform there.
     """
-    if not steady:
-        return unit_power
     if isinstance(spec, tuple):
-        name = "table"
+        name, spec = "table", _check_table(*spec)
     elif not callable(spec):
-        name = str(spec)
-        spec = read_spectrum(spec)
+        name, spec = str(spec), read_spectrum(spec)
     else:
         name = f"{getattr(spec, '__module__', '')}:{getattr(spec, '__qualname__', '')}"
-    label = model or f"steady-spectrum-v1:{name}"
+    if not coherent:
+        return unit_power
+    label = model or f"coherent-spectrum-v1:{name}"
 
     def bind(cosmo, expt, k_range=None):
         k_max = 1.0 if k_range is None else float(k_range[1])
         scale = cosmo["rnu"] / expt["nu_line"]
         width = float(expt["dnutot"])
-        power = steady_power(spec, width, scale, k_max)
+        power = coherent_power(spec, width, scale, k_max)
         amplitude = unit_mean_amplitude(cosmo, expt, power, scale * width, k_range)
 
         def channel_template(k, mu, cn, cs):
@@ -203,16 +235,16 @@ def spectrum(spec, *, steady: bool, model: str | None = None):
         return channel_template
 
     def unbound(k, mu, cn, cs):
-        raise TypeError("a steady spectrum depends on the channel: use it through forecast.prepare (its bind)")
+        raise TypeError("a coherent spectrum depends on the channel: use it through forecast.prepare (its bind)")
 
     unbound.model, unbound.bind, unbound.unit_mean = label, bind, True
     return unbound
 
 
-DTV_MODEL = "dtv-steady-flat-channel-v1"
-# A DTV channel: a steady residual with the same level at every frequency of the band, whose power is
+DTV_MODEL = "dtv-coherent-flat-channel-v1"
+# A DTV channel: a residual coherent across frequency with the same level at every frequency of the band, whose power is
 # sinc^2(k_par * depth / 2), depth = r_nu * width / nu_line
-dtv = spectrum(lambda nu: np.ones_like(nu), steady=True, model=DTV_MODEL)
+dtv = spectrum(lambda nu: np.ones_like(nu), coherent=True, model=DTV_MODEL)
 
 TEMPLATES = {"flat": unit_power, "dtv": dtv}
 
