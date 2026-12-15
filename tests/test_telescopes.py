@@ -30,16 +30,80 @@ def test_an_unknown_telescope_is_refused():
         telescopes.describe("nope")
     assert telescopes.describe("chime", "all") == "CHIME (CHIME Overview), all baselines"
     assert telescopes.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * hour * mega)
-    with pytest.raises(ValueError, match="telescope"):  # the nominal arrays are not part of RFIsher
-        telescopes.experiment(telescope="chord")
 
 
 def test_a_telescope_is_plain_data():
     """experiment() is a copy of the telescope's dict with the retained hours set; the dict is untouched."""
     expt = telescopes.experiment(baselines="all")
     assert {k: v for k, v in expt.items() if k != "ttot"} == {
-        k: v for k, v in telescopes.EXPERIMENTS["chime"].items() if k != "ttot"
+        k: v for k, v in telescopes.inputs("chime").items() if k != "ttot"
     }
-    assert expt is not telescopes.EXPERIMENTS["chime"]
-    assert telescopes.EXPERIMENTS["chime"] == {**chime.CHIME, **telescopes.SURVEY}
-    assert set(telescopes.EXPERIMENTS) == set(telescopes.TELESCOPES)
+    assert telescopes.inputs("chime") == {**chime.CHIME, **telescopes.SURVEY}
+    assert telescopes.TELESCOPES["chime"].experiment == chime.CHIME  # untouched
+
+
+# The nominal CHORD forecast of channel 29 with s_NL fitted on the channel alone, on the saved P(k) split of
+# record (as the CHIME table test); quadrature and linear-algebra roundoff are left between builds.
+CHORD_29 = {"sigma_dv": 0.009996514893302357, "a_tol": 1.5792127531282104e-09}
+
+
+def test_chord_is_one_entry_with_its_nominal_inputs():
+    from rfisher.telescopes import chord
+
+    assert telescopes.TELESCOPES["chord"].experiment is chord.CHORD
+    expt = telescopes.experiment(telescope="chord")
+    assert expt["mode"] == "idish" and expt["Ndish"] == 22 * 24 and expt["Ddish"] == 6
+    assert [expt["Tsys_tot(z)"](z) for z in (0, 1, 2.5)] == [30e3] * 3
+    assert (expt["survey_numax"] - expt["survey_dnutot"], expt["survey_numax"]) == (300, 1500)
+    assert expt["dnu"] == 1200 / 6144 and expt["Sarea"] == chime.CHIME["Sarea"]
+    assert expt["ttot"] == telescopes.experiment()["ttot"] and expt["n(d)"] == str(chord.table_file())
+    assert telescopes.describe("chord") == "CHORD (nominal), all baselines"
+    with pytest.raises(ValueError, match="unknown baselines 'inter-cylinder' for 'chord'"):
+        telescopes.experiment(telescope="chord", baselines="inter-cylinder")
+    with pytest.raises(ValueError, match="'chord' has no survey bins"):
+        telescopes.survey_z_edges("chord")
+
+
+def test_the_chord_table_rebuilds_exactly(tmp_path):
+    from rfisher.telescopes import chord
+
+    assert chord.build(tmp_path / "nd.dat").read_bytes() == chord.table_file().read_bytes()
+
+
+def test_a_dish_collects_its_own_area_and_sees_lambda_over_d():
+    import numpy as np
+
+    from rfisher import radiofisher as rf
+
+    expt = telescopes.experiment(telescope="chord")
+    assert rf.collecting_area_m2(expt) == pytest.approx(0.7 * np.pi * 3.0**2, rel=1e-15)
+    assert rf.beam_width(0.5, expt) == pytest.approx(0.5 / 6, rel=1e-15)
+    assert rf.collecting_area_m2(telescopes.experiment()) == pytest.approx(0.7 * 20 * 256 * 0.3048 / 256, rel=1e-15)
+
+
+def test_the_nominal_chord_forecast_of_channel_29():
+    from rfisher import cosmologies, damping, forecast
+    from rfisher.bands import channel
+    from rfisher.tolerance import tolerance
+
+    F, names, _ = forecast.channel_fisher(
+        channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=telescopes.experiment(telescope="chord")
+    )
+    t = tolerance(F, names, damping.LOCAL["prior_information"])
+    assert t["sigma_dv"] == pytest.approx(CHORD_29["sigma_dv"], rel=1e-9, abs=0)
+    assert t["a_tol"] == pytest.approx(CHORD_29["a_tol"], rel=1e-7, abs=0)
+
+
+def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
+    from rfisher.cli import main
+    from rfisher.table import read_table
+
+    with pytest.raises(SystemExit) as error:
+        main(["table", "--out", str(tmp_path), "--telescope", "chord", "--channels", "29"])
+    assert error.value.code == 2 and "--damping local" in capsys.readouterr().err
+    main(["table", "--out", str(tmp_path), "--telescope", "chord", "--channels", "29", "--damping", "local"])
+    t = read_table(tmp_path / "channel_table.json")
+    assert t["inputs"]["telescope"] == "chord" and t["inputs"]["experiment"] == "CHORD (nominal), all baselines"
+    assert t["provenance"]["baseline_density"]["name"] == "nd_CHORD.dat"
+    (r,) = t["channels"]
+    assert r["channel"] == 29 and r["sigma_dv"] > 0

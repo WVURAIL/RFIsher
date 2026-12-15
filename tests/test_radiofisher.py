@@ -39,7 +39,7 @@ def shelf(k, u, cn, cs):
 @pytest.fixture(scope="module")
 def inputs():
     """The full code's inputs: its constants and baseline table (validation.published)."""
-    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
+    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.inputs("chime"))
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
     return cosmo, copy.deepcopy(expt), fns

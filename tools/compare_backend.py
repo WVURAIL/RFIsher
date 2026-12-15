@@ -127,7 +127,7 @@ def historical(label):
     from rfisher import cosmologies, telescopes, validation
     from rfisher import radiofisher as rf
 
-    cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
+    cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.inputs("chime"))
     # the fixture's inputs: the published constants, table and year (validation.published)
     cosmo, expt = validation.published(cosmo, expt)
     cosmo = rf.load_power_spectrum(cosmo, str(fixture_paths()["pk"]))

@@ -232,8 +232,8 @@ def test_bad_table_options_are_refused(tmp_path, extra):
 def test_malformed_requests_are_usage_errors(tmp_path, extra, capsys, monkeypatch):
     from rfisher import telescopes
 
-    monkeypatch.setitem(telescopes.TELESCOPES, "other", "another telescope")  # a telescope is plain data
-    monkeypatch.setitem(telescopes.EXPERIMENTS, "other", telescopes.EXPERIMENTS["chime"])
+    other = telescopes.TELESCOPES["chime"]._replace(description="another telescope", survey_z_edges=None)
+    monkeypatch.setitem(telescopes.TELESCOPES, "other", other)  # a telescope is one entry
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), *extra])
     assert error.value.code == 2

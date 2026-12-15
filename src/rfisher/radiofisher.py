@@ -10,7 +10,7 @@ License version 3.0 (LICENSE-AFL-3.0); NOTICE lists the credits and the
 modifications. This file is the only AFL-3.0 code in RFIsher.
 
 One path of RadioFisher is kept: one redshift bin, the Kaiser redshift-space
-signal, the cylinder interferometer noise, and the BAO-shift dilations. One
+signal, the cylinder or dish interferometer noise, and the BAO-shift dilations. One
 hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
@@ -611,19 +611,23 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * constants.kilo / constants.mega
 
 
-MODES = ("icyl",)  # the cylinder interferometer (the CHORD pull request adds the dish array)
+MODES = ("icyl", "idish")  # the cylinder and the dish interferometer
 
 
 def collecting_area_m2(expt: dict) -> float:
-    """Effective collecting area per receiver, in square meters."""
+    """Effective collecting area per receiver, in square meters: a share of the cylinders, or one dish."""
+    if expt["mode"] == "idish":
+        return expt.get("effic", 0.7) * 0.25 * np.pi * expt["Ddish"] ** 2
     return expt.get("effic", 0.7) * expt["Ncyl"] * expt["cyl_area"] / expt["Ndish"]
 
 
 def beam_width(wavelength: ArrayLike, expt: dict) -> np.ndarray:
     """Square root of the field of view in steradians.
 
-    A cylinder sees about 90 deg x lambda/D (Bull et al. 2015).
+    A cylinder sees about 90 deg x lambda/D, and a dish about (lambda/D)^2 (Bull et al. 2015).
     """
+    if expt["mode"] == "idish":
+        return wavelength / expt["Ddish"]
     return np.sqrt(0.5 * np.pi * wavelength / expt["Ddish"])
 
 
@@ -673,7 +677,7 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
 
 
 def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
-    """Thermal noise power C_N of a cylinder interferometer [mK^2].
+    """Thermal noise power C_N of a cylinder or dish interferometer [mK^2].
 
     Modes with |k_par| below the foreground cut k_fg or |k| above the
     nonlinear scale k_NL are set to infinite noise (INF_NOISE).

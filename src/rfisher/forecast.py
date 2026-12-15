@@ -264,7 +264,7 @@ def prepare_named(
     *,
     telescope: str = telescopes.DEFAULT_TELESCOPE,
     cosmology: str = cosmologies.DEFAULT_COSMOLOGY,
-    baselines: str = telescopes.DEFAULT_BASELINES,
+    baselines: str | None = None,
     template=residual.unit_power,
 ) -> dict:
     """Prepare one band with the three choices made by name: the telescope (and its baselines) from the registry

@@ -9,7 +9,8 @@ x = u / nu = d / (c / 1 MHz), at its own speed of light
 tables.
 
 A layout is a dict of the keyword arguments of grid_density (rows, columns
-and their spacings); telescopes/chime.py holds CHIME's.
+and their spacings, and for dishes min_baseline_m); telescopes/chime.py and
+telescopes/chord.py hold theirs.
 """
 
 import os
@@ -20,13 +21,20 @@ from numpy.typing import ArrayLike
 
 
 def grid_density(
-    d: ArrayLike, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float, inter_row_only: bool = False
+    d: ArrayLike,
+    rows: int,
+    columns: int,
+    row_spacing_m: float,
+    column_spacing_m: float,
+    inter_row_only: bool = False,
+    min_baseline_m: float = 0.0,
 ) -> np.ndarray:
     """n(d) [m^-2] of a filled rectangular grid of receivers at the supplied bin centers d [m].
 
     The grid has ``rows`` lines of ``columns`` receivers. For a cylinder array a
     row is one cylinder, and ``inter_row_only`` drops the pairs on one cylinder.
-    The bins are uniform and start at zero: d must be
+    Baselines shorter than ``min_baseline_m``, such as those below a dish
+    diameter, are dropped. The bins are uniform and start at zero: d must be
     the centers (i + 1/2) dd of at least two bins.
     """
     d = np.asarray(d, dtype=float)
@@ -40,13 +48,15 @@ def grid_density(
             raise ValueError(f"the {label} count must be a positive integer")
         if not np.isfinite(spacing) or spacing < 0 or (count > 1 and spacing == 0):
             raise ValueError(f"the {label} spacing must be finite, and positive for more than one {label}")
+    if not np.isfinite(min_baseline_m) or min_baseline_m < 0:
+        raise ValueError("min_baseline_m must be finite and nonnegative")
     edges = np.r_[d - width / 2, d[-1] + width / 2]
     e = np.arange(-(rows - 1), rows)
     n = np.arange(-(columns - 1), columns)
     row_offset, column_offset = np.meshgrid(e, n, indexing="ij")
     pairs = np.outer(rows - np.abs(e), columns - np.abs(n)).astype(float)  # ordered pairs per offset
     length = np.hypot(row_offset * row_spacing_m, column_offset * column_spacing_m)
-    keep = length > 0
+    keep = (length > 0) & (length >= min_baseline_m)
     if inter_row_only:
         keep &= row_offset != 0
     counts, _ = np.histogram(length[keep], bins=edges, weights=pairs[keep])
