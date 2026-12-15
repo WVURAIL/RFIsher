@@ -4,24 +4,21 @@
                 (Omori et al. 2026, arXiv:2608.31136v1, Table 8, posterior means, flat LambdaCDM)
     planck2018  the CHIME Overview's (Planck 2018 CMB only), used to reproduce the Overview forecast
 
-A cosmology is plain data: its parameters in FIDUCIALS plus the BAO model's
-fiducials (radiofisher.FIDUCIAL_MODEL), its P(k) table in PK_TABLES and its
-description in COSMOLOGY_NAMES; another cosmology is one more entry in each. Every parameter a fiducial does not
-set (N_eff) is Planck 2018's. Everything but the cosmological parameters
-(HI models, s_NL, the growth index, the experiment) is the CHIME Overview's
-in every cosmology.
+A cosmology is one entry in COSMOLOGIES: its description, its parameters (completed by the BAO model's
+fiducials, radiofisher.FIDUCIAL_MODEL), its P(k) table (built with pk_cache.build_pk_cache) and, where one is
+kept, the saved split of that table. Every parameter a fiducial does not set (N_eff) is Planck 2018's.
+Everything but the cosmological parameters (HI models, s_NL, the experiment) is the CHIME Overview's in every
+cosmology.
 """
 
 from importlib import resources
+from pathlib import Path
+from typing import NamedTuple
 
 from . import pk_cache
 from . import radiofisher as rf
 
 DEFAULT_COSMOLOGY = "cmbspa2026"
-COSMOLOGY_NAMES = {
-    "cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
-    "planck2018": "Planck 2018, as in the CHIME Overview",
-}
 # Planck 2018 (CMB only) best fit, CHIME Collaboration 2022 Equation (A8)
 PLANCK2018 = {
     "omega_M_0": 0.3158,
@@ -49,26 +46,51 @@ def _from_physical(c: dict) -> dict:
     return {**PLANCK2018, **c, "w0": -1.0, "wa": 0.0}
 
 
-FIDUCIALS = {"cmbspa2026": _from_physical(CMBSPA2026), "planck2018": PLANCK2018}  # each cosmology's parameters
-PK_TABLES = {"planck2018": "pk_planck2018.dat", "cmbspa2026": "pk_cmbspa2026.dat"}
-FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}  # the split of record (pk_cache.write_fit)
+class Cosmology(NamedTuple):
+    """One fiducial cosmology. A table is a file name in rfisher/data or an absolute path."""
+
+    description: str
+    parameters: dict  # the fiducial's parameters (radiofisher's keys)
+    pk_table: str  # its linear P(k) table (pk_cache.build_pk_cache)
+    fit_table: str | None = None  # the saved split of that table, where one is kept (pk_cache.write_fit)
+
+
+COSMOLOGIES = {
+    "cmbspa2026": Cosmology(
+        "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
+        _from_physical(CMBSPA2026),
+        "pk_cmbspa2026.dat",
+        "pk_cmbspa2026_fit.dat",
+    ),
+    "planck2018": Cosmology("Planck 2018, as in the CHIME Overview", PLANCK2018, "pk_planck2018.dat"),
+}
+
+
+def entry(name: str = DEFAULT_COSMOLOGY) -> Cosmology:
+    """The named cosmology's entry in COSMOLOGIES; an unknown name is refused."""
+    if name not in COSMOLOGIES:
+        raise ValueError(f"unknown cosmology {name!r}; choose one of {sorted(COSMOLOGIES)}")
+    return COSMOLOGIES[name]
+
+
+def _table(file: str):
+    return Path(file) if Path(file).is_absolute() else resources.files("rfisher.data").joinpath(file)
 
 
 def pk_table_path(name: str = DEFAULT_COSMOLOGY):
-    return resources.files("rfisher.data").joinpath(PK_TABLES[name])
+    return _table(entry(name).pk_table)
 
 
 def parameters(name: str = DEFAULT_COSMOLOGY) -> dict:
     """The named fiducial's parameters and the BAO model's fiducials, without its power spectrum."""
-    if name not in FIDUCIALS:
-        raise ValueError(f"unknown cosmology {name!r}; choose one of {sorted(FIDUCIALS)}")
-    return pk_cache.with_explicit_physical_densities({**FIDUCIALS[name], **rf.FIDUCIAL_MODEL})
+    return pk_cache.with_explicit_physical_densities({**entry(name).parameters, **rf.FIDUCIAL_MODEL})
 
 
 def fit_table_path(name: str = DEFAULT_COSMOLOGY):
-    if name not in FIT_TABLES:
-        raise ValueError(f"no saved P(k) split for {name!r}; one exists for {sorted(FIT_TABLES)}")
-    return resources.files("rfisher.data").joinpath(FIT_TABLES[name])
+    if entry(name).fit_table is None:
+        kept = sorted(n for n, c in COSMOLOGIES.items() if c.fit_table is not None)
+        raise ValueError(f"no saved P(k) split for {name!r}; one exists for {kept}")
+    return _table(entry(name).fit_table)
 
 
 def cosmology(name: str = DEFAULT_COSMOLOGY, *, frozen: bool = False) -> dict:

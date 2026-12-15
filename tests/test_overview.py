@@ -149,9 +149,11 @@ def test_a_registered_telescope_and_cosmology_flow_through_the_same_call(monkeyp
     monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at twice the system temperature")
     monkeypatch.setitem(telescopes.EXPERIMENTS, "hot", hot)
     monkeypatch.setitem(telescopes.SURVEY_Z_EDGES, "hot", edges)
-    monkeypatch.setitem(cosmologies.FIDUCIALS, "dummy", cosmologies.FIDUCIALS["planck2018"])
-    monkeypatch.setitem(cosmologies.PK_TABLES, "dummy", cosmologies.PK_TABLES["planck2018"])
-    monkeypatch.setitem(cosmologies.COSMOLOGY_NAMES, "dummy", "a copy of Planck 2018")
+    planck = cosmologies.entry("planck2018")
+    entry = cosmologies.Cosmology(
+        "a copy of Planck 2018", planck.parameters, str(cosmologies.pk_table_path("planck2018"))
+    )
+    monkeypatch.setitem(cosmologies.COSMOLOGIES, "dummy", entry)  # one entry; its table by absolute path
     assert overview.overview_bins("dummy") == [(1.2, 1.3), (1.3, 1.4)]
     chime = overview.forecast(overview.overview_bins("dummy"), workers=1, cosmology="planck2018", telescope="chime")
     dummy = overview.forecast(overview.overview_bins("dummy"), workers=1, cosmology="dummy", telescope="dummy")
@@ -177,7 +179,8 @@ def test_the_clean_forecast_is_the_template_forecast_without_its_residual_row():
     clean, names, p = forecast.band_fisher(band, cosmology="planck2018", baselines="all", template=None)
     dirty, dirty_names, _ = forecast.band_fisher(band, cosmology="planck2018", baselines="all")
     assert "P_res" not in p["expt"] and "_Pres" not in names and dirty_names == list(names) + ["_Pres"]
-    np.testing.assert_allclose(clean, dirty[:-1, :-1], rtol=1e-13, atol=0)
+    # 6 against 7 parameters, so the BLAS summation order differs: equal to roundoff, not bit for bit
+    np.testing.assert_allclose(clean, dirty[:-1, :-1], rtol=1e-12, atol=0)
     # a band given by its frequency edges that is not a DTV channel takes the same call
     by_frequency, _, q = forecast.band_fisher(
         Band(0, band.low_mhz, band.high_mhz, role="bin"), cosmology="planck2018", baselines="all", template=None
