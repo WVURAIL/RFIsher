@@ -9,9 +9,7 @@ the baselines no longer agree.
 
 import math
 
-import scipy.constants
-
 FORECAST_LIGHT_SPEED_KM_S = 300_000.0  # RadioFisher's convention (above), not the SI value
 DEG_TO_RAD = math.radians(1.0)
-HOUR_IN_MHZ_INVERSE = scipy.constants.hour * scipy.constants.mega  # seconds per hour times Hz per MHz, exact
+HOUR_IN_MHZ_INVERSE = 3600 * 1_000_000  # exact, seconds per hour times Hz per MHz (an integer, as recorded)
 NU21_MHZ = 1420.406  # 21 cm rest frequency used by the CHIME Overview
