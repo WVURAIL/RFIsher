@@ -43,7 +43,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 import numpy as np
 import scipy.integrate
 
-from rfisher import bands, forecast, inputs, overview, read_table, telescopes
+from rfisher import bands, cosmologies, forecast, overview, read_table, telescopes
 from rfisher.radiofisher import baofisher, reference_grid
 from rfisher.tolerance import tolerance
 
@@ -81,7 +81,7 @@ def prepared(case):
         return forecast.prepare(bands.channel(label))
 
     import rfisher.radiofisher as rf
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(inputs.pk_table_path("planck2018")))
+    cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(cosmologies.pk_table_path("planck2018")))
     expt = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), P_res=shelf)
     c, e, vfac = baofisher.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
                                        bao_step=forecast.STEP)

@@ -122,9 +122,9 @@ def joint_response(bins, shared):
 
 
 def historical(label):
-    from rfisher import telescopes
+    from rfisher import cosmologies, telescopes
     rf, _, fisher, data = backend()
-    cosmo, expt = copy.deepcopy(rf.chime.cosmo), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
+    cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
     if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (reference_grid.published)
         from rfisher.radiofisher import reference_grid
         cosmo, expt = reference_grid.published(cosmo, expt)
@@ -143,7 +143,7 @@ def shelf(k, u, cn, cs):
 
 def compute():
     import rfisher
-    from rfisher import bands, forecast, inputs, overview, table
+    from rfisher import bands, cosmologies, forecast, overview, table
     _, baofisher, _, data = backend()
     out = {"setup": {"two_package": TWO_PACKAGE}}
 
@@ -161,7 +161,7 @@ def compute():
 
     out["spline"] = {}
     for name in ("cmbspa2026", "planck2018"):
-        c = inputs.cosmology(name)
+        c = cosmologies.cosmology(name)
         out["spline"][name] = {key: {"x": np.asarray(c[key].x), "y": np.asarray(c[key].y)}
                                for key in ("pk_nobao", "fbao")}
 

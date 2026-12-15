@@ -20,8 +20,8 @@ Call sequence of a forecast of one redshift bin (rfisher.forecast does this):
     quadrature.quadrature_segments, integrate_segments  the Fisher matrix, with the '_Pres' row
     rfisher.results.summarize_fisher                    clean covariance and first-order bias
 """
-from . import chime
 from .baofisher import (
+    FIDUCIAL_MODEL,
     Cnoise,
     Csignal,
     DirectBAODerivative,
@@ -38,12 +38,12 @@ SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
           "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}
 
 __all__ = [
+    "FIDUCIAL_MODEL",
     "SOURCE",
     "Cnoise",
     "Csignal",
     "DirectBAODerivative",
     "background_evolution_splines",
-    "chime",
     "fisher_integrands",
     "interferometer_response",
     "load_power_spectrum",

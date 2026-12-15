@@ -76,6 +76,9 @@ def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_P
 
 
 BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
+# The BAO model's fiducials, as in S. Foreman's CHIME configuration (chime2021/experiments_CHIME.py): the growth
+# index (f = Omega_m(z)^gamma), the dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
+FIDUCIAL_MODEL = {"gamma": 0.55, "aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 

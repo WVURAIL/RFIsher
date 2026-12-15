@@ -18,9 +18,9 @@ import numpy as np
 import pytest
 import scipy.integrate
 
+from rfisher import cosmologies, telescopes
 from rfisher import radiofisher as rf
-from rfisher import telescopes
-from rfisher.inputs import pk_table_path
+from rfisher.cosmologies import pk_table_path
 from rfisher.radiofisher import baofisher as bf
 from rfisher.radiofisher import reference_grid
 from rfisher.radiofisher.instrument import LIGHT_SPEED_KM_S, mode_limits
@@ -40,7 +40,7 @@ def shelf(k, u, cn, cs):
 @pytest.fixture(scope="module")
 def inputs():
     """The full code's inputs: its constants and baseline table (reference_grid.published)."""
-    cosmo, expt = reference_grid.published(rf.chime.cosmo, telescopes.EXPERIMENTS["chime"])
+    cosmo, expt = reference_grid.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
     return cosmo, copy.deepcopy(expt), fns
@@ -178,15 +178,15 @@ def test_a_bin_centered_outside_the_bias_table_is_refused(inputs, bounds):
 
 def test_brightness_temperature_follows_the_dark_energy_model():
     z = np.array([0.5, 1.5, 2.5])
-    cosmo = dict(rf.chime.cosmo, w0=-0.9, wa=0.2)
+    cosmo = dict(cosmologies.parameters("planck2018"), w0=-0.9, wa=0.2)
     expected = bf.BRIGHTNESS_PREFACTOR_MK * cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2 / bf.Ez(cosmo, z)
     np.testing.assert_allclose(bf.Tb(z, cosmo), expected, rtol=1e-14)
-    assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, rf.chime.cosmo))
+    assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, cosmologies.parameters("planck2018")))
     # LambdaCDM keeps the earlier expression to the last bit
-    om, ol = rf.chime.cosmo["omega_M_0"], rf.chime.cosmo["omega_lambda_0"]
-    flat = (bf.BRIGHTNESS_PREFACTOR_MK * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
+    om, ol = cosmologies.parameters("planck2018")["omega_M_0"], cosmologies.parameters("planck2018")["omega_lambda_0"]
+    flat = (bf.BRIGHTNESS_PREFACTOR_MK * cosmologies.parameters("planck2018")["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
             / np.sqrt(om * (1 + z) ** 3.0 + (1 - om - ol) * (1 + z) ** 2.0 + ol))
-    np.testing.assert_array_equal(bf.Tb(z, rf.chime.cosmo), flat)
+    np.testing.assert_array_equal(bf.Tb(z, cosmologies.parameters("planck2018")), flat)
 
 
 def test_the_bin_takes_the_direct_derivative(inputs):
@@ -325,7 +325,7 @@ def test_a_spectrum_that_misses_the_supported_modes_is_refused(inputs):
     kfg, _ = mode_limits(c, e)
     k, p = np.genfromtxt(PK).T
     keep = k >= 2 * kfg
-    late = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), _table(k[keep], p[keep]))
+    late = rf.load_power_spectrum(cosmologies.parameters("planck2018"), _table(k[keep], p[keep]))
     with pytest.raises(ValueError, match="does not cover the supported modes"):
         rf.prepare_bin(ZMIN, ZMAX, late, expt, fns)
 
@@ -345,7 +345,7 @@ def test_a_spectrum_without_anchors_above_the_fit_is_refused():
     with pytest.raises(ValueError, match="two at or above k = 0.45"):
         bf.spline_pk_nobao(k[keep], p[keep])
     with pytest.raises(ValueError, match="two at or above k = 0.45"):
-        rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), _table(k[keep], p[keep]))
+        rf.load_power_spectrum(cosmologies.parameters("planck2018"), _table(k[keep], p[keep]))
 
 
 @pytest.mark.parametrize("damage", ["reversed", "repeated", "nan", "zero_power", "negative_k", "complex"])
@@ -378,7 +378,7 @@ def test_a_fit_without_positive_smooth_power_is_refused():
 def test_the_fitted_arrays_are_exposed():
     k, p = np.genfromtxt(PK).T
     pk_nobao, fbao = rf.spline_pk_nobao(k, p)
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(PK))
+    cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(PK))
     for fitted, attached in ((pk_nobao, cosmo["pk_nobao"]), (fbao, cosmo["fbao"])):
         np.testing.assert_array_equal(fitted.x, k)
         np.testing.assert_array_equal(fitted.y, attached.y)
@@ -404,7 +404,8 @@ def test_a_nonfinite_fisher_matrix_is_refused(inputs, small_grid):
 @pytest.mark.parametrize("omega_k", [0.05, -0.05])
 def test_a_curved_background_uses_the_curved_distance(omega_k):
     """r(z) = c / (H0 sqrt|Omega_k|) sinh or sin of sqrt|Omega_k| times the integral of dz / E(z)."""
-    cosmo = dict(rf.chime.cosmo, omega_lambda_0=1 - rf.chime.cosmo["omega_M_0"] - omega_k)
+    planck = cosmologies.parameters("planck2018")
+    cosmo = dict(planck, omega_lambda_0=1 - planck["omega_M_0"] - omega_k)
     _, distance, _, _ = rf.background_evolution_splines(cosmo, zmax=3.0, nsamples=3001)
     z = 1.5
     chi, _ = scipy.integrate.quad(lambda x: 1 / bf.Ez(cosmo, x), 0, z, epsabs=0, epsrel=1e-12)

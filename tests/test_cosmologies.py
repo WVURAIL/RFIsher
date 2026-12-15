@@ -1,51 +1,50 @@
-import copy
 
 import pytest
 
-from rfisher import inputs, pk_cache
-from rfisher import radiofisher as rf
+from rfisher import cosmologies, pk_cache
 
 
 def test_the_power_spectrum_tables_belong_to_their_cosmologies():
-    assert inputs.DEFAULT_COSMOLOGY == "cmbspa2026"
-    overview = pk_cache.with_explicit_physical_densities(copy.deepcopy(rf.chime.cosmo))
-    assert pk_cache.cache_matches(inputs.pk_table_path("planck2018"), overview)
-    assert pk_cache.inspect_pk_cache(inputs.pk_table_path("planck2018"))["cosmology"]["h"] == rf.chime.cosmo["h"]
-    assert pk_cache.cache_matches(inputs.pk_table_path(), inputs.parameters())
+    assert cosmologies.DEFAULT_COSMOLOGY == "cmbspa2026"
+    overview = cosmologies.parameters("planck2018")
+    assert pk_cache.cache_matches(cosmologies.pk_table_path("planck2018"), overview)
+    header = pk_cache.inspect_pk_cache(cosmologies.pk_table_path("planck2018"))
+    assert header["cosmology"]["h"] == cosmologies.PLANCK2018["h"]
+    assert pk_cache.cache_matches(cosmologies.pk_table_path(), cosmologies.parameters())
 
 
 def test_a_different_cosmology_is_refused(monkeypatch):
-    monkeypatch.setattr(inputs, "CMBSPA2026", dict(inputs.CMBSPA2026, h=0.70))
+    monkeypatch.setattr(cosmologies, "CMBSPA2026", dict(cosmologies.CMBSPA2026, h=0.70))
     with pytest.raises(ValueError, match="not built for this cosmology"):
-        inputs.cosmology()
+        cosmologies.cosmology()
 
 
 def test_a_damaged_table_is_refused(tmp_path):
     damaged = tmp_path / "pk.dat"
-    lines = inputs.pk_table_path().read_text().splitlines()
+    lines = cosmologies.pk_table_path().read_text().splitlines()
     lines[5] = lines[5].replace("e", "E", 1)
     damaged.write_text("\n".join(lines) + "\n")
     with pytest.raises(ValueError, match="digest"):
         pk_cache.inspect_pk_cache(damaged)
-    assert not pk_cache.cache_matches(damaged, inputs.parameters())
+    assert not pk_cache.cache_matches(damaged, cosmologies.parameters())
 
 
 def test_densities_are_all_or_none():
     with pytest.raises(ValueError):
-        pk_cache.physical_densities(dict(rf.chime.cosmo, ombh2=0.02))
+        pk_cache.physical_densities(dict(cosmologies.PLANCK2018, ombh2=0.02))
 
 
 def test_the_latest_cosmology_has_its_own_table():
-    c = inputs.parameters("cmbspa2026")
+    c = cosmologies.parameters("cmbspa2026")
     assert (c["h"], c["ombh2"], c["omch2"], c["ns"], c["sigma_8"]) == (0.6832, 0.022506, 0.11755, 0.9742, 0.8117)
     assert c["omega_M_0"] + c["omega_lambda_0"] == pytest.approx(1.0)
-    assert pk_cache.cache_matches(inputs.pk_table_path("cmbspa2026"), c)
-    assert not pk_cache.cache_matches(inputs.pk_table_path("planck2018"), c)
+    assert pk_cache.cache_matches(cosmologies.pk_table_path("cmbspa2026"), c)
+    assert not pk_cache.cache_matches(cosmologies.pk_table_path("planck2018"), c)
 
 
 def test_an_unknown_cosmology_is_refused():
     with pytest.raises(ValueError, match="unknown cosmology"):
-        inputs.parameters("planck2013")
+        cosmologies.parameters("planck2013")
 
 
 def test_truncated_pk_header_is_refused(tmp_path):
@@ -60,13 +59,13 @@ def test_truncated_pk_header_is_refused(tmp_path):
                                              ({"omega_k_0": 0.01}, "flat"), ({"omega_lambda_0": 0.6}, "flat")])
 def test_a_cosmology_the_tables_do_not_describe_is_refused(change, message):
     # CAMB builds the tables with omk = 0 and w = -1: these fields would not enter the spectrum or its key
-    cosmo = dict(inputs.parameters(), **change)
+    cosmo = dict(cosmologies.parameters(), **change)
     with pytest.raises(ValueError, match=message):
-        pk_cache.cache_matches(inputs.pk_table_path(), cosmo)
+        pk_cache.cache_matches(cosmologies.pk_table_path(), cosmo)
 
 
 def test_inconsistent_redundant_densities_are_refused():
-    cosmo = inputs.parameters()
+    cosmo = cosmologies.parameters()
     with pytest.raises(ValueError, match="omega_M_0 disagrees"):
         pk_cache.physical_densities(dict(cosmo, omega_M_0=cosmo["omega_M_0"] * 1.01))
     with pytest.raises(ValueError, match="omega_b_0 disagrees"):
@@ -78,8 +77,8 @@ def test_the_split_made_here_matches_the_saved_split_to_a_stated_tolerance():
     digits: a change of 4e-16 in k moved f_BAO by 1.1e-5 (review of 2026-12-13, RFI-05). The bounds are ten times
     that."""
     import numpy as np
-    saved = pk_cache.read_fit(inputs.fit_table_path(), inputs.pk_table_path())
-    fresh = pk_cache.fit_components(inputs.pk_table_path())
+    saved = pk_cache.read_fit(cosmologies.fit_table_path(), cosmologies.pk_table_path())
+    fresh = pk_cache.fit_components(cosmologies.pk_table_path())
     assert np.array_equal(fresh["k"], saved["k"]) and np.array_equal(fresh["pk"], saved["pk"])
     assert np.max(np.abs(fresh["fbao"] - saved["fbao"])) <= 1e-4
     np.testing.assert_allclose(fresh["pk_nobao"], saved["pk_nobao"], rtol=1e-4, atol=0)
@@ -93,7 +92,7 @@ def test_the_saved_split_reproduces_the_shipped_table():
     from rfisher.bands import channel
     from rfisher.tolerance import tolerance
     shipped = next(r for r in read_table()["channels"] if r["channel"] == 16)
-    F, names, _ = forecast.channel_fisher(channel(16), cosmo=inputs.cosmology(frozen=True))
+    F, names, _ = forecast.channel_fisher(channel(16), cosmo=cosmologies.cosmology(frozen=True))
     t = tolerance(F, names, shipped["damping_prior_information"])
     # 1e-8: m_p and m_e come from the installed SciPy's CODATA edition, which moves the brightness prefactor by
     # 1.35e-9 between the 2018 and 2022 editions (1.7e-9 in sigma_dv here)
@@ -102,12 +101,12 @@ def test_the_saved_split_reproduces_the_shipped_table():
 
 
 def test_a_saved_split_that_does_not_match_is_refused(tmp_path):
-    lines = inputs.fit_table_path().read_text().splitlines()
+    lines = cosmologies.fit_table_path().read_text().splitlines()
     damaged = tmp_path / "fit.dat"
     damaged.write_text("\n".join(lines[:5] + [lines[5].replace("e", "E", 1) + "1"] + lines[6:]) + "\n")
     with pytest.raises(ValueError, match="digest"):
-        pk_cache.read_fit(damaged, inputs.pk_table_path())
+        pk_cache.read_fit(damaged, cosmologies.pk_table_path())
     with pytest.raises(ValueError, match="was not made from"):
-        pk_cache.read_fit(inputs.fit_table_path(), inputs.pk_table_path("planck2018"))
+        pk_cache.read_fit(cosmologies.fit_table_path(), cosmologies.pk_table_path("planck2018"))
     with pytest.raises(ValueError, match="no saved P"):
-        inputs.cosmology("planck2018", frozen=True)
+        cosmologies.cosmology("planck2018", frozen=True)

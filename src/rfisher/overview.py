@@ -24,7 +24,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from . import inputs, telescopes
+from . import cosmologies, telescopes
 from .bands import NU21_MHZ, channels
 from .forecast import K_RANGE, STEP, integrate
 from .radiofisher import baofisher
@@ -48,9 +48,9 @@ def channel_bins() -> list:
 
 def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
     """One Overview bin set up for the segmented quadrature: all baselines, the clean forecast."""
-    cosmo = inputs.cosmology(cosmology)
+    cosmo = cosmologies.cosmology(cosmology)
     expt = telescopes.experiment(baselines="all")
-    c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
+    c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, cosmologies.background(cosmo), K_RANGE[1],
                                        bao_step=STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x)}
 

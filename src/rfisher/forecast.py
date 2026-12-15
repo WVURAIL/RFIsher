@@ -22,7 +22,7 @@ the node spacing can fall between every node and get no weight at all.
 """
 import numpy as np
 
-from . import inputs, residual, telescopes
+from . import cosmologies, residual, telescopes
 from .bands import Band
 from .radiofisher import baofisher, quadrature
 from .results import Backend, BackendResult
@@ -57,10 +57,10 @@ def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_
     """Prepare this channel with the direct BAO derivative and a residual template."""
     if not callable(template):
         raise TypeError("the residual template must be a function f(k, mu, cn, cs)")
-    cosmo = inputs.cosmology() if cosmo is None else cosmo
+    cosmo = cosmologies.cosmology() if cosmo is None else cosmo
     expt = telescopes.experiment() if expt is None else expt
     check_band(band, expt)
-    fns = inputs.background(cosmo) if fns is None else fns
+    fns = cosmologies.background(cosmo) if fns is None else fns
     c, e, Vfac = baofisher.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     e["P_res"] = template
     return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,

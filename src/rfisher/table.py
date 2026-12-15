@@ -4,7 +4,7 @@ Each row uses the channel's own redshift, and the JSON also records
 provenance. By default each channel takes the rest of the survey's
 information on the damping s_NL as a prior, as the CHIME Overview forecast
 shares s_NL across its bins (damping.py); damping="local" fits s_NL on the
-channel alone. A change to inputs.py, the residual model, or the quadrature
+channel alone. A change to the cosmologies, the telescopes, the residual model, or the quadrature
 requires a new table. A change of the detector's threshold words changes the
 kept strength compared with the table, so it does not require a new forecast.
 """
@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import scipy
 
-from . import __version__, forecast, inputs, pk_cache, residual, telescopes
+from . import __version__, cosmologies, forecast, pk_cache, residual, telescopes
 from . import damping as _damping
 from .bands import Band, channels
 from .results import DECLARED
@@ -135,8 +135,8 @@ def provenance(telescope: str = telescopes.DEFAULT_TELESCOPE, radiofisher: bool 
     if radiofisher:
         density = Path(telescopes.experiment(telescope=telescope)["n(d)"])   # the baseline table the forecast reads
         out.update({"radiofisher": _radiofisher_source(),
-                    "pk_table": {"name": inputs.PK_TABLES[inputs.DEFAULT_COSMOLOGY],
-                                 "sha256": pk_cache.file_sha256(inputs.pk_table_path())},
+                    "pk_table": {"name": cosmologies.PK_TABLES[cosmologies.DEFAULT_COSMOLOGY],
+                                 "sha256": pk_cache.file_sha256(cosmologies.pk_table_path())},
                     "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)}})
     out.update(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__)
     return out
@@ -211,8 +211,8 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
         raise ValueError("the backend declared different models for different channels")
     given = {}
     if default:
-        given.update(cosmology=inputs.DEFAULT_COSMOLOGY,
-                     cosmology_description=inputs.COSMOLOGY_NAMES[inputs.DEFAULT_COSMOLOGY],
+        given.update(cosmology=cosmologies.DEFAULT_COSMOLOGY,
+                     cosmology_description=cosmologies.COSMOLOGY_NAMES[cosmologies.DEFAULT_COSMOLOGY],
                      experiment=experiment, baselines=telescopes.baselines_used(telescope),
                      retained_hours=telescopes.RETAINED_HOURS)
     given.update(residual=model, power_units=residual.UNITS if declared is None else declared["power_units"])
