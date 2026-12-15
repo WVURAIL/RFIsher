@@ -122,7 +122,7 @@ Everything downstream of the tolerances, in order:
    (stopped by one error, a bound or a curvature that is not positive; the limit is the last accepted power,
    capped at a_tol). b_c at the limit (Table A.6) comes from the same fits.
 3. The noise forecasts that give G (the reference noise and remainder budgets): add the same prior to every
-   Fisher matrix they solve, with `rfisher.damping.with_prior(F, names, information)` or
+   Fisher matrix they solve, with `rfisher.tolerance.with_damping_prior(F, names, information)` or
    `tolerance(F, names, damping_information=...)`. DTV noise in one channel leaves the rest of the survey's
    information unchanged, so each channel's prior is the same as for its bias.
 4. The copies of the table and the limits downstream: pilotproxy's `characterization/data/tolerance_table.json`,

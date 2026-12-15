@@ -43,10 +43,9 @@ import numpy as np
 from . import forecast, residual, telescopes
 from .bands import NU21_MHZ, Band
 from .telescopes import chime
-from .tolerance import FITTED, real_matrix, with_damping_prior
+from .tolerance import FITTED, real_matrix
 
 DAMPING = "s_NL"
-with_prior = with_damping_prior  # for scripts that build their own Fisher matrices
 MODES = ("survey", "local")
 DEFAULT_MODE = "survey"
 SURVEY = "CHIME Overview redshift bins (CHIME Collaboration 2022, Table 2)"
