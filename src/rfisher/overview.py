@@ -10,7 +10,7 @@ sigma(D_V)/D_V.
 This reproduction uses every baseline of the as-built array, as the
 Overview forecast does. The tolerance table uses only the inter-cylinder
 baselines. On the Overview's 15 redshift bins, this calculation reproduces
-the published forecast with RFIsher's constants (reference_grid.published()
+the published forecast with RFIsher's constants (validation.published()
 gives the published inputs). On 6 MHz channels, it gives
 the clean forecast that the Overview figure draws beside it; the tolerance
 table computes its own clean error from each channel's Fisher matrix.

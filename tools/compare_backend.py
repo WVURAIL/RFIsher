@@ -125,9 +125,9 @@ def historical(label):
     from rfisher import cosmologies, telescopes
     rf, _, fisher, data = backend()
     cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
-    if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (reference_grid.published)
-        from rfisher.radiofisher import reference_grid
-        cosmo, expt = reference_grid.published(cosmo, expt)
+    if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (validation.published)
+        from rfisher import validation
+        cosmo, expt = validation.published(cosmo, expt)
     else:
         expt["ttot"] = 8760.0 * 3600 * 1_000_000   # one retained year of 365 days in MHz^-1
     cosmo = rf.load_power_spectrum(cosmo, str(data["pk"]))

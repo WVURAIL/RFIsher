@@ -13,38 +13,21 @@ tests/radiofisher/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of
 the published pipeline. It is not exported from rfisher.radiofisher, and no
 command reaches it.
 
-Those codes also used other inputs than RFIsher: c = 300000 km/s, the 21 cm
-frequency 1420.406 MHz, a brightness prefactor of 188 mK, a channel width of
-0.390 MHz, a year of 365 days and RadioFisher's CHIME baseline table in x
-(data/nx_CHIME_800.dat, made with that c). published() applies them to a
-cosmology and an experiment; the fixture tests and published_overview() use
-it, and these values appear nowhere else in RFIsher.
-
-published_overview() repeats the CHIME Overview reproduction on this grid, the
-like-for-like comparison with the published pipeline.
+Those codes also used other inputs than RFIsher; rfisher.validation.published()
+applies them, and rfisher.validation.published_overview() repeats the CHIME
+Overview reproduction on this grid.
 
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
 import itertools
 from collections.abc import Callable
-from pathlib import Path
 
 import numpy as np
 import scipy.integrate
 import scipy.interpolate
 from numpy.typing import ArrayLike
-from scipy.constants import hour, mega
 
 from .baofisher import fisher_integrands, prepare_bin
-
-# The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
-# width [MHz], year [h] and CHIME baseline table (all pairs, in x).
-PUBLISHED_LIGHT_SPEED_KM_S = 300000.0
-PUBLISHED_NU21_MHZ = 1420.406
-PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
-PUBLISHED_CHANNEL_WIDTH_MHZ = 0.390
-PUBLISHED_YEAR_HOURS = 8760.0
-PUBLISHED_DENSITY = Path(__file__).parents[1] / "data" / "nx_CHIME_800.dat"
 
 # Samples in k and mu for the Simpson integration in fisher(). Both counts are even, and scipy's
 # rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.
@@ -126,34 +109,3 @@ def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, 
     if not np.isfinite(F).all():
         raise ValueError("the Fisher matrix is not finite")
     return F, paramnames
-
-
-def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
-    """Copies of a cosmology and an experiment with the published codes' inputs (above): one year of 365 days.
-
-    Build the background from the returned cosmology (background_evolution_splines reads its speed of light).
-    """
-    expt = {key: value for key, value in expt.items() if key not in ("n(d)", "n(x)")}
-    expt.update({"nu_line": PUBLISHED_NU21_MHZ, "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ, "n(x)": str(PUBLISHED_DENSITY),
-                 "ttot": PUBLISHED_YEAR_HOURS * hour * mega})
-    cosmo = dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
-                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK)
-    return cosmo, expt
-
-
-def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
-    """The CHIME Overview reproduction on the published code's grid: per-bin sigma(D_V)/D_V and sigma(f sigma_8).
-
-    Each bin is fisher() with the Overview's inputs (Planck 2018 by default) and the published constants and
-    baseline table (published()), and the bins are combined jointly with s_NL shared, as rfisher.overview.forecast
-    combines them. This is a validation helper for comparisons with the published pipeline, which integrates on
-    this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the segmented quadrature.
-    """
-    from rfisher import cosmologies, overview, telescopes  # the backend does not depend on the package at import
-
-    bins = overview.overview_bins() if bins is None else list(bins)
-    cosmo, expt = published(cosmologies.cosmology(cosmology), telescopes.experiment(baselines="all"))
-    background = cosmologies.background(cosmo)
-    results = [fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
-    return overview.combine([F for F, _ in results], results[0][1])
-

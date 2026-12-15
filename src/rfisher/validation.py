@@ -1,19 +1,76 @@
-# Part of rfisher.radiofisher. Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
-"""Validation reference: an adaptive Gauss-Kronrod integral of the forecast integrand.
+"""Validation references: the published RadioFisher code's inputs and grid, and an adaptive integral.
 
-This is not a forecast route; it checks the segmented Gauss-Legendre quadrature
-(rfisher.forecast) with a different rule. Each (k, mu) integral is nested: the
-inner integral over mu at fixed k and the outer integral over k both use the
-15-point Kronrod rule with its embedded 7-point Gauss rule, bisecting every
-interval whose Kronrod and Gauss estimates differ by more than its share of
-the tolerance, until every interval passes. The starting intervals are the
-breakpoints the quadrature uses; the bisection also resolves any edge the list
-might miss, because it stops only when the error estimate is small. The work
-is vectorized over intervals, so the integrand is called on large batches.
+No forecast reaches this module; the tests and tools/ import it.
+
+Published inputs. RadioFisher at commit ae723f7 and the published CHIME
+pipeline (S. Foreman's chime-update branch at 99a80dd) used other inputs than
+RFIsher: c = 300000 km/s, the 21 cm frequency 1420.406 MHz, a brightness
+prefactor of 188 mK, a channel width of 0.390 MHz, a year of 365 days and
+RadioFisher's CHIME baseline table in x (data/nx_CHIME_800.dat, made with
+that c). published() applies them to a cosmology and an experiment, and
+published_overview() repeats the CHIME Overview reproduction with them on the
+published code's Simpson grid (radiofisher/reference_grid.py), the
+like-for-like comparison with the published pipeline. These values appear
+nowhere else in RFIsher.
+
+Adaptive integral. adaptive_fisher() checks the segmented Gauss-Legendre
+quadrature (rfisher.forecast) with a different rule. Each (k, mu) integral is
+nested: the inner integral over mu at fixed k and the outer integral over k
+both use the 15-point Kronrod rule with its embedded 7-point Gauss rule,
+bisecting every interval whose Kronrod and Gauss estimates differ by more
+than its share of the tolerance, until every interval passes. The starting
+intervals are the breakpoints the quadrature uses; the bisection also
+resolves any edge the list might miss, because it stops only when the error
+estimate is small. The work is vectorized over intervals, so the integrand
+is called on large batches.
 """
-import numpy as np
+from importlib import resources
+from pathlib import Path
 
-from .baofisher import fisher_integrands
+import numpy as np
+from scipy.constants import hour, mega
+
+from . import cosmologies, overview, telescopes
+from .radiofisher import baofisher, reference_grid
+
+# The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
+# width [MHz], year [h] and CHIME baseline table (all pairs, in x).
+PUBLISHED_LIGHT_SPEED_KM_S = 300000.0
+PUBLISHED_NU21_MHZ = 1420.406
+PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
+PUBLISHED_CHANNEL_WIDTH_MHZ = 0.390
+PUBLISHED_YEAR_HOURS = 8760.0
+PUBLISHED_DENSITY = Path(str(resources.files("rfisher.data").joinpath("nx_CHIME_800.dat")))
+
+
+def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
+    """Copies of a cosmology and an experiment with the published codes' inputs (above): one year of 365 days.
+
+    Build the background from the returned cosmology (background_evolution_splines reads its speed of light).
+    """
+    expt = {key: value for key, value in expt.items() if key not in ("n(d)", "n(x)")}
+    expt.update({"nu_line": PUBLISHED_NU21_MHZ, "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ, "n(x)": str(PUBLISHED_DENSITY),
+                 "ttot": PUBLISHED_YEAR_HOURS * hour * mega})
+    cosmo = dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
+                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK)
+    return cosmo, expt
+
+
+def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
+    """The CHIME Overview reproduction on the published code's grid: per-bin sigma(D_V)/D_V and sigma(f sigma_8).
+
+    Each bin is reference_grid.fisher() with the Overview's inputs (Planck 2018 by default) and the published
+    constants and baseline table (published()), and the bins are combined jointly with s_NL shared, as
+    rfisher.overview.forecast combines them. This is a validation helper for comparisons with the published
+    pipeline, which integrates on this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the
+    segmented quadrature.
+    """
+    bins = overview.overview_bins() if bins is None else list(bins)
+    cosmo, expt = published(cosmologies.cosmology(cosmology), telescopes.experiment(baselines="all"))
+    background = cosmologies.background(cosmo)
+    results = [reference_grid.fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
+    return overview.combine([F for F, _ in results], results[0][1])
+
 
 # QUADPACK's 15-point Kronrod abscissae and weights (positive half; the last abscissa is 0) and the weights of
 # the embedded 7-point Gauss rule at the odd-indexed abscissae (Piessens et al. 1983, QUADPACK, routine dqk15).
@@ -71,7 +128,7 @@ def adaptive(f, a, b, owner, n_owners, atol, density, rtol=1e-9, max_rounds=80):
     return total, err
 
 
-def fisher(p, radial_edges, angular_edges, scale, atol=1e-11, chunk=400):
+def adaptive_fisher(p, radial_edges, angular_edges, scale, atol=1e-11, chunk=400):
     """The Fisher matrix of a prepared bin p (cosmo, expt, Vfac) by nested adaptive Gauss-Kronrod.
 
     radial_edges are the starting k intervals [Mpc^-1] and angular_edges(k) the starting mu intervals in [0, 1]
@@ -80,12 +137,12 @@ def fisher(p, radial_edges, angular_edges, scale, atol=1e-11, chunk=400):
     (F, names, error), error being the summed estimate on the scaled elements.
     """
     cosmo, expt = p["cosmo"], p["expt"]
-    names = list(fisher_integrands(np.array([0.1]), np.array([0.5]), cosmo, expt, paired=True)[1])
+    names = list(baofisher.fisher_integrands(np.array([0.1]), np.array([0.5]), cosmo, expt, paired=True)[1])
     scale = np.asarray(scale, dtype=float)
     iu = np.triu_indices(len(names))
 
     def integrand(k, mu):
-        rows = np.asarray(fisher_integrands(k, mu, cosmo, expt, paired=True)[0]) / scale[:, None]
+        rows = np.asarray(baofisher.fisher_integrands(k, mu, cosmo, expt, paired=True)[0]) / scale[:, None]
         return (2 * k * k * rows[iu[0]] * rows[iu[1]]).T
 
     def outer(k, _owner):

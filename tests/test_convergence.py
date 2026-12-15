@@ -66,9 +66,9 @@ def test_the_overview_bin_converges_in_quadrature_order():
 def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
     """Channel 29 over k = 0.08 to 0.12 Mpc^-1 (around its signal peak; the record covers the full range on six
     cases, tools/independent_2026-12-14.json): the production orders against nested adaptive Gauss-Kronrod
-    (radiofisher/adaptive.py). Over the full range the production matrix is within 3.2e-9 of it, scaled to unit
+    (validation.adaptive_fisher). Over the full range the production matrix is within 3.2e-9 of it, scaled to unit
     diagonal (2026-12-14); the bound is 1e-7."""
-    from rfisher.radiofisher import adaptive
+    from rfisher import validation
 
     p = forecast.prepare(bands.channel(29))
     edges = forecast.radial_edges(p)
@@ -76,6 +76,6 @@ def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
     F, names = forecast.integrate_segments(forecast.quadrature_segments(p, *PRODUCTION, edges=edges),
                                            p["cosmo"], p["expt"], p["Vfac"])
     scale = np.sqrt(np.diag(F) / p["Vfac"])
-    A, adaptive_names, _ = adaptive.fisher(p, edges, lambda k: forecast.angular_edges(k, p), scale)
+    A, adaptive_names, _ = validation.adaptive_fisher(p, edges, lambda k: forecast.angular_edges(k, p), scale)
     assert adaptive_names == names
     np.testing.assert_allclose((F - A) / (p["Vfac"] * np.outer(scale, scale)), 0, rtol=0, atol=1e-7)

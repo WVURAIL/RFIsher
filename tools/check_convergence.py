@@ -216,13 +216,14 @@ INDEPENDENT = [("channel", 14), ("channel", 21), ("channel", 29), ("channel", 37
 
 def independent_one(case):
     """Production and doubled quadrature orders against the nested adaptive Gauss-Kronrod integral."""
-    from rfisher.radiofisher import adaptive
+    from rfisher import validation
     start = time.time()
     p = prepared(case)
     production = forecast.integrate(p)
     refined = forecast.integrate(p, 2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
     scale = np.sqrt(np.abs(np.diag(production[0])) / p["Vfac"])
-    F, names, error = adaptive.fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p), scale)
+    F, names, error = validation.adaptive_fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p),
+                                                 scale)
     return {"case": list(case), "names": names, "adaptive": F.tolist(), "adaptive_error_scaled": error,
             "production": production[0].tolist(), "refined": refined[0].tolist(), "seconds": time.time() - start}
 
@@ -231,7 +232,7 @@ def independent(out_path, workers):
     prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
     with ProcessPoolExecutor(workers) as pool:
         runs = list(pool.map(independent_one, INDEPENDENT))
-    record = {"reference": "nested adaptive Gauss-Kronrod (radiofisher/adaptive.py, absolute tolerance 1e-11 on "
+    record = {"reference": "nested adaptive Gauss-Kronrod (validation.adaptive_fisher, absolute tolerance 1e-11 on "
                            "the matrix scaled to unit diagonal); differences are relative, and for Fisher elements "
                            "|F_ij - A_ij| / sqrt(A_ii A_jj)", "cases": {}}
     for r in runs:

@@ -11,10 +11,11 @@ from rfisher.telescopes import baselines, chime
 def test_the_all_pair_table_is_radiofishers_density_in_meters():
     """RadioFisher's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in the same
     bins: at that speed of light the meter table loads to it within rounding."""
-    from rfisher.radiofisher import baofisher, reference_grid
+    from rfisher import validation
+    from rfisher.radiofisher import baofisher
 
-    ours = baofisher.load_baseline_density(chime.all_file(), reference_grid.PUBLISHED_LIGHT_SPEED_KM_S)
-    theirs = baofisher.load_interferom_file(reference_grid.PUBLISHED_DENSITY)
+    ours = baofisher.load_baseline_density(chime.all_file(), validation.PUBLISHED_LIGHT_SPEED_KM_S)
+    theirs = baofisher.load_interferom_file(validation.PUBLISHED_DENSITY)
     np.testing.assert_allclose(ours.x, theirs.x, rtol=1e-15, atol=0)
     np.testing.assert_allclose(ours.y, theirs.y, rtol=1e-14, atol=0)
 

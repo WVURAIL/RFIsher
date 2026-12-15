@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 import scipy.integrate
 
-from rfisher import cosmologies, telescopes
+from rfisher import cosmologies, telescopes, validation
 from rfisher import radiofisher as rf
 from rfisher.cosmologies import pk_table_path
 from rfisher.radiofisher import baofisher as bf
@@ -39,8 +39,8 @@ def shelf(k, u, cn, cs):
 
 @pytest.fixture(scope="module")
 def inputs():
-    """The full code's inputs: its constants and baseline table (reference_grid.published)."""
-    cosmo, expt = reference_grid.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
+    """The full code's inputs: its constants and baseline table (validation.published)."""
+    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
     return cosmo, copy.deepcopy(expt), fns
