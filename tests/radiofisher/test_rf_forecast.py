@@ -2,7 +2,9 @@
 residual hook behaves as documented. (Moved from RadioFisher's tests/test_forecast.py,
 release 1.2.0; Academic Free License 3.0, see src/rfisher/radiofisher/NOTICE.)
 
-The reference was recorded with numpy 2.3.5 and scipy 1.18.0, where this code
+The matrices are integrated on the grid of the full code (reference_grid), to
+compare like with like; the forecast itself integrates with the segmented
+quadrature. The reference was recorded with numpy 2.3.5 and scipy 1.18.0, where this code
 reproduces it exactly. The fit of the smooth spectrum amplifies roundoff, and on
 the reduced 121 x 201 grid other builds differ from the reference by up to
 1.0046e-8 relative (NumPy 1 builds, in the A-bs8 cross term; review of
@@ -17,7 +19,7 @@ import pytest
 from rfisher import radiofisher as rf
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher as bf
-from rfisher.radiofisher import simpson
+from rfisher.radiofisher import reference_grid
 from rfisher.radiofisher.instrument import mode_limits
 from rfisher.radiofisher.units import HOUR_IN_MHZ_INVERSE
 
@@ -44,14 +46,14 @@ def inputs():
 
 @pytest.fixture
 def small_grid(monkeypatch):
-    monkeypatch.setattr(simpson, "NSAMP_K", 121)
-    monkeypatch.setattr(simpson, "NSAMP_U", 201)
+    monkeypatch.setattr(reference_grid, "NSAMP_K", 121)
+    monkeypatch.setattr(reference_grid, "NSAMP_U", 201)
 
 
 @pytest.mark.parametrize("label,pres", [("scalar", 0.25), ("callable", shelf)])
 def test_fisher_matches_the_full_code(inputs, small_grid, label, pres):
     cosmo, expt, fns = inputs
-    F, names = simpson.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=pres), fns)
+    F, names = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=pres), fns)
     assert names == FITTED + ["_Pres"]
     ref = REFERENCE[label]
     expected_names = list(ref["names"])
@@ -72,7 +74,7 @@ def test_bin_setup_matches_the_full_code(inputs):
 def test_integrands_match_the_full_code(inputs, small_grid):
     cosmo, expt, fns = inputs
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
-    c["dfbao_dk"] = simpson.fbao_derivative(c["fbao"], simpson.grids()[0])   # recorded on the Simpson route
+    c["dfbao_dk"] = reference_grid.fbao_derivative(c["fbao"], reference_grid.grids()[0])   # as it was recorded
     ref = REFERENCE["integrands"]
     D, names = rf.fisher_integrands(np.array(ref["k"]), np.array(ref["u"]), c, e)
     expected_names = list(ref["names"])
@@ -85,16 +87,16 @@ def test_integrands_match_the_full_code(inputs, small_grid):
 def test_residual_never_enters_the_covariance(inputs, small_grid):
     """The residual changes only the '_Pres' row and column of F."""
     cosmo, expt, fns = inputs
-    clean, names = simpson.fisher(ZMIN, ZMAX, cosmo, expt, fns)
-    dirty, dnames = simpson.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
+    clean, names = reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
+    dirty, dnames = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
     assert dnames == names + ["_Pres"]
     np.testing.assert_array_equal(dirty[:-1, :-1], clean)
 
 
 def test_bias_is_linear_in_the_residual(inputs, small_grid):
     cosmo, expt, fns = inputs
-    one, _ = simpson.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.1), fns)
-    two, _ = simpson.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.2), fns)
+    one, _ = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.1), fns)
+    two, _ = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.2), fns)
     np.testing.assert_allclose(two[:-1, -1], 2 * one[:-1, -1], rtol=1e-12)
 
 
@@ -145,16 +147,16 @@ def test_s_nl_is_the_damping_variance_derivative(inputs):
     np.testing.assert_allclose(derivs[names.index('s_NL')], numeric, rtol=1e-8)
 
 
-def test_simpson_grid_integrates_a_separable_polynomial():
+def test_the_reference_grid_integrates_a_separable_polynomial():
     k = np.linspace(0, 2, 7)
     mu = np.linspace(-1, 1, 9)
     integrand = mu[:, None]**2 * k[None, :]**2
-    assert simpson.integrate_grid(integrand, k, mu) == pytest.approx(16 / 9)
+    assert reference_grid.integrate_grid(integrand, k, mu) == pytest.approx(16 / 9)
 
 
 def test_bao_derivative_grid_entirely_below_cutoff():
     k = np.linspace(0.001, 0.02, 7)
-    derivative = simpson.fbao_derivative(lambda nodes: nodes**2, k)
+    derivative = reference_grid.fbao_derivative(lambda nodes: nodes**2, k)
     np.testing.assert_array_equal(derivative(k), 0)
 
 
@@ -191,26 +193,26 @@ def test_the_bin_takes_the_direct_derivative(inputs):
     assert direct["dfbao_dk"].fbao is direct["fbao"] and direct["dfbao_dk"].step == 2e-7
 
 
-def test_the_simpson_route_takes_the_grid_derivative(inputs, monkeypatch):
-    """simpson.fisher replaces the direct derivative with the one interpolated on its k grid, as the original."""
+def test_the_reference_grid_takes_the_grid_derivative(inputs, monkeypatch):
+    """reference_grid.fisher replaces the direct derivative with the one interpolated on its k grid."""
     cosmo, expt, fns = inputs
     seen = {}
-    monkeypatch.setattr(simpson, "fisher_integrands", lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
-    simpson.fisher(ZMIN, ZMAX, cosmo, expt, fns)
-    kgrid, _ = simpson.grids()
+    monkeypatch.setattr(reference_grid, "fisher_integrands", lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
+    reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
+    kgrid, _ = reference_grid.grids()
     k = np.array([.01, .03, .075, .15])
-    np.testing.assert_array_equal(seen["c"]["dfbao_dk"](k), simpson.fbao_derivative(cosmo["fbao"], kgrid)(k))
+    np.testing.assert_array_equal(seen["c"]["dfbao_dk"](k), reference_grid.fbao_derivative(cosmo["fbao"], kgrid)(k))
 
 
 @pytest.mark.parametrize("bounds", [(0.0, 1.0), (1.0, 1e-7), (1e-7, np.inf)])
-def test_invalid_simpson_wavenumbers_are_refused(bounds):
+def test_invalid_reference_grid_wavenumbers_are_refused(bounds):
     with pytest.raises(ValueError, match="wavenumber bounds"):
-        simpson.grids(*bounds)
+        reference_grid.grids(*bounds)
 
 
 def test_default_grid_is_the_historical_even_grid():
-    assert (simpson.NSAMP_K, simpson.NSAMP_U) == (500, 1500)
-    kgrid, ugrid = simpson.grids()
+    assert (reference_grid.NSAMP_K, reference_grid.NSAMP_U) == (500, 1500)
+    kgrid, ugrid = reference_grid.grids()
     np.testing.assert_array_equal(kgrid, np.logspace(-7, 0, 500))
     np.testing.assert_array_equal(ugrid, np.linspace(-1, 1, 1500))
 
@@ -280,8 +282,8 @@ def test_bao_derivatives_promote_single_precision(inputs):
     direct = bf.DirectBAODerivative(cosmo["fbao"])
     np.testing.assert_array_equal(direct(k.astype(np.float32)), direct(k.astype(np.float32).astype(float)))
     grid = np.logspace(-3, 0, 200).astype(np.float32)
-    np.testing.assert_array_equal(simpson.fbao_derivative(cosmo["fbao"], grid)(k),
-                                  simpson.fbao_derivative(cosmo["fbao"], grid.astype(float))(k))
+    np.testing.assert_array_equal(reference_grid.fbao_derivative(cosmo["fbao"], grid)(k),
+                                  reference_grid.fbao_derivative(cosmo["fbao"], grid.astype(float))(k))
 
 
 @pytest.mark.parametrize("change", [{"aperp": 1.01}, {"apar": 0.99}])
@@ -389,4 +391,4 @@ def test_a_complex_residual_is_refused(inputs):
 def test_a_nonfinite_fisher_matrix_is_refused(inputs, small_grid):
     cosmo, expt, fns = inputs
     with pytest.raises(ValueError, match="not finite"):
-        simpson.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=lambda k, u, cn, cs: np.full_like(k, np.inf)), fns)
+        reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=lambda k, u, cn, cs: np.full_like(k, np.inf)), fns)

@@ -13,12 +13,13 @@ installed copy). What is computed:
              dissertation's scripts/check_joint_forecast.py computes it: each bin's
              segmented Fisher matrix, mode volume and tolerance, the joint responses
              with s_NL shared and per bin, and the mode volume of every channel
-  overview   rfisher.overview.reference(): the Simpson-grid reproduction of the
-             CHIME Overview forecast, 15 bins and the 24 channels
+  overview   rfisher.overview.reference(): the reproduction of the CHIME
+             Overview forecast, 15 bins and the 24 channels
   spline     the fitted smooth power and BAO template of both cosmologies
   direct     Csignal, Cnoise, interferometer_response and fisher_integrands of
              channel 29, as the dissertation's figure and check scripts call them
-  historical the Simpson-grid bin 1.20-1.25 of the ae723f7 fixture on the full grid
+  historical the bin 1.20-1.25 of the ae723f7 fixture on the published code's
+             Simpson grid (radiofisher/reference_grid.py), full size
 
 Only two kinds of leaf are left out of the comparison, and `compare` lists them:
 the table's provenance (it names the code that ran) and each row's run time
@@ -50,7 +51,7 @@ PER = ("A", "bs8", "fs8", "aperp", "apar")
 
 
 def backend():
-    """(package, its baofisher module, the Simpson fisher, the two fixture files) of the setup under test."""
+    """(package, its baofisher module, the reference-grid fisher, the two fixture files) of the setup under test."""
     if TWO_PACKAGE:
         import radiofisher
         from radiofisher import baofisher
@@ -59,9 +60,9 @@ def backend():
                 {"pk": data / "pk_planck2018.dat", "reference": data / "reference_ae723f7.json"})
     import rfisher
     from rfisher import radiofisher
-    from rfisher.radiofisher import baofisher, simpson
+    from rfisher.radiofisher import baofisher, reference_grid
     root = Path(rfisher.__file__).resolve()
-    return (radiofisher, baofisher, simpson.fisher,
+    return (radiofisher, baofisher, reference_grid.fisher,
             {"pk": root.parent / "data/pk_planck2018.dat",
              "reference": root.parents[2] / "tests/radiofisher/data/reference_ae723f7.json"})
 

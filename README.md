@@ -26,8 +26,9 @@ power unchanged.
 
 The table uses the adopted cosmology, inter-cylinder baselines, six fitted
 parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,760 retained
-hours. The Overview command repeats the clean reference forecast (its test compares with this package's own
-earlier result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
+hours. The Overview command repeats the clean reference forecast on the same
+segmented quadrature as the table (its test compares with this package's own
+result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
 Each channel shares the damping s_NL with the survey, as the CHIME Overview
 forecast shares it across its bins: the channel takes the rest of the survey's
 information on s_NL as a prior (docs/SHARED_DAMPING.md). `--damping local` fits
@@ -133,12 +134,41 @@ Academic Free License 3.0 (`src/rfisher/radiofisher/LICENSE`, with the credits
 and the changes in `src/rfisher/radiofisher/NOTICE`). Everything else in
 RFIsher is under the MIT licence (`LICENSE`).
 
-The segmented Gauss-Legendre quadrature (`radiofisher/quadrature.py`) is the
-standard route. The historical Simpson grid (`radiofisher/simpson.py`) is kept
-only for what was recorded on it: the CHIME Overview reproduction
-(`rfisher overview`) and the full-code fixture of RadioFisher ae723f7.
+Every forecast, the CHIME Overview reproduction (`rfisher overview`)
+included, integrates over (k, mu) with the segmented Gauss-Legendre
+quadrature (`radiofisher/quadrature.py`), which puts a segment boundary at
+every sharp edge of the integrand (mode cuts, baseline knots, BAO template
+knots). The Simpson grid of the published RadioFisher code is kept only as a
+validation reference (`radiofisher/reference_grid.py`, not a forecast route):
+the tests compare it, and the integrands, with the numbers of the full code at
+commit ae723f7 (`tests/radiofisher/data/reference_ae723f7.json`). No command
+reaches it. To repeat the Overview's 15 bins on the published grid, for a
+comparison with the published CHIME pipeline:
+
+```python
+from rfisher.radiofisher import reference_grid
+
+published = reference_grid.published_overview()  # Planck 2018, all baselines, clean
+published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
+published["sigma_fs8"]   # sigma(f sigma_8) per bin
+```
 
 ## Changes
+
+2.1.0 (unreleased). `rfisher overview` runs on the segmented quadrature like
+every other forecast; the Simpson grid of the published RadioFisher code is
+kept only as a validation reference (`radiofisher/reference_grid.py`, formerly
+`simpson.py`), and the ae723f7 fixture test is unchanged. Against refined
+integrals (`tools/check_convergence.py`, record
+`tools/convergence_2026-12-14.json`: the 15 Overview bins, channels 14, 21,
+29, 36 and 37 and the fixture's shelf residual) the quadrature at its
+production orders is within 2e-9 of the converged sigma(D_V)/D_V and 3e-7 of
+the tolerance in every case; the published grid is 0.1% to 1.2% off in
+sigma(D_V)/D_V and up to 140% in the signed responses. The Overview
+reproduction therefore moves by -1.13% to +0.56% per bin, which is the
+published grid's integration error. Every other output (tolerance table,
+joint forecast, spectra, direct covariances, the fixture bin) is bit-identical
+to 2.0.0 (`tools/compare_backend.py`).
 
 2.0.0 (2026-12-14). The separate `radiofisher` package is no longer needed:
 its forecast lives in `rfisher.radiofisher` (see above). Every forecast output
