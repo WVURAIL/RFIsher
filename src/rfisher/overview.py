@@ -51,7 +51,7 @@ def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) 
     expt = inputs.experiment(baselines="all")
     c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
                                        bao_step=STEP)
-    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]}
+    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x)}
 
 
 def bin_fisher(task):

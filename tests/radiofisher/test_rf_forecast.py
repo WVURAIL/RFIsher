@@ -17,13 +17,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 import scipy.integrate
+from scipy.constants import hour, mega
 
 from rfisher import radiofisher as rf
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher as bf
 from rfisher.radiofisher import reference_grid
-from rfisher.radiofisher.instrument import mode_limits
-from rfisher.radiofisher.units import FORECAST_LIGHT_SPEED_KM_S, HOUR_IN_MHZ_INVERSE
+from rfisher.radiofisher.instrument import LIGHT_SPEED_KM_S, mode_limits
 
 DATA = Path(__file__).parent / "data"
 REFERENCE = json.loads((DATA / "reference_ae723f7.json").read_text())
@@ -39,10 +39,12 @@ def shelf(k, u, cn, cs):
 
 @pytest.fixture(scope="module")
 def inputs():
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(PK))
+    """The full code's inputs: its constants and baseline table (reference_grid.published)."""
+    cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
+    cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
-    expt = copy.deepcopy(rf.chime.CHIME)
-    expt["ttot"] = 8760.0 * HOUR_IN_MHZ_INVERSE
+    expt = copy.deepcopy(expt)
+    expt["ttot"] = 8760.0 * hour * mega
     return cosmo, expt, fns
 
 
@@ -409,7 +411,7 @@ def test_a_curved_background_uses_the_curved_distance(omega_k):
     z = 1.5
     chi, _ = scipy.integrate.quad(lambda x: 1 / bf.Ez(cosmo, x), 0, z, epsabs=0, epsrel=1e-12)
     shape = np.sinh if omega_k > 0 else np.sin
-    hubble_distance = FORECAST_LIGHT_SPEED_KM_S / (100 * cosmo["h"])
+    hubble_distance = LIGHT_SPEED_KM_S / (100 * cosmo["h"])
     expected = hubble_distance / np.sqrt(abs(omega_k)) * shape(np.sqrt(abs(omega_k)) * chi)
     assert distance(z) == pytest.approx(expected, rel=1e-6)
 

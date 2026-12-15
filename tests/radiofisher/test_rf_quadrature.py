@@ -7,14 +7,15 @@ import copy
 
 import numpy as np
 import pytest
+from scipy.constants import hour, mega
 
 from rfisher import baselines
 from rfisher import radiofisher as rf
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher, quadrature
+from rfisher.radiofisher.baofisher import NU21_MHZ
 from rfisher.radiofisher.instrument import mode_limits
 from rfisher.radiofisher.quadrature import integrate_segments, quadrature_segments
-from rfisher.radiofisher.units import HOUR_IN_MHZ_INVERSE, NU21_MHZ
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])   # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
@@ -28,11 +29,11 @@ def unit_power(k, mu, cn, cs):
 def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual."""
     cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(pk_table_path("planck2018")))
-    expt = dict(rf.chime.CHIME, ttot=8760 * HOUR_IN_MHZ_INVERSE, P_res=unit_power,
-                **{"n(x)": str(baselines.inter_file())})
+    expt = dict(rf.chime.CHIME, ttot=8760 * hour * mega, P_res=unit_power,
+                **{"n(d)": str(baselines.inter_file())})
     c, e, vfac = rf.prepare_bin(NU21_MHZ / 566 - 1, NU21_MHZ / 560 - 1, cosmo, expt,
                                 rf.background_evolution_splines(cosmo))
-    return c, e, vfac, np.genfromtxt(e["n(x)_file"])[:, 0]
+    return c, e, vfac, np.asarray(e["n(x)"].x)
 
 
 def test_polynomial_moments_and_positive_mu_symmetry():

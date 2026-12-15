@@ -5,28 +5,35 @@ import pytest
 from rfisher import baselines, inputs
 
 
-def test_all_pairs_rebuild_radiofishers_density():
-    x, n = np.loadtxt(baselines.radiofisher_file()).T
-    np.testing.assert_allclose(baselines.density(x, inter_only=False), n, rtol=1e-12)
+def test_the_all_pair_table_is_radiofishers_density_in_meters():
+    """RadioFisher's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in the same
+    bins: at that speed of light the meter table loads to it within rounding."""
+    from rfisher.radiofisher import baofisher, reference_grid
+
+    ours = baofisher.load_baseline_density(baselines.all_file(), reference_grid.PUBLISHED_LIGHT_SPEED_KM_S)
+    theirs = baofisher.load_interferom_file(reference_grid.PUBLISHED_DENSITY)
+    np.testing.assert_allclose(ours.x, theirs.x, rtol=1e-15, atol=0)
+    np.testing.assert_allclose(ours.y, theirs.y, rtol=1e-14, atol=0)
 
 
 def test_the_packaged_density_is_the_inter_cylinder_build():
-    x, n = np.loadtxt(baselines.inter_file()).T
-    np.testing.assert_allclose(n, baselines.density(x, inter_only=True), rtol=1e-12)
-    dx = x[1] - x[0]
-    assert (n * 2 * np.pi * x * dx).sum() == np.float64(6 * 256 ** 2)   # 6 cylinder pairs
-    assert not n[x * baselines.METERS_PER_X < 21.9].any()                 # nothing shorter than 22 m
+    d, n = np.loadtxt(baselines.inter_file()).T
+    np.testing.assert_allclose(n, baselines.density(d, inter_only=True), rtol=1e-12)
+    width = d[1] - d[0]
+    assert (n * 2 * np.pi * d * width).sum() == pytest.approx(6 * 256 ** 2, rel=1e-14)   # 6 cylinder pairs
+    assert not n[d < 21.9].any()                                                         # nothing shorter than 22 m
 
 
 def test_the_table_uses_inter_cylinder_baselines_and_the_overview_all():
-    assert inputs.experiment()["n(x)"] == str(baselines.inter_file())
-    assert inputs.experiment(baselines="all")["n(x)"] == str(baselines.radiofisher_file())
+    assert inputs.experiment()["n(d)"] == str(baselines.inter_file())
+    assert inputs.experiment(baselines="all")["n(d)"] == str(baselines.all_file())
 
 
-def test_the_writer_rebuilds_the_packaged_density(tmp_path):
-    written = baselines.build(tmp_path / "nx.dat")
-    assert written == tmp_path / "nx.dat"
-    np.testing.assert_array_equal(np.loadtxt(written), np.loadtxt(baselines.inter_file()))
+def test_the_writer_rebuilds_the_packaged_densities(tmp_path):
+    written = baselines.build(tmp_path / "inter.dat", tmp_path / "all.dat")
+    assert written == (tmp_path / "inter.dat", tmp_path / "all.dat")
+    np.testing.assert_array_equal(np.loadtxt(written[0]), np.loadtxt(baselines.inter_file()))
+    np.testing.assert_array_equal(np.loadtxt(written[1]), np.loadtxt(baselines.all_file()))
 
 
 def test_the_sequential_map_runs_white_to_blue():

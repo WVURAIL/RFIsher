@@ -3,15 +3,26 @@
 """Instrument geometry and mode cuts shared by noise and residual models."""
 
 import numpy as np
-import scipy.constants
 from numpy.typing import ArrayLike
+from scipy.constants import c, kilo, mega
 
-from .units import FORECAST_LIGHT_SPEED_KM_S
+LIGHT_SPEED_KM_S = c / kilo   # speed of light [km/s], exact in the SI
 
 
-def wavelength_m(frequency_mhz: ArrayLike) -> np.ndarray:
-    """Wavelength in meters, using the forecast's speed-of-light convention."""
-    return FORECAST_LIGHT_SPEED_KM_S * scipy.constants.kilo / (frequency_mhz * scipy.constants.mega)
+def light_speed_km_s(cosmo: dict) -> float:
+    """The speed of light of a forecast [km/s]: LIGHT_SPEED_KM_S unless ``cosmo['light_speed_km_s']`` sets
+    another (the validation module sets the published code's)."""
+    return cosmo.get("light_speed_km_s", LIGHT_SPEED_KM_S)
+
+
+def wavelength_m(frequency_mhz: ArrayLike, light_speed: float = LIGHT_SPEED_KM_S) -> np.ndarray:
+    """Wavelength in meters at the speed of light ``light_speed`` [km/s]."""
+    return light_speed * kilo / (frequency_mhz * mega)
+
+
+def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
+    """The baseline length [m] per unit of x = u / nu [MHz^-1], that is c / (1 MHz)."""
+    return light_speed * kilo / mega
 
 
 MODES = ("icyl",)   # the cylinder interferometer
