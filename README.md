@@ -40,7 +40,9 @@ The last printed digits of the table depend on the smooth and oscillatory parts 
 P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
 the near-cancelling channels 16 and 21. The fitted parts of record are shipped
 (`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
-`inputs.cosmology(frozen=True)` uses them in place of the fit. The P(k) tables cover flat LambdaCDM only
+`inputs.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
+so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
+moved to CODATA 2022); the table's provenance records the SciPy version. The P(k) tables cover flat LambdaCDM only
 (w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
 
 The baseline density is the packaged inter-cylinder table in meters, n(d), converted to x = u / nu with the
