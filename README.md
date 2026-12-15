@@ -19,6 +19,8 @@ power unchanged.
 
 ## Run
 
+RFIsher needs Python 3.12 or later.
+
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
     rfisher overview --out out/reference
@@ -178,7 +180,7 @@ elsewhere:
 
 Unreleased. NumPy >= 1.26.4 and SciPy >= 1.11.4 are declared, and CI tests those
 floors: the OpenBLAS in the NumPy 1.23 wheel gives wrong results in five forecast
-tests on AVX-512 runners (up to 0.33% in sigma(D_V)).
+tests on AVX-512 runners (up to 0.33% in sigma(D_V)). Python 3.12 is the minimum.
 
 2.1.0 (unreleased). `rfisher overview` runs on the segmented quadrature like
 every other forecast; the Simpson grid of the published RadioFisher code is
