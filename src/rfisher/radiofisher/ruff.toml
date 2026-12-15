@@ -1,0 +1,9 @@
+# The backend and its tests are held to pycodestyle, isort, pyupgrade and bugbear on top of the
+# project rules; the rest of RFIsher keeps ruff's defaults for now.
+extend = "../../../pyproject.toml"
+
+[lint]
+extend-select = ["E", "W", "I", "UP", "B"]
+
+[lint.isort]
+known-first-party = ["rfisher"]
