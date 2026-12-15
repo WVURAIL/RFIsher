@@ -112,7 +112,7 @@ projection B in the order of names.
 
 | Module | What it holds |
 |---|---|
-| `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
+| `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
 | `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
 | `telescopes/` | the telescope registry (`EXPERIMENTS`, `experiment()`), `chime.py` (CHIME's values from the Overview) and `baselines.py` (the baseline-density builder) |
@@ -235,6 +235,16 @@ files are in `rfisher/data`. The backend functions have PEP 8 names
 ones; dictionary keys are unchanged. The background and T_b are flat LambdaCDM
 only (`check_flat_lcdm` refuses curvature and w0-wa, as the P(k) tables do).
 `damping.with_prior` is removed; use `tolerance.with_damping_prior`.
+
+Also in 3.0.0, the forecast's background is exact for flat LambdaCDM
+(`radiofisher.background`): H(z) in closed form, r(z) by quadrature, and the
+linear growth factor and rate from the integral form of the growing mode
+(Heath 1977), in place of 500 interpolated samples, the trapezoid rule and
+f = Omega_m(z)^0.55. Against the table with the accurate constants, a_tol moves by at most 0.4%
+(channel 16) and sigma(D_V)/D_V by -0.013% to -0.028%; the sign changes of
+the response stay at channels 16.09, 21.15 and 29.44. The published
+background (`radiofisher.background_evolution_splines`, with the growth
+index 0.55 of `validation.published()`) serves the published path only.
 
 Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
 are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel

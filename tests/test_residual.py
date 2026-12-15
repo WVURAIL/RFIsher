@@ -162,7 +162,7 @@ def test_a_narrow_shell_with_breakpoints_has_a_tolerance():
     # without them every node misses the shell (test above), the response is zero and the row unbounded
     from rfisher import table
     r = table.row(channel(29), template=declared_shell, damping="local")
-    assert r["a_tol"] == pytest.approx(1.67573e-7, rel=1e-5)   # both edges inserted, RFIsher 3.0.0
+    assert r["a_tol"] == pytest.approx(1.67607e-7, rel=1e-5)   # both edges inserted, RFIsher 3.0.0
     assert r["residual"]["model"] == declared_shell.model
     assert r["declaration"]["support"]["k_breaks"] == [0.19945, 0.19952]
 
