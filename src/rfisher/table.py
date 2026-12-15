@@ -279,7 +279,7 @@ def build_table(
         )
     given.update(residual=model, power_units=residual.UNITS if declared is None else declared["power_units"])
     if default:
-        given["strength_normalization"] = residual.NORMALIZATION if template is residual.unit_power else None
+        given["strength_normalization"] = residual.NORMALIZATION if residual.unit_mean(template) else None
     given.update(
         fitted=list(FITTED),
         damping={"mode": "local"} if survey is None else {"mode": "survey", **copy.deepcopy(survey)},
