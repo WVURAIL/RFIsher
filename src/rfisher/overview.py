@@ -24,22 +24,22 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from . import inputs
+from . import inputs, telescopes
 from .bands import NU21_MHZ, channels
 from .forecast import K_RANGE, STEP, integrate
 from .radiofisher import baofisher
 from .results import summarize_fisher
+from .telescopes import chime
 from .tolerance import DV_WEIGHTS
 
-# The Overview's redshift bins (CHIME Collaboration 2022, Table 2)
-OVERVIEW_Z_EDGES = (0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.04, 2.20, 2.355, 2.51)
 OVERVIEW_COSMOLOGY = "planck2018"   # the Overview's fiducial, so the reproduction can be checked
 PER_BIN = ("A", "bs8", "fs8", "aperp", "apar")
 SHARED = ("s_NL",)
 
 
 def overview_bins() -> list:
-    return list(itertools.pairwise(OVERVIEW_Z_EDGES))
+    """The Overview's 15 redshift bins (telescopes.chime.SURVEY_Z_EDGES) as (z_min, z_max)."""
+    return list(itertools.pairwise(chime.SURVEY_Z_EDGES))
 
 
 def channel_bins() -> list:
@@ -49,7 +49,7 @@ def channel_bins() -> list:
 def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
     """One Overview bin set up for the segmented quadrature: all baselines, the clean forecast."""
     cosmo = inputs.cosmology(cosmology)
-    expt = inputs.experiment(baselines="all")
+    expt = telescopes.experiment(baselines="all")
     c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
                                        bao_step=STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x)}

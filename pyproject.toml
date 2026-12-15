@@ -31,7 +31,7 @@ Repository = "https://github.com/WVURAIL/RFIsher"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["rfisher", "rfisher.data", "rfisher.radiofisher"]
+packages = ["rfisher", "rfisher.data", "rfisher.radiofisher", "rfisher.telescopes"]
 
 [tool.setuptools.package-data]
 "rfisher.data" = ["*.dat", "*.csv", "*.json"]

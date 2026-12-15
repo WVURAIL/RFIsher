@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import inputs, residual
+from . import residual, telescopes
 from . import wvu_palette as wvu
 from .bands import NU21_MHZ
 
@@ -36,10 +36,10 @@ def _exposure(hours) -> str:
     """The retained time a table states, for a label ('' when its backend states none)."""
     if hours is None:
         return ""
-    return "one year" if hours == inputs.RETAINED_HOURS else f"{hours:,.0f} retained hours"
+    return "one year" if hours == telescopes.RETAINED_HOURS else f"{hours:,.0f} retained hours"
 
 
-def bias_line(ax, row, hours=inputs.RETAINED_HOURS):
+def bias_line(ax, row, hours=telescopes.RETAINED_HOURS):
     """|bias| / sigma of D_V = a |response_dv|, against strength a: the local first-order screen.
 
     The legend gives the sign of the physical distance shift, -a response_dv. A row with zero response has no
@@ -157,7 +157,7 @@ def overview_figure(ref: dict, out) -> Path:
             _tidy(ax)
         axes[0].set_ylabel("D_V / D_V(fiducial)")
         label = COSMOLOGY_LABELS.get(ref["cosmology"], ref["cosmology"])
-        fig.suptitle(f"CHIME Overview forecast, one clean year ({label}, CHIME, {inputs.RETAINED_HOURS:,.0f} h)",
+        fig.suptitle(f"CHIME Overview forecast, one clean year ({label}, CHIME, {telescopes.RETAINED_HOURS:,.0f} h)",
                      x=0.01, ha="left", fontsize=13, fontweight="bold")
         path = out / "overview_reference.png"
         fig.savefig(path, dpi=110)

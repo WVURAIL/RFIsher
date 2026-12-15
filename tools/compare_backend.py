@@ -122,8 +122,9 @@ def joint_response(bins, shared):
 
 
 def historical(label):
+    from rfisher import telescopes
     rf, _, fisher, data = backend()
-    cosmo, expt = copy.deepcopy(rf.chime.cosmo), copy.deepcopy(rf.chime.CHIME)
+    cosmo, expt = copy.deepcopy(rf.chime.cosmo), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
     if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (reference_grid.published)
         from rfisher.radiofisher import reference_grid
         cosmo, expt = reference_grid.published(cosmo, expt)

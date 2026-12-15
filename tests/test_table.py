@@ -146,11 +146,12 @@ def test_another_telescope_is_one_more_description(monkeypatch):
     """A telescope added as plain data runs, and the table names it and the n(x) file its forecast read."""
     import math
 
-    from rfisher import inputs, pk_cache
-    from rfisher.radiofisher import chime
-    hot = dict(chime.CHIME, **{"Tsys_tot(z)": lambda z: 110e3})   # CHIME at twice the system temperature
-    monkeypatch.setitem(inputs.TELESCOPES, "hot", "CHIME at 110 K")
-    monkeypatch.setitem(inputs.EXPERIMENTS, "hot", hot)
+    from rfisher import pk_cache, telescopes
+    from rfisher.telescopes import chime
+    # CHIME at twice the system temperature
+    hot = dict(telescopes.EXPERIMENTS["chime"], **{"Tsys_tot(z)": lambda z: 110e3})
+    monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at 110 K")
+    monkeypatch.setitem(telescopes.EXPERIMENTS, "hot", hot)
     r = row(channel(19), telescope="hot", damping="local")
     assert r["sigma_dv"] > 0 and math.isfinite(r["a_tol"]) and r["a_tol"] > 0
     assert r["normalization"]["temperature_mK"] == 110e3

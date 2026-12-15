@@ -8,8 +8,8 @@ import copy
 import numpy as np
 import pytest
 
-from rfisher import baselines
 from rfisher import radiofisher as rf
+from rfisher import telescopes
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher, quadrature, reference_grid
 from rfisher.radiofisher.instrument import mode_limits
@@ -28,10 +28,10 @@ def unit_power(k, mu, cn, cs):
 def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual, with the inputs
     of the review's independent values (2026-12-13): the published codes' constants and year (reference_grid)."""
-    cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
+    cosmo, expt = reference_grid.published(rf.chime.cosmo, telescopes.EXPERIMENTS["chime"])
     del expt["n(x)"]
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(pk_table_path("planck2018")))
-    expt = dict(expt, P_res=unit_power, **{"n(d)": str(baselines.inter_file())})
+    expt = dict(expt, P_res=unit_power, **{"n(d)": str(telescopes.chime.inter_file())})
     c, e, vfac = rf.prepare_bin(expt["nu_line"] / 566 - 1, expt["nu_line"] / 560 - 1, cosmo, expt,
                                 rf.background_evolution_splines(cosmo))
     return c, e, vfac, np.asarray(e["n(x)"].x)

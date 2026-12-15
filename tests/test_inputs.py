@@ -1,7 +1,6 @@
 import copy
 
 import pytest
-from scipy.constants import Julian_year, hour, mega
 
 from rfisher import inputs, pk_cache
 from rfisher import radiofisher as rf
@@ -36,11 +35,6 @@ def test_densities_are_all_or_none():
         pk_cache.physical_densities(dict(rf.chime.cosmo, ombh2=0.02))
 
 
-def test_one_retained_year():
-    assert inputs.experiment()["ttot"] == Julian_year * mega
-    assert inputs.experiment(100.0)["ttot"] == 100.0 * hour * mega
-
-
 def test_the_latest_cosmology_has_its_own_table():
     c = inputs.parameters("cmbspa2026")
     assert (c["h"], c["ombh2"], c["omch2"], c["ns"], c["sigma_8"]) == (0.6832, 0.022506, 0.11755, 0.9742, 0.8117)
@@ -54,42 +48,11 @@ def test_an_unknown_cosmology_is_refused():
         inputs.parameters("planck2013")
 
 
-def test_unknown_baselines_are_refused():
-    with pytest.raises(ValueError, match="unknown baselines"):
-        inputs.experiment(baselines="intra")
-
-
-@pytest.mark.parametrize("hours", [0, -1, float("nan"), float("inf")])
-def test_invalid_exposure_is_refused(hours):
-    with pytest.raises(ValueError, match="hours"):
-        inputs.experiment(hours)
-
-
 def test_truncated_pk_header_is_refused(tmp_path):
     path = tmp_path / "truncated.dat"
     path.write_text("# incomplete")
     with pytest.raises(ValueError, match="versioned"):
         pk_cache.inspect_pk_cache(path)
-
-
-def test_an_unknown_telescope_is_refused():
-    with pytest.raises(ValueError, match="telescope"):
-        inputs.experiment(telescope="nope")
-    with pytest.raises(ValueError, match="telescope"):
-        inputs.describe("nope")
-    assert inputs.describe("chime", "all") == "CHIME (CHIME Overview), all baselines"
-    assert inputs.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * hour * mega)
-    with pytest.raises(ValueError, match="telescope"):   # the nominal arrays are not part of RFIsher
-        inputs.experiment(telescope="chord")
-
-
-def test_a_telescope_is_plain_data():
-    """experiment() is a copy of the telescope's dict with the retained hours set; the dict is untouched."""
-    expt = inputs.experiment(baselines="all")
-    assert {k: v for k, v in expt.items() if k != "ttot"} == {k: v for k, v in inputs.EXPERIMENTS["chime"].items()
-                                                               if k != "ttot"}
-    assert expt is not inputs.EXPERIMENTS["chime"] and inputs.EXPERIMENTS["chime"] is rf.chime.CHIME
-    assert set(inputs.EXPERIMENTS) == set(inputs.TELESCOPES)
 
 
 @pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"),

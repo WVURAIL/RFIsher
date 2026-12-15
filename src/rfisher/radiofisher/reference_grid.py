@@ -149,10 +149,10 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     combines them. This is a validation helper for comparisons with the published pipeline, which integrates on
     this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the segmented quadrature.
     """
-    from rfisher import inputs, overview  # the backend does not depend on the package at import
+    from rfisher import inputs, overview, telescopes  # the backend does not depend on the package at import
 
     bins = overview.overview_bins() if bins is None else list(bins)
-    cosmo, expt = published(inputs.cosmology(cosmology), inputs.experiment(baselines="all"))
+    cosmo, expt = published(inputs.cosmology(cosmology), telescopes.experiment(baselines="all"))
     background = inputs.background(cosmo)
     results = [fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
     return overview.combine([F for F, _ in results], results[0][1])

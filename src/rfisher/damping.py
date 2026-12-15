@@ -40,9 +40,9 @@ from itertools import pairwise
 
 import numpy as np
 
-from . import forecast, inputs, residual
+from . import forecast, residual, telescopes
 from .bands import NU21_MHZ, Band
-from .overview import OVERVIEW_Z_EDGES
+from .telescopes import chime
 from .tolerance import FITTED, real_matrix, with_damping_prior
 
 DAMPING = "s_NL"
@@ -52,7 +52,7 @@ DEFAULT_MODE = "survey"
 SURVEY = "CHIME Overview redshift bins (CHIME Collaboration 2022, Table 2)"
 
 
-def survey_bands(edges=OVERVIEW_Z_EDGES) -> list[Band]:
+def survey_bands(edges=chime.SURVEY_Z_EDGES) -> list[Band]:
     """The survey's bins as bands, lowest redshift first."""
     edges = list(edges)
     if (len(edges) < 2 or not np.isfinite(np.asarray(edges, dtype=float)).all() or edges[0] < 0
@@ -90,12 +90,16 @@ def marginal_information(F: np.ndarray, names, fitted=FITTED, parameter: str = D
     return information
 
 
-def survey_information(telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
-                       edges=OVERVIEW_Z_EDGES) -> dict:
-    """The survey's information on s_NL, from each bin's marginal information."""
-    if telescope != "chime":
+def survey_information(telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+                       edges=None) -> dict:
+    """The survey's information on s_NL, from each bin's marginal information.
+
+    The bins are ``edges``, by default the telescope's survey bins (telescopes.SURVEY_Z_EDGES).
+    """
+    if telescope not in telescopes.SURVEY_Z_EDGES:
         raise ValueError("the survey prior uses CHIME's Overview bins; give damping='local' "
                          "or a prior information for another telescope")
+    edges = telescopes.SURVEY_Z_EDGES[telescope] if edges is None else edges
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
     bins = []
     for band in survey_bands(edges):
@@ -118,7 +122,7 @@ def _default_survey_information(telescope: str) -> dict:
     return survey_information(telescope)
 
 
-def default_survey_information(telescope: str = inputs.DEFAULT_TELESCOPE) -> dict:
+def default_survey_information(telescope: str = telescopes.DEFAULT_TELESCOPE) -> dict:
     """survey_information() for the default backend, computed once per process; each call gets its own copy."""
     return copy.deepcopy(_default_survey_information(telescope))
 

@@ -19,6 +19,7 @@ import pytest
 import scipy.integrate
 
 from rfisher import radiofisher as rf
+from rfisher import telescopes
 from rfisher.inputs import pk_table_path
 from rfisher.radiofisher import baofisher as bf
 from rfisher.radiofisher import reference_grid
@@ -39,7 +40,7 @@ def shelf(k, u, cn, cs):
 @pytest.fixture(scope="module")
 def inputs():
     """The full code's inputs: its constants and baseline table (reference_grid.published)."""
-    cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
+    cosmo, expt = reference_grid.published(rf.chime.cosmo, telescopes.EXPERIMENTS["chime"])
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
     return cosmo, copy.deepcopy(expt), fns

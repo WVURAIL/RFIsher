@@ -61,7 +61,7 @@ def main(argv=None):
     if getattr(args, "workers", None) is not None and args.workers < 1:
         ap.error("workers must be positive")
     if getattr(args, "telescope", "chime") != "chime":
-        from .inputs import TELESCOPES
+        from .telescopes import TELESCOPES
         if args.telescope not in TELESCOPES:
             ap.error(f"unknown telescope {args.telescope!r}; choose one of {', '.join(sorted(TELESCOPES))}")
     if getattr(args, "backend", "radiofisher") != "radiofisher":

@@ -22,7 +22,7 @@ the node spacing can fall between every node and get no weight at all.
 """
 import numpy as np
 
-from . import inputs, residual
+from . import inputs, residual, telescopes
 from .bands import Band
 from .radiofisher import baofisher, quadrature
 from .results import Backend, BackendResult
@@ -58,7 +58,7 @@ def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_
     if not callable(template):
         raise TypeError("the residual template must be a function f(k, mu, cn, cs)")
     cosmo = inputs.cosmology() if cosmo is None else cosmo
-    expt = inputs.experiment() if expt is None else expt
+    expt = telescopes.experiment() if expt is None else expt
     check_band(band, expt)
     fns = inputs.background(cosmo) if fns is None else fns
     c, e, Vfac = baofisher.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
@@ -110,9 +110,9 @@ def channel_fisher(band: Band, **kwargs):
     return F, names, p
 
 
-def declaration(template=residual.unit_power, telescope: str = inputs.DEFAULT_TELESCOPE) -> dict:
+def declaration(template=residual.unit_power, telescope: str = telescopes.DEFAULT_TELESCOPE) -> dict:
     """What a row of the RadioFisher backend is: its model, amplitude units, support and quadrature."""
-    expt = inputs.experiment(telescope=telescope)
+    expt = telescopes.experiment(telescope=telescope)
     high = float(expt["survey_numax"])
     return {"model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
             "power_units": residual.UNITS,
@@ -124,12 +124,13 @@ def declaration(template=residual.unit_power, telescope: str = inputs.DEFAULT_TE
                            "bao_derivative_step": STEP}}
 
 
-def radiofisher(band: Band, template=residual.unit_power, telescope: str = inputs.DEFAULT_TELESCOPE) -> BackendResult:
+def radiofisher(band: Band, template=residual.unit_power,
+                telescope: str = telescopes.DEFAULT_TELESCOPE) -> BackendResult:
     """The RadioFisher backend: F, its names and the bin details a table row records (results.BackendResult).
 
     Another backend is a module-level function with the same signature and return (results.py).
     """
-    F, names, p = channel_fisher(band, expt=inputs.experiment(telescope=telescope), template=template)
+    F, names, p = channel_fisher(band, expt=telescopes.experiment(telescope=telescope), template=template)
     return {"F": F, "names": names, "z_center": float(p["cosmo"]["z"]),
             "normalization": (residual.normalization(p["cosmo"], p["expt"], K_RANGE)
                               if template is residual.unit_power else None),
