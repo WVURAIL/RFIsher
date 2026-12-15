@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 
 def _names(values, label):
@@ -43,7 +44,7 @@ class ProjectedResult:
     bias: np.ndarray | None
 
     @property
-    def sigma(self):
+    def sigma(self) -> np.ndarray:
         return np.sqrt(np.diag(self.covariance))
 
 
@@ -63,10 +64,10 @@ class FisherResult:
     condition: float
 
     @property
-    def sigma(self):
+    def sigma(self) -> np.ndarray:
         return np.sqrt(np.diag(self.covariance))
 
-    def project(self, jacobian, names):
+    def project(self, jacobian: ArrayLike, names) -> ProjectedResult:
         """Propagate covariance and bias through a caller-supplied Jacobian.
 
         Columns follow self.names; rows follow the output names. A 1-D
@@ -85,7 +86,8 @@ class FisherResult:
         return ProjectedResult(names, covariance, bias)
 
 
-def summarize_fisher(F, names, parameters, *, residual="_Pres", bias_projection=None, max_condition=1e8):
+def summarize_fisher(F: ArrayLike, names, parameters, *, residual: str | None = "_Pres",
+                     bias_projection: ArrayLike | None = None, max_condition: float = 1e8) -> FisherResult:
     """Return clean covariance and first-order bias for selected parameters.
 
     Omitted parameters are held fixed. Included nuisance parameters are

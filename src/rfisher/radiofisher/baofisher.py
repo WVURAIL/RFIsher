@@ -27,11 +27,15 @@ the square roots of the covariances in mK.
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
 import copy
+import os
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import scipy.integrate
 import scipy.interpolate
+from numpy.typing import ArrayLike
 
 from .castorina import hi_bias
 from .instrument import MODES, beam_width, collecting_area_m2, mode_limits, wavelength_m
@@ -45,7 +49,7 @@ EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 # Baseline density and linear power spectrum
 ################################################################################
 
-def load_interferom_file(fname):
+def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d:
     """Load a baseline-density table n(x) and return its linear interpolant.
 
     The file has the columns x = u / nu [MHz^-1] (finite, nonnegative and
@@ -62,7 +66,7 @@ def load_interferom_file(fname):
     return interp_nx
 
 
-def load_power_spectrum(cosmo, cachefile):
+def load_power_spectrum(cosmo: dict, cachefile) -> dict:
     """Attach the smooth power spectrum and the BAO wiggle template to ``cosmo``.
 
     ``cachefile`` is a table of the linear matter power spectrum at z = 0, with
@@ -77,7 +81,8 @@ def load_power_spectrum(cosmo, cachefile):
     return cosmo
 
 
-def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
+def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float] = (2.4e-2, 4.5e-1)
+                    ) -> tuple[scipy.interpolate.interp1d, scipy.interpolate.interp1d]:
     """Split the linear power spectrum into a smooth part and a BAO template.
 
     The broadband shape is splined in log-log space through the points below
@@ -156,13 +161,13 @@ def spline_pk_nobao(k_in, pk_in, kref=(2.4e-2, 4.5e-1)):
 # Background cosmology and the HI signal amplitude
 ################################################################################
 
-def fgrowth(cosmo, z):
+def fgrowth(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """Linear growth rate f(z) = Omega_m(z)^gamma (dimensionless)."""
     omega_m_z = cosmo['omega_M_0'] * (1+z)**3 / Ez(cosmo, z)**2
     return omega_m_z**cosmo['gamma']
 
 
-def Ez(cosmo, z):
+def Ez(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """Dimensionless Hubble rate E(z) = H(z) / H0, with w0-wa dark energy."""
     a = 1 / (1 + z)
     w0 = cosmo['w0']
@@ -174,11 +179,23 @@ def Ez(cosmo, z):
     return np.sqrt(om * a**(-3) + ok * a**(-2) + omega_de)
 
 
-def background_evolution_splines(cosmo, zmax=10.0, nsamples=500):
+class Background(NamedTuple):
+    """Interpolators of the background in redshift, as background_evolution_splines returns them.
+
+    It unpacks as the tuple (H, r, D, f) that prepare_bin takes.
+    """
+
+    hubble: scipy.interpolate.interp1d           # H(z) [km/s/Mpc]
+    distance: scipy.interpolate.interp1d         # comoving (transverse) distance r(z) [Mpc]
+    growth_factor: scipy.interpolate.interp1d    # linear growth factor D(z), D(0) = 1
+    growth_rate: scipy.interpolate.interp1d      # linear growth rate f(z)
+
+
+def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
     """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
 
-    Returns (H, r, D, f): the Hubble rate H(z) [km/s/Mpc], the comoving
-    (transverse) distance r(z) [Mpc], the linear growth factor D(z),
+    Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
+    comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
     normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
     between ``nsamples`` equally spaced redshifts and NaN outside them.
     """
@@ -210,15 +227,15 @@ def background_evolution_splines(cosmo, zmax=10.0, nsamples=500):
     hubble_fn = scipy.interpolate.interp1d(z, hubble, kind='linear', bounds_error=False)
     growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind='linear', bounds_error=False)
     growth_rate_fn = scipy.interpolate.interp1d(z, growth_rate, kind='linear', bounds_error=False)
-    return hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn
+    return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
 
 
-def omega_HI(z):
+def omega_HI(z: ArrayLike) -> np.ndarray:
     """HI density parameter Omega_HI(z), the fit of Crighton et al. (2015)."""
     return 4e-4 * (1 + z)**0.6
 
 
-def bias_HI(z):
+def bias_HI(z: ArrayLike) -> np.ndarray:
     """HI bias b_HI(z), the halo-model fit of Castorina & Villaescusa-Navarro (2017).
 
     The values are tabulated in castorina.py.
@@ -226,7 +243,7 @@ def bias_HI(z):
     return hi_bias(z)
 
 
-def Tb(z, cosmo):
+def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
     """Mean HI brightness temperature Tb(z) [mK] (Hall, Bonvin & Challinor 2013)."""
     omega_hi = omega_HI(z)
     om = cosmo['omega_M_0']
@@ -243,7 +260,7 @@ def Tb(z, cosmo):
 # Numerical helpers
 ################################################################################
 
-def inverse_interpfn(f):
+def inverse_interpfn(f: ArrayLike) -> np.ndarray:
     """Return 1 / f, with the zero entries of f kept at zero.
 
     This is used on arrays from an interpolator that returns zero past the
@@ -257,12 +274,12 @@ def inverse_interpfn(f):
 # Signal and noise covariances
 ################################################################################
 
-def Tsys_tot(z, expt):
+def Tsys_tot(z: ArrayLike, expt: dict) -> np.ndarray:
     """Total system temperature T_sys(z) [mK], from ``expt['Tsys_tot(z)']``."""
     return expt['Tsys_tot(z)'](z)
 
 
-def interferometer_response(q, y, cosmo, expt):
+def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """Return the interferometer noise factor (1 / n(u)) * exp[(k_par / sigma_kpar)^2].
 
     q = r k_perp and y = r_nu k_par are the transverse and radial coordinates
@@ -288,7 +305,7 @@ def interferometer_response(q, y, cosmo, expt):
     return inverse_beam_squared / n_u
 
 
-def Cnoise(q, y, cosmo, expt):
+def Cnoise(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """Thermal noise power C_N of a cylinder interferometer [mK^2].
 
     Modes with |k_par| below the foreground cut k_fg or |k| above the
@@ -327,7 +344,7 @@ def Cnoise(q, y, cosmo, expt):
     return noise
 
 
-def Csignal(q, y, cosmo, expt):
+def Csignal(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """HI signal power C_S in redshift space (Kaiser) [mK^2].
 
     The bias is cosmo['bHI'], as prepare_bin sets it.
@@ -360,7 +377,8 @@ def Csignal(q, y, cosmo, expt):
 # Fisher integrands
 ################################################################################
 
-def fisher_integrands(kgrid, ugrid, cosmo, expt, *, paired=False):
+def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dict, *,
+                      paired: bool = False) -> tuple[list[np.ndarray], list[str]]:
     """Return the Fisher integrands, one row per parameter, on the (k, mu) grid.
 
     Each row is d ln C_S / d theta * C_S / C_tot. The parameters are, in
@@ -461,7 +479,7 @@ class DirectBAODerivative:
     ``cutoff`` the low-k end of the template, both in Mpc^-1.
     """
 
-    fbao: object
+    fbao: Callable[[np.ndarray], np.ndarray]
     step: float = 1e-7
     cutoff: float = 0.03
 
@@ -473,7 +491,7 @@ class DirectBAODerivative:
         if not np.isfinite(self.cutoff) or self.cutoff < 0:
             raise ValueError("cutoff must be finite and nonnegative")
 
-    def __call__(self, k):
+    def __call__(self, k: ArrayLike) -> np.ndarray:
         k = np.asarray(k, dtype=float)   # the step is below single precision at k ~ 0.1
         return np.where(k <= self.cutoff, 0.0,
                         (self.fbao(k + self.step / 2) - self.fbao(k - self.step / 2)) / self.step)
@@ -484,7 +502,7 @@ POSITIVE_INPUTS = ("nu_line", "Sarea", "ttot", "dnu", "survey_dnutot", "Ndish", 
                    "Ncyl", "cyl_area", "npol", "effic", "k_nl0")
 
 
-def _positive(value):
+def _positive(value) -> bool:
     try:
         value = float(value)
     except (TypeError, ValueError):
@@ -492,7 +510,16 @@ def _positive(value):
     return np.isfinite(value) and value > 0
 
 
-def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
+class PreparedBin(NamedTuple):
+    """One redshift bin ready to integrate, as prepare_bin returns it; it unpacks as (cosmo, expt, Vfac)."""
+
+    cosmo: dict
+    expt: dict
+    volume_factor: float    # Vfac [Mpc^3], multiplies the integrals
+
+
+def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmax: float = 1.0, *,
+                bao_step: float = 1e-7) -> PreparedBin:
     """Set up one redshift bin for the integration.
 
     ``cosmo`` holds the fiducial parameters, with ``pk_nobao`` and ``fbao``
@@ -504,7 +531,7 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     the largest wavenumber of the integration. Vfac [Mpc^3] is the volume
     factor that multiplies the integrals.
 
-    Returns (cosmo, expt, Vfac).
+    Returns (cosmo, expt, Vfac) as a PreparedBin.
 
     The supported model has unit fiducial dilations, aperp = apar = 1. The
     telescope inputs in POSITIVE_INPUTS and T_sys at the bin center must be
@@ -564,4 +591,4 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
 
     # fbao(k) derivative
     cosmo['dfbao_dk'] = DirectBAODerivative(cosmo['fbao'], bao_step)
-    return cosmo, expt, volume_factor
+    return PreparedBin(cosmo, expt, volume_factor)

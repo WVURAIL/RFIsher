@@ -6,15 +6,18 @@ Positive-mu intervals are reflected with a factor of two. This requires
 an integrand even in mu; callers supply residual-specific boundaries.
 """
 import itertools
+from collections.abc import Callable, Iterable, Iterator
 
 import numpy as np
 from numpy.polynomial.legendre import leggauss
+from numpy.typing import ArrayLike
 
 from . import baofisher
 from .instrument import mode_limits
 
 
-def radial_edges(cosmo, expt, knots, *, kmin=1e-7, kmax=1.0, bao_step=1e-7):
+def radial_edges(cosmo: dict, expt: dict, knots: ArrayLike, *, kmin: float = 1e-7, kmax: float = 1.0,
+                 bao_step: float = 1e-7) -> np.ndarray:
     """BAO, power-spectrum, baseline, and mode-cut breakpoints.
 
     These edges match the directly evaluated BAO derivative, including
@@ -35,7 +38,7 @@ def radial_edges(cosmo, expt, knots, *, kmin=1e-7, kmax=1.0, bao_step=1e-7):
     return edges[(edges >= kmin) & (edges <= kmax)]
 
 
-def angular_edges(k, cosmo, expt, knots):
+def angular_edges(k: float, cosmo: dict, expt: dict, knots: ArrayLike) -> np.ndarray:
     """Positive-mu breakpoints of baseline interpolation and foreground cuts."""
     if not np.isfinite(k) or k <= 0:
         raise ValueError("k must be finite and positive")
@@ -64,7 +67,8 @@ def _order(value, name):
     return int(value)
 
 
-def quadrature_segments(radial_edges, angular_edges, radial_order=8, angular_order=16):
+def quadrature_segments(radial_edges: ArrayLike, angular_edges: Callable[[float], ArrayLike], radial_order: int = 8,
+                        angular_order: int = 16) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """Yield paired k, mu and weights 2 k² dk dmu, one radial segment at a time.
 
     angular_edges(k) supplies the positive-mu boundaries at each k. Partial
@@ -88,7 +92,8 @@ def quadrature_segments(radial_edges, angular_edges, radial_order=8, angular_ord
         yield np.concatenate(nodes), np.concatenate(angles), np.concatenate(weights)
 
 
-def integrate_segments(segments, cosmo, expt, volume_factor):
+def integrate_segments(segments: Iterable[tuple[ArrayLike, ArrayLike, ArrayLike]], cosmo: dict, expt: dict,
+                       volume_factor: float) -> tuple[np.ndarray, list[str]]:
     """Integrate shared parameter and residual rows over paired node batches.
 
     Weights contain the k-space measure and any symmetry factor. Apply the

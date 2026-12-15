@@ -14,9 +14,13 @@ the published pipeline. It is not exported from rfisher.radiofisher.
 
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
+import itertools
+from collections.abc import Callable
+
 import numpy as np
 import scipy.integrate
 import scipy.interpolate
+from numpy.typing import ArrayLike
 
 from .baofisher import fisher_integrands, prepare_bin
 
@@ -26,7 +30,8 @@ NSAMP_K = 500
 NSAMP_U = 1500
 
 
-def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
+def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
+                    kref: tuple[float, float] = (3e-2, 4.5e-1)) -> scipy.interpolate.interp1d:
     """Return the derivative dfbao/dk [Mpc], interpolated linearly on the k grid.
 
     ``fbao`` is the template interpolant, ``kgrid`` the k values [Mpc^-1] of
@@ -55,7 +60,7 @@ def fbao_derivative(fbao, kgrid, kref=(3e-2, 4.5e-1)):
     return idfbao_dk
 
 
-def grids(kmin=1e-7, kmax=1.0):
+def grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
     """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
     if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
         raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
@@ -64,26 +69,26 @@ def grids(kmin=1e-7, kmax=1.0):
     return kgrid, ugrid
 
 
-def integrate_grid(integrand, kgrid, ugrid):
+def integrate_grid(integrand: ArrayLike, kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
     """Integrate samples on the (mu, k) grid with the Simpson rule, mu first."""
     over_mu = scipy.integrate.simpson(integrand, x=ugrid, axis=0)
     return scipy.integrate.simpson(over_mu, x=kgrid)
 
 
-def integrate_fisher_elements(derivs, kgrid, ugrid):
+def integrate_fisher_elements(derivs: list[np.ndarray], kgrid: ArrayLike, ugrid: ArrayLike) -> np.ndarray:
     """Fisher matrix from the integrand rows, one Simpson integral per element."""
     size = len(derivs)
     k_row = np.asarray(kgrid)[None, :]
 
     # Loop through matrix elements, performing the appropriate integral for each
     F = np.zeros((size, size))
-    for i in range(size):
-        for j in range(i, size):
-            F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
+    for i, j in itertools.combinations_with_replacement(range(size), 2):
+        F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
     return F
 
 
-def fisher(zmin, zmax, cosmo, expt, cosmo_fns, kmin=1e-7, kmax=1.0):
+def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
+           kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
     """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
     The arguments are those of baofisher.prepare_bin, with the k range of the

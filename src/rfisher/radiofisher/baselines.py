@@ -15,10 +15,12 @@ equivalents (393,216 pairs in the table), of which 5,421.0 (1.379%) lie below
 22 m. This is a convention of the continuous model, not a count of physical
 pairs.
 """
+import os
 from pathlib import Path
 
 import numpy as np
 import scipy.constants
+from numpy.typing import ArrayLike
 
 from . import chime
 from .units import FORECAST_LIGHT_SPEED_KM_S
@@ -34,7 +36,7 @@ def radiofisher_file() -> Path:
     return Path(chime.CHIME["n(x)"])
 
 
-def grid_density(x, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float,
+def grid_density(x: ArrayLike, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float,
                  inter_row_only: bool = False) -> np.ndarray:
     """n(x) of a filled rectangular grid of receivers at the supplied bin centers x.
 
@@ -67,7 +69,7 @@ def grid_density(x, rows: int, columns: int, row_spacing_m: float, column_spacin
     return counts / (2 * np.pi * x * dx) / 2
 
 
-def density(x, inter_only: bool = True) -> np.ndarray:
+def density(x: ArrayLike, inter_only: bool = True) -> np.ndarray:
     """Compute the CHIME n(x) from the array layout at the supplied bin centers x.
 
     The bins are uniform and start at zero.
@@ -75,7 +77,7 @@ def density(x, inter_only: bool = True) -> np.ndarray:
     return grid_density(x, CYLINDERS, FEEDS, CYLINDER_SPACING_M, FEED_SPACING_M, inter_row_only=inter_only)
 
 
-def build(path) -> Path:
+def build(path: str | os.PathLike) -> Path:
     """Write the inter-cylinder density on RadioFisher's grid to ``path``.
 
     Compare the result with rfisher.baselines.inter_file() rather than
