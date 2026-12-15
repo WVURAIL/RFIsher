@@ -134,16 +134,16 @@ def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch
 
 
 def narrow_shell(k, mu, cn, cs):
-    """Unit power only for 0.19917 < k < 0.19924 Mpc^-1, narrower than the radial node spacing."""
-    return ((k > 0.19917) & (k < 0.19924)) * residual.unit_power(k, mu, cn, cs)
+    """Unit power only for 0.19945 < k < 0.19952 Mpc^-1, narrower than the radial node spacing."""
+    return ((k > 0.19945) & (k < 0.19952)) * residual.unit_power(k, mu, cn, cs)
 
 
 def declared_shell(k, mu, cn, cs):
     return narrow_shell(k, mu, cn, cs)
 
 
-declared_shell.k_breaks = (0.19917, 0.19924)
-declared_shell.model = "shell 0.19917 < k < 0.19924 Mpc^-1"
+declared_shell.k_breaks = (0.19945, 0.19952)
+declared_shell.model = "shell 0.19945 < k < 0.19952 Mpc^-1"
 
 
 @pytest.mark.parametrize("orders", [(2, 4), (4, 8), (8, 16)])
@@ -157,7 +157,7 @@ def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
             assert mu.min() >= 0 and mu.max() <= 1   # the template only ever sees |mu|
             volume[name] += np.dot(w, q["expt"]["P_res"](k, mu, 0, 0))
     # 2 int k^2 dk over the shell, the full mu range doubled: exact for a polynomial with the edges as breakpoints
-    assert volume["declared"] == pytest.approx(2 * (0.19924**3 - 0.19917**3) / 3, rel=1e-12)
+    assert volume["declared"] == pytest.approx(2 * (0.19952**3 - 0.19945**3) / 3, rel=1e-12)
     assert volume["missed"] == 0.0
 
 
@@ -165,9 +165,9 @@ def test_a_narrow_shell_with_breakpoints_has_a_tolerance():
     # without them every node misses the shell (test above), the response is zero and the row unbounded
     from rfisher import table
     r = table.row(channel(29), template=declared_shell, damping="local")
-    assert r["a_tol"] == pytest.approx(1.66386e-7, rel=1e-5)   # as the review found with both edges inserted
+    assert r["a_tol"] == pytest.approx(1.67573e-7, rel=1e-5)   # both edges inserted, RFIsher 3.0.0
     assert r["residual"]["model"] == declared_shell.model
-    assert r["declaration"]["support"]["k_breaks"] == [0.19917, 0.19924]
+    assert r["declaration"]["support"]["k_breaks"] == [0.19945, 0.19952]
 
 
 def test_a_template_that_cannot_be_named_is_refused():

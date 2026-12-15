@@ -114,6 +114,6 @@ jobs:
           cd /tmp
           /tmp/rfisher-wheel-smoke/bin/python -m pip check
           /tmp/rfisher-wheel-smoke/bin/rfisher --help > /dev/null
-          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher') == '2.1.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher') == '3.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import inputs; inputs.cosmology()"
           # the backend ships with its licence, its notice and the all-baseline density
-          /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib import resources; from rfisher.radiofisher import chime; d = resources.files('rfisher.radiofisher'); assert d.joinpath('LICENSE').is_file() and d.joinpath('NOTICE').is_file() and os.path.isfile(chime.CHIME['n(x)'])"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib import resources; from rfisher import baselines; from rfisher.radiofisher import chime, reference_grid; d = resources.files('rfisher.radiofisher'); assert d.joinpath('LICENSE').is_file() and d.joinpath('NOTICE').is_file() and all(os.path.isfile(f) for f in (chime.CHIME['n(d)'], str(reference_grid.PUBLISHED_DENSITY), str(baselines.inter_file())))"

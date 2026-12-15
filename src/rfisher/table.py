@@ -132,7 +132,7 @@ def provenance(telescope: str = inputs.DEFAULT_TELESCOPE, radiofisher: bool = Tr
     """The code and inputs of a table; the RadioFisher backend and inputs only when that backend made it."""
     out = {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)}}
     if radiofisher:
-        density = Path(inputs.experiment(telescope=telescope)["n(x)"])   # the n(x) table the forecast reads
+        density = Path(inputs.experiment(telescope=telescope)["n(d)"])   # the baseline table the forecast reads
         out.update({"radiofisher": _radiofisher_source(),
                     "pk_table": {"name": inputs.PK_TABLES[inputs.DEFAULT_COSMOLOGY],
                                  "sha256": pk_cache.file_sha256(inputs.pk_table_path())},

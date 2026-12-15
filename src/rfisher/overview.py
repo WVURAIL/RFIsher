@@ -7,10 +7,11 @@ Share s_NL across bins and hold the remaining parameters at their
 fiducial values. Then combine the dilation uncertainties into
 sigma(D_V)/D_V.
 
-This reproduction uses every baseline in RadioFisher's as-built density,
-as the Overview forecast does. The tolerance table uses only the
-inter-cylinder baselines. On the Overview's 15 redshift bins, this
-calculation reproduces the published forecast. On 6 MHz channels, it gives
+This reproduction uses every baseline of the as-built array, as the
+Overview forecast does. The tolerance table uses only the inter-cylinder
+baselines. On the Overview's 15 redshift bins, this calculation reproduces
+the published forecast with RFIsher's constants (reference_grid.published()
+gives the published inputs). On 6 MHz channels, it gives
 the clean forecast that the Overview figure draws beside it; the tolerance
 table computes its own clean error from each channel's Fisher matrix.
 
@@ -51,7 +52,7 @@ def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) 
     expt = inputs.experiment(baselines="all")
     c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
                                        bao_step=STEP)
-    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]}
+    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x)}
 
 
 def bin_fisher(task):

@@ -24,7 +24,12 @@ code at ae723f7 and the published CHIME pipeline. Also in 2.1.0 the backend was
 brought to current Python (PEP 8 names and layout, type hints, constants from
 scipy.constants and math), and the unread pivot k_piv and the unread
 shot-noise column of the Castorina bias table were removed, with every output
-unchanged bit for bit.
+unchanged bit for bit. In RFIsher 3.0.0 the forecast took the SI speed of
+light, the measured 21 cm frequency, a brightness prefactor computed from
+constants, CHIME's exact channel width and a Julian year in place of
+RadioFisher's rounded values (which only the validation module keeps); the
+baseline tables were converted to meters; units.py and the single-valued
+switches use and epsilon_fg were removed.
 
 What is not here: the original RadioFisher (philbull/RadioFisher, last commit
 fe25f96 of 2020-11-24, about 33,000 lines: the other experiments, galaxy

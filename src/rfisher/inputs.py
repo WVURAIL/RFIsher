@@ -22,12 +22,13 @@ import copy
 import math
 from importlib import resources
 
+from scipy.constants import Julian_year, hour, mega
+
 from . import baselines as _baselines
 from . import pk_cache
 from . import radiofisher as rf
-from .radiofisher.units import HOUR_IN_MHZ_INVERSE
 
-RETAINED_HOURS = 8760.0  # one retained year: 365 days of kept data
+RETAINED_HOURS = Julian_year / hour  # one retained (Julian) year of kept data, 8766 h
 DEFAULT_COSMOLOGY = "cmbspa2026"
 COSMOLOGY_NAMES = {"cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
                    "planck2018": "Planck 2018, as in the CHIME Overview"}
@@ -91,8 +92,8 @@ def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES
     """The telescope, by default CHIME as in the CHIME Overview, observing for ``hours`` of retained data.
 
     ``baselines`` is "inter-cylinder" (the default, since CHIME's analyses drop the
-    intra-cylinder pairs) or "all" (RadioFisher's as-built density, as the Overview's
-    forecast uses).
+    intra-cylinder pairs) or "all" (every pair of the as-built array, as the Overview's
+    forecast uses). Both are tables in meters (rfisher.baselines).
     """
     if telescope not in TELESCOPES:
         raise ValueError(f"unknown telescope {telescope!r}; choose one of {sorted(TELESCOPES)}")
@@ -101,9 +102,9 @@ def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES
     if not math.isfinite(hours) or hours <= 0:
         raise ValueError("retained hours must be finite and positive")
     expt = copy.deepcopy(EXPERIMENTS[telescope])
-    expt["ttot"] = hours * HOUR_IN_MHZ_INVERSE
+    expt["ttot"] = hours * hour * mega
     if telescope == "chime" and baselines == "inter-cylinder":
-        expt["n(x)"] = str(_baselines.inter_file())
+        expt["n(d)"] = str(_baselines.inter_file())
     return expt
 
 

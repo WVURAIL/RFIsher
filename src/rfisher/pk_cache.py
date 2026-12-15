@@ -25,7 +25,7 @@ DEFAULT_KMAX_H = 20.0
 DEFAULT_NPOINTS = 1400
 DEFAULT_AS = 2.1e-9
 DEFAULT_TAU = 0.06
-NEUTRINO_MASS_DENSITY_EV = 93.04
+NEUTRINO_MASS_DENSITY_EV = 93.04   # Omega_nu h^2 = sum m_nu / 93.04 eV, Planck 2013 XVI Sec. 2.1 (A&A 571, A16)
 
 
 def physical_densities(cosmo: dict) -> dict:

@@ -68,7 +68,7 @@ def prepare(band: Band, cosmo=None, expt=None, fns=None, template=residual.unit_
     c, e, Vfac = baofisher.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     e["P_res"] = template
     return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,
-            "knots": np.genfromtxt(e["n(x)_file"])[:, 0],
+            "knots": np.asarray(e["n(x)"].x),
             "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]),
             "mu_breaks": _breaks(template, "mu_breaks", 1.0)}
 

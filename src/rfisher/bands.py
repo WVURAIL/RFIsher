@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
-from .radiofisher.units import NU21_MHZ
+from .radiofisher.baofisher import NU21_MHZ
 
 COLUMNS = ("channel", "low_mhz", "high_mhz")
 
