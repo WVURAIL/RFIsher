@@ -93,7 +93,7 @@ def test_the_published_grid_gives_the_value_the_published_code_gives():
     and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison
     regenerable."""
     cosmo, expt = validation.published(cosmologies.cosmology(overview.OVERVIEW_COSMOLOGY), telescopes.experiment())
-    F, names = rf.fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
+    F, names = rf.simpson_fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
     assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
 
 

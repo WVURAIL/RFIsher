@@ -89,7 +89,7 @@ def prepared(case):
 
 
 def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
-    """rf.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
+    """rf.simpson_fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
 
     derivative "grid" interpolates the BAO derivative on the k grid, as the published code does; "direct" keeps
     the forecast's own central difference (the cosmo of prepare_bin).

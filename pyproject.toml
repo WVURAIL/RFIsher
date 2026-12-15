@@ -47,8 +47,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 # pyflakes and pycodestyle errors (ruff's defaults), plus pycodestyle warnings and line length, isort,
-# pyupgrade, bugbear and double quotes
-extend-select = ["E", "W", "I", "UP", "B", "Q"]
+# pyupgrade, bugbear, double quotes and lowercase function names (pep8-naming N802)
+extend-select = ["E", "W", "I", "UP", "B", "Q", "N802"]
 
 [tool.ruff.lint.per-file-ignores]
 # the tools pin the BLAS thread count before numpy is imported

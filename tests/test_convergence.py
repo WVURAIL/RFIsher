@@ -18,7 +18,7 @@ REFINED = (2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
 
 def _published_grid(p):
     """The Fisher matrix of a prepared bin on the published code's Simpson grid, with its grid BAO derivative."""
-    kgrid, ugrid = rf.grids()
+    kgrid, ugrid = rf.simpson_grids()
     cosmo = dict(p["cosmo"], dfbao_dk=rf.fbao_derivative(p["cosmo"]["fbao"], kgrid))
     derivs, names = rf.fisher_integrands(kgrid, ugrid, cosmo, p["expt"])
     return p["Vfac"] * rf.integrate_fisher_elements(derivs, kgrid, ugrid), names

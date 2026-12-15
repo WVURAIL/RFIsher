@@ -15,7 +15,7 @@ reach an installed copy of the separate RadioFisher package. What is computed:
   overview   rfisher.overview.reference(): the reproduction of the CHIME
              Overview forecast, 15 bins and the 24 channels
   spline     the fitted smooth power and BAO template of both cosmologies
-  direct     Csignal, Cnoise, interferometer_response and fisher_integrands of
+  direct     signal_power, noise_power, interferometer_response and fisher_integrands of
              channel 29, as the dissertation's figure and check scripts call them
   historical the bin 1.20-1.25 of the ae723f7 fixture on the published code's
              Simpson grid (the last section of radiofisher.py), full size
@@ -118,7 +118,7 @@ def historical(label):
     cosmo = rf.load_power_spectrum(cosmo, str(fixture_paths()["pk"]))
     fns = rf.background_evolution_splines(cosmo)
     pres = {"scalar": 0.25, "callable": shelf, "clean": None}[label]
-    F, names = rf.fisher(1.20, 1.25, cosmo, expt if pres is None else dict(expt, P_res=pres), fns)
+    F, names = rf.simpson_fisher(1.20, 1.25, cosmo, expt if pres is None else dict(expt, P_res=pres), fns)
     return {"F": F, "names": list(names)}
 
 
@@ -157,7 +157,7 @@ def compute():
     KP, KL = np.meshgrid(kp, kp)
     q, y = c["r"] * KP, c["rnu"] * KL
     D, names = rf.fisher_integrands(kp[:50], np.linspace(0, 1, 40), c, e)
-    out["direct"] = {"Csignal": rf.Csignal(q, y, c, e), "Cnoise": rf.Cnoise(q, y, c, e),
+    out["direct"] = {"Csignal": rf.signal_power(q, y, c, e), "Cnoise": rf.noise_power(q, y, c, e),
                      "interferometer_response": rf.interferometer_response(q, y, c, e),
                      "INF_NOISE": rf.INF_NOISE, "integrands": np.asarray(D), "names": names}
 

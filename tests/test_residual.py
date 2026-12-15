@@ -30,7 +30,7 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
 
     from rfisher import radiofisher as rf
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
     c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
     e = {"nu_line": 1.0, "n(x)": interp1d([0, 0.3, 0.5, 0.7, 1], [1, 0, 0, 1, 1],
@@ -54,7 +54,7 @@ def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
 
     from rfisher import radiofisher as rf
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.0, 1.0))
     c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
     e = {"nu_line": 1.0, "n(x)": interp1d([0.2, 0.5], [0.0, 0.0],
@@ -117,7 +117,7 @@ def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch
 
     from rfisher import radiofisher as rf
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
     c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
     e = {"nu_line": 1.0, "n(x)": interp1d([0, 1], [1, 1], bounds_error=False, fill_value=1e-200)}

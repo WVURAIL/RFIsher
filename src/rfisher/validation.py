@@ -59,7 +59,7 @@ def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
 def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     """The CHIME Overview reproduction on the published code's grid: per-bin sigma(D_V)/D_V and sigma(f sigma_8).
 
-    Each bin is rf.fisher() with the Overview's inputs (Planck 2018 by default) and the published
+    Each bin is rf.simpson_fisher() with the Overview's inputs (Planck 2018 by default) and the published
     constants and baseline table (published()), and the bins are combined jointly with s_NL shared, as
     rfisher.overview.forecast combines them. This is a validation helper for comparisons with the published
     pipeline, which integrates on this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the
@@ -68,7 +68,7 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     bins = overview.overview_bins() if bins is None else list(bins)
     cosmo, expt = published(cosmologies.cosmology(cosmology), telescopes.experiment(baselines="all"))
     background = cosmologies.background(cosmo)
-    results = [rf.fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
+    results = [rf.simpson_fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
     return overview.combine([F for F, _ in results], results[0][1])
 
 

@@ -23,7 +23,7 @@ def model():
     k, mu = np.meshgrid(kval, uval)
     ds, names = rf.fisher_integrands(kval, uval, c, e)
     q, y = c["r"] * k * np.sqrt(1 - mu**2), c["rnu"] * k * mu
-    cs, cn = rf.Csignal(q, y, c, e), rf.Cnoise(q, y, c, e)
+    cs, cn = rf.signal_power(q, y, c, e), rf.noise_power(q, y, c, e)
     sf = cs / (cs + cn)
     deriv = np.stack([ds[names.index(n)].ravel() for n in PARAMETERS], axis=1)
     m = FiniteBAOModel(
@@ -53,7 +53,7 @@ def test_finite_signal_matches_radiofisher_when_dilation_fixed(model):
     )
     q = c["r"] * m.k * np.sqrt(1 - m.mu2)
     y = c["rnu"] * m.k * m.mu
-    direct = rf.Csignal(q, y, c, p["expt"]) / rf.Csignal(q, y, p["cosmo"], p["expt"])
+    direct = rf.signal_power(q, y, c, p["expt"]) / rf.signal_power(q, y, p["cosmo"], p["expt"])
     np.testing.assert_allclose(m.signal_ratio(changed), direct, rtol=2e-14)
     np.testing.assert_allclose(m.signal_ratio(m.theta0), 1, rtol=2e-14)
 

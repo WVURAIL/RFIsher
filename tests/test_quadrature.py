@@ -152,7 +152,7 @@ def test_supported_mode_volume_is_analytic(channel):
     for k, mu, w in _segments(c, e, knots, (8, 1), kmax=knl):
         x = k * np.sqrt(1 - mu**2) * c["r"] / (2 * np.pi * nu)
         q, y = c["r"] * k * np.sqrt(1 - mu**2), c["rnu"] * k * mu
-        supported = ((rf.Cnoise(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0)
+        supported = ((rf.noise_power(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0)
                      & (x >= knots[0]) & (x <= knots[-1]))
         total += w[supported].sum()
     values = density.y

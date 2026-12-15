@@ -92,7 +92,7 @@ def normalization(cosmo, expt, k_range=None):
     integral = np.sum(((knl**2-lo**2)**1.5 - (knl**2-hi**2)**1.5)/3
                       - kfg*(hi**2-lo**2)/2)
     volume = cosmo["r"]**2 * cosmo["rnu"] * integral / (2 * np.pi**2)
-    temperature = float(rf.Tsys_tot(cosmo["z"], expt))
+    temperature = float(rf.system_temperature(cosmo["z"], expt))
     if not np.isfinite(volume) or volume <= 0:
         raise ValueError("normalization requires positive supported mode volume")
     if not np.isfinite(temperature) or temperature <= 0:

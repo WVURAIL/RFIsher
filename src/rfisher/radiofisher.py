@@ -14,12 +14,12 @@ signal, the cylinder interferometer noise, and the BAO-shift dilations. One
 hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
-    prepare_bin                    bin center, distances, HI signal amplitude, direct BAO derivative
+    prepare_bin                          bin center, distances, HI signal amplitude, direct BAO derivative
     rfisher.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
-      fisher_integrands(k, mu)     one row per parameter: d ln C_S / d theta * C_S / C_tot
-        Csignal                    HI signal power, C_S
-        Cnoise                     thermal noise power, C_N (Tsys_tot, interferometer_response)
-        expt['P_res']              extra row '_Pres' = dP / C_tot (enters only here)
+      fisher_integrands(k, mu)           one row per parameter: d ln C_S / d theta * C_S / C_tot
+        signal_power                     HI signal power, C_S
+        noise_power                      thermal noise power, C_N (system_temperature, interferometer_response)
+        expt['P_res']                    extra row '_Pres' = dP / C_tot (enters only here)
     rfisher.results.summarize_fisher     clean covariance and first-order bias
 
 The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
@@ -47,13 +47,14 @@ import scipy.interpolate
 from numpy.typing import ArrayLike
 from scipy import constants
 
-# The public names; the last section of the module (NSAMP_K, NSAMP_U, fbao_derivative, fisher, grids,
-# integrate_fisher_elements, integrate_grid) is for validation only.
+# The public names; the last section of the module (NSAMP_K, NSAMP_U, fbao_derivative, simpson_fisher,
+# simpson_grids, integrate_fisher_elements, integrate_grid) is for validation only.
 __all__ = [
     "A10_PER_S",
     "BRIGHTNESS_PREFACTOR_MK",
     "EXP_OVERFLOW_VAL",
     "FIDUCIAL_MODEL",
+    "HI_BIAS_TABLE",
     "INF_NOISE",
     "LIGHT_SPEED_KM_S",
     "MODES",
@@ -63,24 +64,19 @@ __all__ = [
     "POSITIVE_INPUTS",
     "SOURCE",
     "Background",
-    "Cnoise",
-    "Csignal",
     "DirectBAODerivative",
-    "Ez",
     "PreparedBin",
-    "Tb",
-    "Tsys_tot",
     "background_evolution_splines",
     "beam_width",
-    "bias_HI",
     "brightness_prefactor_mk",
+    "brightness_temperature",
     "collecting_area_m2",
     "fbao_derivative",
-    "fgrowth",
-    "fisher",
     "fisher_integrands",
-    "grids",
+    "growth_rate",
     "hi_bias",
+    "hi_density",
+    "hubble_ratio",
     "integrate_fisher_elements",
     "integrate_grid",
     "interferometer_response",
@@ -90,9 +86,13 @@ __all__ = [
     "load_power_spectrum",
     "meters_per_x",
     "mode_limits",
-    "omega_HI",
+    "noise_power",
     "prepare_bin",
+    "signal_power",
+    "simpson_fisher",
+    "simpson_grids",
     "spline_pk_nobao",
+    "system_temperature",
     "wavelength_m",
 ]
 
@@ -108,7 +108,7 @@ A10_PER_S = 2.8843e-15
 
 
 def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_PER_S) -> float:
-    """T0 [mK] in T_b = T0 h Omega_HI (1 + z)^2 / E(z) (Tb()).
+    """T0 [mK] in T_b = T0 h Omega_HI (1 + z)^2 / E(z) (brightness_temperature()).
 
     For optically thin HI with T_s >> T_CMB, T_b = 3 h_P c^3 A10 (1 + z)^2 rho_HI / (32 pi k_B m_H nu21^2 H(z))
     (Hall, Bonvin & Challinor 2013), with rho_HI = Omega_HI 3 H0^2 / (8 pi G) and H0 = 100 h km/s/Mpc, so
@@ -265,13 +265,13 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
 # Background cosmology
 ################################################################################
 
-def fgrowth(cosmo: dict, z: ArrayLike) -> np.ndarray:
+def growth_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """Linear growth rate f(z) = Omega_m(z)^gamma (dimensionless)."""
-    omega_m_z = cosmo["omega_M_0"] * (1+z)**3 / Ez(cosmo, z)**2
+    omega_m_z = cosmo["omega_M_0"] * (1+z)**3 / hubble_ratio(cosmo, z)**2
     return omega_m_z**cosmo["gamma"]
 
 
-def Ez(cosmo: dict, z: ArrayLike) -> np.ndarray:
+def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """Dimensionless Hubble rate E(z) = H(z) / H0, with w0-wa dark energy."""
     a = 1 / (1 + z)
     w0 = cosmo["w0"]
@@ -310,7 +310,7 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     ok = 1 - cosmo["omega_M_0"] - cosmo["omega_lambda_0"]
 
     # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
-    e_z = Ez(cosmo, z)
+    e_z = hubble_ratio(cosmo, z)
     hubble = hubble_0 * e_z
 
     r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
@@ -324,15 +324,15 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
     a = 1 / (1 + z)
-    growth_rate = fgrowth(cosmo, z)
-    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(growth_rate, x=np.log(a))))
+    rate = growth_rate(cosmo, z)
+    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(rate, x=np.log(a))))
     growth_factor = np.exp(ln_growth)
 
     # Construct interpolating functions and return
     distance_fn = scipy.interpolate.interp1d(z, distance, kind="linear", bounds_error=False)
     hubble_fn = scipy.interpolate.interp1d(z, hubble, kind="linear", bounds_error=False)
     growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind="linear", bounds_error=False)
-    growth_rate_fn = scipy.interpolate.interp1d(z, growth_rate, kind="linear", bounds_error=False)
+    growth_rate_fn = scipy.interpolate.interp1d(z, rate, kind="linear", bounds_error=False)
     return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
 
 
@@ -340,7 +340,7 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
 # The HI signal: density, bias and brightness temperature
 ################################################################################
 
-def omega_HI(z: ArrayLike) -> np.ndarray:
+def hi_density(z: ArrayLike) -> np.ndarray:
     """HI density parameter Omega_HI(z), the fit of Crighton et al. (2015)."""
     return 4e-4 * (1 + z)**0.6
 
@@ -470,28 +470,28 @@ _redshift, _bias = np.loadtxt(io.StringIO(
 5.95	4.0939672	19.618291
 6.0  	4.131457 	19.737877
 6.1  	4.131457 	19.737877 """), usecols=(0, 1), unpack=True)
-hi_bias = scipy.interpolate.interp1d(_redshift, _bias)
+HI_BIAS_TABLE = scipy.interpolate.interp1d(_redshift, _bias)
 
 
-def bias_HI(z: ArrayLike) -> np.ndarray:
+def hi_bias(z: ArrayLike) -> np.ndarray:
     """HI bias b_HI(z), the halo-model fit of Castorina & Villaescusa-Navarro (2017).
 
-    The values are tabulated above (hi_bias).
+    The values are tabulated above (HI_BIAS_TABLE).
     """
-    return hi_bias(z)
+    return HI_BIAS_TABLE(z)
 
 
-def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
+def brightness_temperature(z: ArrayLike, cosmo: dict) -> np.ndarray:
     """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013).
 
     The prefactor is BRIGHTNESS_PREFACTOR_MK unless ``cosmo['brightness_prefactor_mK']`` sets another (the
     validation module sets the published code's).
     """
-    omega_hi = omega_HI(z)
+    omega_hi = hi_density(z)
     om = cosmo["omega_M_0"]
     ol = cosmo["omega_lambda_0"]
     ok = 1 - om - ol
-    # E(z) of Ez(), kept in powers of (1 + z) so that the LambdaCDM values do not change in the last bit
+    # E(z) of hubble_ratio(), kept in powers of (1 + z) so that the LambdaCDM values do not change in the last bit
     a = 1 / (1 + z)
     omega_de = ol * np.exp(3*cosmo["wa"]*(a - 1)) / a**(3*(1 + cosmo["w0"] + cosmo["wa"]))
     e_z = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omega_de)
@@ -544,7 +544,7 @@ def mode_limits(cosmo: dict, expt: dict) -> tuple[float, float]:
     return foreground, nonlinear
 
 
-def Tsys_tot(z: ArrayLike, expt: dict) -> np.ndarray:
+def system_temperature(z: ArrayLike, expt: dict) -> np.ndarray:
     """Total system temperature T_sys(z) [mK], from ``expt['Tsys_tot(z)']``."""
     return expt["Tsys_tot(z)"](z)
 
@@ -589,7 +589,7 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
     return inverse_beam_squared / n_u
 
 
-def Cnoise(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
+def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """Thermal noise power C_N of a cylinder interferometer [mK^2].
 
     Modes with |k_par| below the foreground cut k_fg or |k| above the
@@ -609,7 +609,7 @@ def Cnoise(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
 
     # Radiometer noise, T_sys^2 S_area / (n_pol t_tot nu_line)
     survey_volume = expt["Sarea"] * expt["dnutot"] / expt["nu_line"]
-    t_sys = Tsys_tot(cosmo["z"], expt)
+    t_sys = system_temperature(cosmo["z"], expt)
     noise = t_sys**2 * survey_volume / (npol * expt["ttot"] * expt["dnutot"])
 
     # Collecting area per receiver and the square root of the field of view
@@ -628,7 +628,7 @@ def Cnoise(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     return noise
 
 
-def Csignal(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
+def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """HI signal power C_S in redshift space (Kaiser) [mK^2].
 
     The bias is cosmo['bHI'], as prepare_bin sets it.
@@ -696,8 +696,8 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
 
     growth_rate, growth_factor = cosmo["f"], cosmo["D"]
     bias = cosmo["bHI"]
-    cs = Csignal(q, y, cosmo, expt)
-    cn = Cnoise(q, y, cosmo, expt)
+    cs = signal_power(q, y, cosmo, expt)
+    cn = noise_power(q, y, cosmo, expt)
     ctot = cs + cn
     fraction = cs / ctot
     amplitude = cosmo["fbao"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
@@ -824,9 +824,9 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
         raise ValueError("redshift bounds must satisfy 0 <= zmin < zmax")
     if not np.isfinite(kmax) or not 0 < kmax:
         raise ValueError("the largest wavenumber kmax must be finite and positive")
-    if not hi_bias.x[0] <= 0.5 * (zmin + zmax) <= hi_bias.x[-1]:
+    if not HI_BIAS_TABLE.x[0] <= 0.5 * (zmin + zmax) <= HI_BIAS_TABLE.x[-1]:
         raise ValueError(f"the bin center z = {0.5 * (zmin + zmax):.3f} is outside the HI bias table, "
-                         f"z = {hi_bias.x[0]:g} to {hi_bias.x[-1]:g}")
+                         f"z = {HI_BIAS_TABLE.x[0]:g} to {HI_BIAS_TABLE.x[-1]:g}")
     if cosmo["aperp"] != 1 or cosmo["apar"] != 1:
         raise ValueError("the supported model has unit fiducial dilations, aperp = apar = 1")
     for key in POSITIVE_INPUTS:
@@ -852,9 +852,9 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
         expt["n(x)"] = load_interferom_file(expt["n(x)"])
 
     # Bin-center values
-    cosmo["omega_HI"] = omega_HI(z)  # recorded in the full code's bin setup (tests/radiofisher)
-    cosmo["bHI"] = bias_HI(z)
-    cosmo["Tb"] = Tb(z, cosmo)
+    cosmo["omega_HI"] = hi_density(z)  # recorded in the full code's bin setup (tests/radiofisher)
+    cosmo["bHI"] = hi_bias(z)
+    cosmo["Tb"] = brightness_temperature(z, cosmo)
     cosmo["z"] = z
     cosmo["D"] = growth_factor(z)
     cosmo["f"] = growth_rate(z)
@@ -862,7 +862,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     cosmo["rnu"] = light_speed_km_s(cosmo)*(1+z)**2 / hubble(z)  # Perp/par. dist. scales
     if not np.isfinite([hubble(z), cosmo["r"], cosmo["D"], cosmo["f"]]).all():
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
-    if "Tsys_tot(z)" in expt and not _positive(Tsys_tot(z, expt)):
+    if "Tsys_tot(z)" in expt and not _positive(system_temperature(z, expt)):
         raise ValueError(f"T_sys at z = {z:.4g} must be finite and positive")
     if {"k_nl0", "survey_dnutot"} <= expt.keys() and {"k_in_min", "k_in_max"} <= cosmo.keys():
         kfg, knl = mode_limits(cosmo, expt)
@@ -891,7 +891,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
 # tests/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of the published pipeline, with the inputs
 # of rfisher.validation.published().
 
-# Samples in k and mu for the Simpson integration in fisher(). Both counts are even, and scipy's
+# Samples in k and mu for the Simpson integration in simpson_fisher(). Both counts are even, and scipy's
 # rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.
 NSAMP_K = 500
 NSAMP_U = 1500
@@ -927,7 +927,7 @@ def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
     return idfbao_dk
 
 
-def grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+def simpson_grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
     """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
     if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
         raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
@@ -954,7 +954,7 @@ def integrate_fisher_elements(derivs: list[np.ndarray], kgrid: ArrayLike, ugrid:
     return F
 
 
-def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
+def simpson_fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
            kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
     """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
@@ -963,7 +963,7 @@ def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, 
 
     Returns (F, paramnames).
     """
-    kgrid, ugrid = grids(kmin, kmax)
+    kgrid, ugrid = simpson_grids(kmin, kmax)
     cosmo, expt, volume_factor = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
     cosmo["dfbao_dk"] = fbao_derivative(cosmo["fbao"], kgrid)
     derivs, paramnames = fisher_integrands(kgrid, ugrid, cosmo, expt)
