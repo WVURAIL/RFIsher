@@ -287,6 +287,10 @@ RadioFisher and the CHIME Overview forecast. With Omega_r h^2 = 4.18e-5
 (photons at T_CMB = 2.7255 K plus N_eff = 3.046 massless neutrinos), E(z)
 would be higher by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz.
 
+The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
+CI runs `ruff format --check`); aligned tables and inline data keep their
+layout between `# fmt: off` and `# fmt: on`.
+
 Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
 are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel
 gives wrong results in five forecast tests on AVX-512 runners (up to 0.33% in
