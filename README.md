@@ -25,8 +25,8 @@ power unchanged.
     python -m pytest -q
 
 The table uses the adopted cosmology, inter-cylinder baselines, six fitted
-parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,760 retained
-hours. The Overview command repeats the clean reference forecast on the same
+parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,766 retained
+hours (a Julian year). The Overview command repeats the clean reference forecast on the same
 segmented quadrature as the table (its test compares with this package's own
 result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
 Each channel shares the damping s_NL with the survey, as the CHIME Overview

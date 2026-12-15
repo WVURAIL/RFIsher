@@ -15,7 +15,7 @@ bias has the opposite sign to response_dv. The tolerance uses its magnitude.
 The residual is additive covariance power. Noise, baseline density, the
 foreground mode limit, and nonlinear scale belong to the clean forecast.
 The integration grid is not a physical sample count.
-The table uses 8,760 retained hours. Keeping a fraction kappa of the data
+The table uses 8,766 retained hours (a Julian year). Keeping a fraction kappa of the data
 needs 1/kappa of that time for the same clean errors; a kept residual that
 grows the error is costed downstream, not here.
 

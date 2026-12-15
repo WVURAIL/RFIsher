@@ -75,6 +75,8 @@ several channels at once also shift each other's distances through the shared s_
 The distance errors sigma_dv change by less than 0.2%: the damping is nearly uncorrelated with the distance
 error. The response to the residual changes much more, in both directions. These are first-order tolerances;
 the power limits come from the finite fits and must be recomputed with the prior before anything is concluded.
+The values below were computed with the published RadioFisher inputs (`reference_grid.published()`), which the
+table used until RFIsher 3.0.0; the shipped table gives the current values.
 
 | Channel | a_tol, s_NL fitted alone (mK²) | a_tol, s_NL shared (mK²) | Shared / alone | Channel's share of the survey's s_NL information |
 | --- | --- | --- | --- | --- |
