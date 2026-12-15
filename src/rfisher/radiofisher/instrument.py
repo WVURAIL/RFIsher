@@ -3,13 +3,14 @@
 """Instrument geometry and mode cuts shared by noise and residual models."""
 
 import numpy as np
+import scipy.constants
 
 from .units import FORECAST_LIGHT_SPEED_KM_S
 
 
 def wavelength_m(frequency_mhz):
     """Wavelength in meters, using the forecast's speed-of-light convention."""
-    return FORECAST_LIGHT_SPEED_KM_S * 1000 / (frequency_mhz * 1e6)
+    return FORECAST_LIGHT_SPEED_KM_S * scipy.constants.kilo / (frequency_mhz * scipy.constants.mega)
 
 
 MODES = ("icyl",)   # the cylinder interferometer

@@ -18,13 +18,14 @@ pairs.
 from pathlib import Path
 
 import numpy as np
+import scipy.constants
 
 from . import chime
 from .units import FORECAST_LIGHT_SPEED_KM_S
 
 CYLINDERS, CYLINDER_SPACING_M = 4, 22.0
 FEEDS, FEED_SPACING_M = 256, 0.3048
-METERS_PER_X = FORECAST_LIGHT_SPEED_KM_S / 1000            # x = d / 300 m, the speed of light RadioFisher's file uses
+METERS_PER_X = FORECAST_LIGHT_SPEED_KM_S / scipy.constants.kilo   # x = d / 300 m, RadioFisher's speed of light
 INTER_FILE = "nx_CHIME_inter.dat"   # the inter-cylinder table's name; RFIsher ships it (rfisher.baselines)
 
 

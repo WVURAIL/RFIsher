@@ -10,7 +10,9 @@ The values are taken from S. Foreman's chime-update branch of RadioFisher
 (chime2021/experiments_CHIME.py), and only the keys that the forecast reads
 are kept.
 """
-import os
+from pathlib import Path
+
+import scipy.constants
 
 from .units import DEG_TO_RAD, HOUR_IN_MHZ_INVERSE, NU21_MHZ
 
@@ -58,11 +60,11 @@ CHIME = {
     'Ncyl': 4,  # cylinders
     'Ddish': 20.0,  # cylinder width [m]
     'cyl_area': 20 * (256*0.3048),  # illuminated area of one cylinder [m^2]
-    'Tsys_tot(z)': lambda z: 55 * 1e3,  # total system temperature [mK]
+    'Tsys_tot(z)': lambda z: 55 / scipy.constants.milli,  # total system temperature, 55 K [mK]
     'survey_dnutot': 400.0,  # bandwidth of the whole survey [MHz]
     'survey_numax': 800.0,  # top of the survey band [MHz]
     'dnu': 0.390,  # channel width [MHz]
     'Sarea': 31e3 * DEG_TO_RAD**2,  # survey area [rad^2]
-    'n(x)': os.path.join(os.path.dirname(__file__), 'data', 'nx_CHIME_800.dat'),
+    'n(x)': str(Path(__file__).parent / 'data' / 'nx_CHIME_800.dat'),
 }
 CHIME.update(SURVEY)
