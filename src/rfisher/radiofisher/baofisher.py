@@ -119,8 +119,7 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
     # The broadband shape is splined in log-log space through the points off
     # the wiggle region.
     idxs = np.where(np.logical_or(k_in <= kref[0], k_in >= kref[1]))
-    log_broadband = scipy.interpolate.UnivariateSpline(np.log(k_in[idxs]),
-                                                    np.log(pk_in[idxs]), k=3, s=0)
+    log_broadband = scipy.interpolate.UnivariateSpline(np.log(k_in[idxs]), np.log(pk_in[idxs]), k=3, s=0)
 
     def broadband(x):
         return np.exp(log_broadband(np.log(x)))
@@ -137,7 +136,7 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
     # smooth trend left in the wiggle region.
     wzeros = curvature.roots()
     wzeros = wzeros[np.where(np.logical_and(wzeros >= kref[0], wzeros <= kref[1]))]
-    wzeros = np.concatenate((wzeros, [kref[1],]))
+    wzeros = np.concatenate((wzeros, [kref[1]]))
     wtrend = scipy.interpolate.UnivariateSpline(wzeros, fwiggle(wzeros), k=3, s=0)
 
     # In the wiggle region, the smooth "no-bao" spectrum is the broadband spline
@@ -147,13 +146,11 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
     pk_nobao[idxs] *= wtrend(k_in[idxs])
     if not np.isfinite(pk_nobao).all() or np.any(pk_nobao <= 0):
         raise ValueError("the fitted smooth power spectrum is not positive and finite over the table")
-    fbao = (pk_in - pk_nobao)/pk_nobao
+    fbao = (pk_in - pk_nobao) / pk_nobao
 
     # Construct interpolating functions
-    pk_nobao_interp = scipy.interpolate.interp1d(k_in, pk_nobao, kind='linear',
-                                     bounds_error=False, fill_value=0.0)
-    fbao_interp = scipy.interpolate.interp1d(k_in, fbao, kind='linear',
-                                     bounds_error=False, fill_value=0.0)
+    pk_nobao_interp = scipy.interpolate.interp1d(k_in, pk_nobao, kind='linear', bounds_error=False, fill_value=0.0)
+    fbao_interp = scipy.interpolate.interp1d(k_in, fbao, kind='linear', bounds_error=False, fill_value=0.0)
     return pk_nobao_interp, fbao_interp
 
 
