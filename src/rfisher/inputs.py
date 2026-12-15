@@ -92,8 +92,8 @@ def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES
     """The telescope, by default CHIME as in the CHIME Overview, observing for ``hours`` of retained data.
 
     ``baselines`` is "inter-cylinder" (the default, since CHIME's analyses drop the
-    intra-cylinder pairs) or "all" (RadioFisher's as-built density, as the Overview's
-    forecast uses).
+    intra-cylinder pairs) or "all" (every pair of the as-built array, as the Overview's
+    forecast uses). Both are tables in meters (rfisher.baselines).
     """
     if telescope not in TELESCOPES:
         raise ValueError(f"unknown telescope {telescope!r}; choose one of {sorted(TELESCOPES)}")

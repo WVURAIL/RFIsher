@@ -90,7 +90,8 @@ def test_the_one_bin_and_joint_values_of_the_central_bin_are_different_calculati
 def test_the_published_grid_gives_the_value_the_published_code_gives():
     """On the published code's own grid (reference_grid), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
     value the published pipeline (RadioFisher chime-update 99a80dd) gives to 1e-8 with this package's power spectrum
-    and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison regenerable."""
+    and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison
+    regenerable."""
     cosmo, expt = reference_grid.published(inputs.cosmology(overview.OVERVIEW_COSMOLOGY), inputs.experiment())
     F, names = reference_grid.fisher(1.2, 1.3, cosmo, expt, inputs.background(cosmo))
     assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
