@@ -1,4 +1,3 @@
-
 import pytest
 
 from rfisher import cosmologies, pk_cache
@@ -55,9 +54,15 @@ def test_truncated_pk_header_is_refused(tmp_path):
         pk_cache.inspect_pk_cache(path)
 
 
-@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"),
-                                             ({"wa": 0.1}, "cosmological constant"),
-                                             ({"omega_k_0": 0.01}, "flat"), ({"omega_lambda_0": 0.6}, "flat")])
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"w0": -0.9}, "cosmological constant"),
+        ({"wa": 0.1}, "cosmological constant"),
+        ({"omega_k_0": 0.01}, "flat"),
+        ({"omega_lambda_0": 0.6}, "flat"),
+    ],
+)
 def test_a_cosmology_the_tables_do_not_describe_is_refused(change, message):
     # CAMB builds the tables with omk = 0 and w = -1: these fields would not enter the spectrum or its key
     cosmo = dict(cosmologies.parameters(), **change)
@@ -78,6 +83,7 @@ def test_the_split_made_here_matches_the_saved_split_to_a_stated_tolerance():
     digits: a change of 4e-16 in k moved f_BAO by 1.1e-5 (review of 2026-12-13, RFI-05). The bounds are ten times
     that."""
     import numpy as np
+
     saved = pk_cache.read_fit(cosmologies.fit_table_path(), cosmologies.pk_table_path())
     fresh = pk_cache.fit_components(cosmologies.pk_table_path())
     assert np.array_equal(fresh["k"], saved["k"]) and np.array_equal(fresh["pk"], saved["pk"])
@@ -92,6 +98,7 @@ def test_the_saved_split_reproduces_the_shipped_table():
     from rfisher import forecast, read_table
     from rfisher.bands import channel
     from rfisher.tolerance import tolerance
+
     shipped = next(r for r in read_table()["channels"] if r["channel"] == 16)
     F, names, _ = forecast.channel_fisher(channel(16), cosmo=cosmologies.cosmology(frozen=True))
     t = tolerance(F, names, shipped["damping_prior_information"])

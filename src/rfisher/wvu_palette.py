@@ -39,7 +39,7 @@ def tint(color, fraction=0.12):
     """Mix a palette color with white; fraction is the color's contribution."""
     if not 0 <= fraction <= 1:
         raise ValueError("tint fraction must be between zero and one")
-    rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+    rgb = [int(color[i : i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(255 + fraction * (c - 255)):02X}" for c in rgb)
 
 
@@ -51,9 +51,7 @@ def sequential_cmap():
     """
     from matplotlib.colors import LinearSegmentedColormap
 
-    cmap = LinearSegmentedColormap.from_list(
-        "wvu_blue", [NOT_QUITE_WHITE, STAR_CITY_BLUE, SAFETY_BLUE, BLUE], N=256
-    )
+    cmap = LinearSegmentedColormap.from_list("wvu_blue", [NOT_QUITE_WHITE, STAR_CITY_BLUE, SAFETY_BLUE, BLUE], N=256)
     return cmap.with_extremes(bad=COOPERS_GRAY)
 
 

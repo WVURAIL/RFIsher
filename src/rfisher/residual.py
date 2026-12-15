@@ -6,10 +6,12 @@ Quadrature weights supply the integration measure; refining the grid must not
 renormalize the residual. The modeled first-order bias scales linearly with
 the supplied power.
 """
+
 import numpy as np
 
 MODEL = "flat-additive-power-v1"
 UNITS = "mK^2"
+
 
 def unit_power(k, mu, cn, cs):
     """Unit additive covariance, independent of noise and quadrature density."""
@@ -48,8 +50,9 @@ def template_name(template) -> str:
         return model
     module, name = getattr(template, "__module__", None), getattr(template, "__qualname__", None)
     if not module or not name or "<" in name:
-        raise ValueError(f"cannot name the template {template!r}: give it a string attribute 'model' "
-                         "or use a module-level function")
+        raise ValueError(
+            f"cannot name the template {template!r}: give it a string attribute 'model' or use a module-level function"
+        )
     return f"{module}:{name}"
 
 
@@ -84,19 +87,21 @@ def normalization(cosmo, expt, k_range=None):
     nu = expt["nu_line"] / (1 + cosmo["z"])
     # The baseline table is piecewise linear and has no physical support
     # outside its knots. Its tiny extrapolation sentinel is not a baseline.
-    transverse = np.minimum(2 * np.pi * nu * knots / cosmo["r"],
-                            np.sqrt(knl**2 - kfg**2))
+    transverse = np.minimum(2 * np.pi * nu * knots / cosmo["r"], np.sqrt(knl**2 - kfg**2))
     left, right = transverse[:-1], transverse[1:]
     supported = ((values[:-1] > 0) | (values[1:] > 0)) & (right > left)
     lo, hi = left[supported], right[supported]
-    integral = np.sum(((knl**2-lo**2)**1.5 - (knl**2-hi**2)**1.5)/3
-                      - kfg*(hi**2-lo**2)/2)
-    volume = cosmo["r"]**2 * cosmo["rnu"] * integral / (2 * np.pi**2)
+    integral = np.sum(((knl**2 - lo**2) ** 1.5 - (knl**2 - hi**2) ** 1.5) / 3 - kfg * (hi**2 - lo**2) / 2)
+    volume = cosmo["r"] ** 2 * cosmo["rnu"] * integral / (2 * np.pi**2)
     temperature = float(rf.system_temperature(cosmo["z"], expt))
     if not np.isfinite(volume) or volume <= 0:
         raise ValueError("normalization requires positive supported mode volume")
     if not np.isfinite(temperature) or temperature <= 0:
         raise ValueError("normalization requires positive system temperature")
-    return {"model": NORMALIZATION, "mode_volume": float(volume),
-            "temperature_mK": temperature, "power_scale": float(temperature**2 / volume),
-            "relation": "a = power_scale * x**2"}
+    return {
+        "model": NORMALIZATION,
+        "mode_volume": float(volume),
+        "temperature_mK": temperature,
+        "power_scale": float(temperature**2 / volume),
+        "relation": "a = power_scale * x**2",
+    }

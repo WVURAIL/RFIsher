@@ -5,6 +5,7 @@ its production orders (forecast.RADIAL_ORDER, forecast.ANGULAR_ORDER) against th
 and the published code's Simpson grid (the Simpson section of radiofisher.py, 500 log k by 1500 mu) against the same
 refined value.
 """
+
 import numpy as np
 import pytest
 
@@ -29,9 +30,14 @@ def _published_grid(p):
 def channel_14():
     p = forecast.prepare(bands.channel(14))
     prior = {r["channel"]: r for r in read_table()["channels"]}[14]["damping_prior_information"]
-    return {route: tolerance(*fisher, prior) for route, fisher in (
-        ("production", forecast.integrate(p, *PRODUCTION)), ("refined", forecast.integrate(p, *REFINED)),
-        ("published grid", _published_grid(p)))}
+    return {
+        route: tolerance(*fisher, prior)
+        for route, fisher in (
+            ("production", forecast.integrate(p, *PRODUCTION)),
+            ("refined", forecast.integrate(p, *REFINED)),
+            ("published grid", _published_grid(p)),
+        )
+    }
 
 
 def test_doubling_the_quadrature_orders_does_not_move_the_tolerance(channel_14):
@@ -56,11 +62,20 @@ def test_the_published_grid_is_farther_from_the_refined_tolerance(channel_14):
 def test_the_overview_bin_converges_in_quadrature_order():
     """First Overview bin. Measured 2026-12-14: production orders 1.9e-10 from doubled orders in sigma(D_V)/D_V,
     the published grid 1.2e-2 from them (tools/convergence_2026-12-14.json). The bounds are 1e-8 and 1e-3."""
-    p = forecast.prepare_named(RedshiftBin(*overview.overview_bins()[0]), cosmology=overview.OVERVIEW_COSMOLOGY,
-                               baselines=overview.OVERVIEW_BASELINES, template=None)
-    sigma = {name: overview.combine([F], names)["sigma_dv"][0] for name, (F, names) in (
-        ("production", forecast.integrate(p, *PRODUCTION)), ("refined", forecast.integrate(p, *REFINED)),
-        ("published grid", _published_grid(p)))}
+    p = forecast.prepare_named(
+        RedshiftBin(*overview.overview_bins()[0]),
+        cosmology=overview.OVERVIEW_COSMOLOGY,
+        baselines=overview.OVERVIEW_BASELINES,
+        template=None,
+    )
+    sigma = {
+        name: overview.combine([F], names)["sigma_dv"][0]
+        for name, (F, names) in (
+            ("production", forecast.integrate(p, *PRODUCTION)),
+            ("refined", forecast.integrate(p, *REFINED)),
+            ("published grid", _published_grid(p)),
+        )
+    }
     assert sigma["production"] == pytest.approx(sigma["refined"], rel=1e-8, abs=0)
     assert abs(sigma["published grid"] / sigma["refined"] - 1) > 1e-3
 
@@ -75,8 +90,9 @@ def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
     p = forecast.prepare(bands.channel(29))
     edges = forecast.radial_edges(p)
     edges = edges[(edges >= 0.08) & (edges <= 0.12)]
-    F, names = forecast.integrate_segments(forecast.quadrature_segments(p, *PRODUCTION, edges=edges),
-                                           p["cosmo"], p["expt"], p["Vfac"])
+    F, names = forecast.integrate_segments(
+        forecast.quadrature_segments(p, *PRODUCTION, edges=edges), p["cosmo"], p["expt"], p["Vfac"]
+    )
     scale = np.sqrt(np.diag(F) / p["Vfac"])
     A, adaptive_names, _ = validation.adaptive_fisher(p, edges, lambda k: forecast.angular_edges(k, p), scale)
     assert adaptive_names == names

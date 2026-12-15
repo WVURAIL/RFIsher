@@ -24,6 +24,7 @@ Only two kinds of leaf are left out of the comparison, and `compare` lists them:
 the table's provenance (it names the code that ran) and each row's run time
 ("seconds").
 """
+
 import os
 
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -41,7 +42,7 @@ from pathlib import Path
 import numpy as np
 
 WORKERS = int(os.environ.get("COMPARE_WORKERS", "8"))
-sys.modules["radiofisher"] = None   # any import of a separate radiofisher package now fails
+sys.modules["radiofisher"] = None  # any import of a separate radiofisher package now fails
 EXCLUDED = (re.compile(r"^table\.provenance(\.|$)"), re.compile(r"^table\.channels\[\d+\]\.seconds$"))
 DTV = range(14, 37)
 PER = ("A", "bs8", "fs8", "aperp", "apar")
@@ -50,9 +51,12 @@ PER = ("A", "bs8", "fs8", "aperp", "apar")
 def fixture_paths():
     """The two fixture files: the Planck 2018 P(k) table and the ae723f7 reference."""
     import rfisher
+
     root = Path(rfisher.__file__).resolve()
-    return {"pk": root.parent / "data/pk_planck2018.dat",
-            "reference": root.parents[2] / "tests/data/reference_ae723f7.json"}
+    return {
+        "pk": root.parent / "data/pk_planck2018.dat",
+        "reference": root.parents[2] / "tests/data/reference_ae723f7.json",
+    }
 
 
 def plain(value):
@@ -71,18 +75,27 @@ def plain(value):
 def joint_bin(edge):
     from rfisher import forecast, residual, tolerance
     from rfisher.bands import NU21_MHZ, Band
+
     lo, hi = edge
     band = Band(0, NU21_MHZ / (1 + hi), NU21_MHZ / (1 + lo))
     F, names, p = forecast.channel_fisher(band)
     n = residual.normalization(p["cosmo"], p["expt"])
     t = tolerance.tolerance(F, names)
-    return {"F": F, "names": list(names), "mode_volume": n["mode_volume"], "sigma": t["sigma_dv"],
-                "response": t["response_dv"], "low": band.low_mhz, "high": band.high_mhz,
-                "s_nl": float(p["cosmo"]["sigma_nl"]) ** 2}
+    return {
+        "F": F,
+        "names": list(names),
+        "mode_volume": n["mode_volume"],
+        "sigma": t["sigma_dv"],
+        "response": t["response_dv"],
+        "low": band.low_mhz,
+        "high": band.high_mhz,
+        "s_nl": float(p["cosmo"]["sigma_nl"]) ** 2,
+    }
 
 
 def mode_volume_of(band):
     from rfisher import forecast, residual
+
     p = forecast.prepare(band)
     return residual.normalization(p["cosmo"], p["expt"])["mode_volume"]
 
@@ -91,6 +104,7 @@ def joint_response(bins, shared):
     """As scripts/check_joint_forecast.py of the dissertation: error of each bin's distance, bias of bin j per
     unit power in bin i over the error of bin j, and the shift of each s_NL per unit power in bin i."""
     from rfisher.tolerance import DV_WEIGHTS, RESIDUAL
+
     n, per = len(bins), PER + (() if shared else ("s_NL",))
     size = n * len(per) + (1 if shared else 0)
     F = np.zeros((size, size))
@@ -112,6 +126,7 @@ def joint_response(bins, shared):
 def historical(label):
     from rfisher import cosmologies, telescopes, validation
     from rfisher import radiofisher as rf
+
     cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.EXPERIMENTS["chime"])
     # the fixture's inputs: the published constants, table and year (validation.published)
     cosmo, expt = validation.published(cosmo, expt)
@@ -130,6 +145,7 @@ def compute():
     import rfisher
     from rfisher import bands, cosmologies, forecast, overview, table
     from rfisher import radiofisher as rf
+
     data = fixture_paths()
     out = {"setup": {}}
 
@@ -141,15 +157,20 @@ def compute():
         bins = list(pool.map(joint_bin, overview.overview_bins()))
         volumes = list(pool.map(mode_volume_of, channels))
         hist = list(pool.map(historical, ("scalar", "callable", "clean")))
-    out["joint"] = {"bins": bins, "shared": joint_response(bins, True), "own": joint_response(bins, False),
-                    "channel_mode_volume": dict(zip([b.channel for b in channels], volumes, strict=True))}
+    out["joint"] = {
+        "bins": bins,
+        "shared": joint_response(bins, True),
+        "own": joint_response(bins, False),
+        "channel_mode_volume": dict(zip([b.channel for b in channels], volumes, strict=True)),
+    }
     out["overview"] = overview.reference(WORKERS)
 
     out["spline"] = {}
     for name in ("cmbspa2026", "planck2018"):
         c = cosmologies.cosmology(name)
-        out["spline"][name] = {key: {"x": np.asarray(c[key].x), "y": np.asarray(c[key].y)}
-                               for key in ("pk_nobao", "fbao")}
+        out["spline"][name] = {
+            key: {"x": np.asarray(c[key].x), "y": np.asarray(c[key].y)} for key in ("pk_nobao", "fbao")
+        }
 
     p = forecast.prepare(bands.channel(29))
     c, e = p["cosmo"], p["expt"]
@@ -157,13 +178,17 @@ def compute():
     KP, KL = np.meshgrid(kp, kp)
     q, y = c["r"] * KP, c["rnu"] * KL
     D, names = rf.fisher_integrands(kp[:50], np.linspace(0, 1, 40), c, e)
-    out["direct"] = {"Csignal": rf.signal_power(q, y, c, e), "Cnoise": rf.noise_power(q, y, c, e),
-                     "interferometer_response": rf.interferometer_response(q, y, c, e),
-                     "INF_NOISE": rf.INF_NOISE, "integrands": np.asarray(D), "names": names}
+    out["direct"] = {
+        "Csignal": rf.signal_power(q, y, c, e),
+        "Cnoise": rf.noise_power(q, y, c, e),
+        "interferometer_response": rf.interferometer_response(q, y, c, e),
+        "INF_NOISE": rf.INF_NOISE,
+        "integrands": np.asarray(D),
+        "names": names,
+    }
 
     fixtures = {key: hashlib.sha256(path.read_bytes()).hexdigest() for key, path in data.items()}
-    out["historical"] = {"fixture_sha256": fixtures,
-                         **dict(zip(("scalar", "callable", "clean"), hist, strict=True))}
+    out["historical"] = {"fixture_sha256": fixtures, **dict(zip(("scalar", "callable", "clean"), hist, strict=True))}
     out["setup"]["rfisher"] = rfisher.__file__
     out["setup"]["radiofisher"] = rf.__file__
     assert sys.modules.get("radiofisher") is None

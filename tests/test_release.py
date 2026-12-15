@@ -1,4 +1,5 @@
 """The release labels agree: the module, the package metadata and the citation."""
+
 import re
 from pathlib import Path
 
@@ -15,5 +16,5 @@ def test_the_version_is_the_same_everywhere():
     project = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(), re.MULTILINE).group(1)
     assert rfisher.__version__ == project
     citation = ROOT / "CITATION.cff"
-    if citation.exists():   # the source distribution carries no citation file
+    if citation.exists():  # the source distribution carries no citation file
         assert re.search(r'^version: "([^"]+)"', citation.read_text(), re.MULTILINE).group(1) == project

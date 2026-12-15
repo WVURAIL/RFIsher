@@ -8,6 +8,7 @@ channel alone. A change to the cosmologies, the telescopes, the residual model, 
 requires a new table. A change of the detector's threshold words changes the
 kept strength compared with the table, so it does not require a new forecast.
 """
+
 import copy
 import csv
 import json
@@ -33,8 +34,17 @@ from .tolerance import FITTED, target_tolerance, tolerance
 
 SCHEMA = "rfisher-channel-table-v3"
 TABLE = "channel_table.json"
-CSV_COLUMNS = ["channel", "role", "low_mhz", "high_mhz", "z_center", "sigma_dv", "response_dv", "a_tol",
-               "damping_prior_information"]
+CSV_COLUMNS = [
+    "channel",
+    "role",
+    "low_mhz",
+    "high_mhz",
+    "z_center",
+    "sigma_dv",
+    "response_dv",
+    "a_tol",
+    "damping_prior_information",
+]
 
 
 def _survey(damping, telescope, backend):
@@ -55,8 +65,10 @@ def _declaration(result: dict) -> dict:
     declared = result.get("declaration")
     missing = [k for k in DECLARED if not isinstance(declared, dict) or k not in declared]
     if missing:
-        raise ValueError(f"the backend does not declare {missing}: a backend returns a 'declaration' with "
-                         f"{list(DECLARED)} (see rfisher.results)")
+        raise ValueError(
+            f"the backend does not declare {missing}: a backend returns a 'declaration' with "
+            f"{list(DECLARED)} (see rfisher.results)"
+        )
     if not isinstance(declared["power_units"], str) or not declared["power_units"]:
         raise ValueError("the backend must declare the units of the template amplitude (power_units)")
     return declared
@@ -69,9 +81,14 @@ def _bounded(result: dict, key: str = "a_tol") -> dict:
     return result
 
 
-def row(band: Band, template=residual.unit_power, target=None,
-        telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
-        damping=_damping.DEFAULT_MODE) -> dict:
+def row(
+    band: Band,
+    template=residual.unit_power,
+    target=None,
+    telescope: str = telescopes.DEFAULT_TELESCOPE,
+    backend=forecast.DEFAULT_BACKEND,
+    damping=_damping.DEFAULT_MODE,
+) -> dict:
     """Forecast one channel and reduce it to its table row.
 
     backend is a name in forecast.BACKENDS or a function with the same
@@ -89,17 +106,30 @@ def row(band: Band, template=residual.unit_power, target=None,
     own = _damping.marginal_information(b["F"], b["names"])
     prior = dict(_damping.LOCAL, channel_information=own) if survey is None else _damping.channel_prior(own, survey)
     t = _bounded(tolerance(b["F"], b["names"], prior["prior_information"]))
-    out = {"channel": band.channel, "role": band.role, "low_mhz": band.low_mhz, "high_mhz": band.high_mhz,
-           "z_min": band.z_min, "z_max": band.z_max, "z_center": b["z_center"],
-           "sigma_dv": t["sigma_dv"], "bias_dv_per_unit_a": t["bias_dv_per_unit_a"],
-           "response_dv": t["response_dv"], "a_tol": t["a_tol"], "dilations": t["dilations"],
-           "condition": t["condition"], "normalization": b["normalization"], "damping": prior,
-           "damping_prior_information": prior["prior_information"],
-           "residual": {"model": residual.template_name(template), "power_units": declared["power_units"]},
-           "declaration": declared}
+    out = {
+        "channel": band.channel,
+        "role": band.role,
+        "low_mhz": band.low_mhz,
+        "high_mhz": band.high_mhz,
+        "z_min": band.z_min,
+        "z_max": band.z_max,
+        "z_center": b["z_center"],
+        "sigma_dv": t["sigma_dv"],
+        "bias_dv_per_unit_a": t["bias_dv_per_unit_a"],
+        "response_dv": t["response_dv"],
+        "a_tol": t["a_tol"],
+        "dilations": t["dilations"],
+        "condition": t["condition"],
+        "normalization": b["normalization"],
+        "damping": prior,
+        "damping_prior_information": prior["prior_information"],
+        "residual": {"model": residual.template_name(template), "power_units": declared["power_units"]},
+        "declaration": declared,
+    }
     if target is not None:
-        out["target"] = _bounded(target_tolerance(b["F"], b["names"], target,
-                                                  damping_information=prior["prior_information"]))
+        out["target"] = _bounded(
+            target_tolerance(b["F"], b["names"], target, damping_information=prior["prior_information"])
+        )
     if out["a_tol"] is None or out.get("target", {}).get("a_tol", 0) is None:
         out["unbounded"] = True
     out["seconds"] = time.monotonic() - t0
@@ -113,9 +143,12 @@ def _git_commit(path) -> str | None:
     repository (a virtual environment in a project, say) is not that repository's HEAD.
     """
     try:
+
         def git(*a):
-            return subprocess.run(["git", "-C", str(path), *a], capture_output=True, text=True,
-                                  check=True).stdout.strip()
+            return subprocess.run(
+                ["git", "-C", str(path), *a], capture_output=True, text=True, check=True
+            ).stdout.strip()
+
         git("ls-files", "--error-unmatch", "__init__.py")
         head = git("rev-parse", "HEAD")
         return head + ("+dirty" if git("status", "--porcelain") else "")
@@ -126,6 +159,7 @@ def _git_commit(path) -> str | None:
 def _radiofisher_source() -> dict:
     """The backend subpackage and the RadioFisher release it was taken from (its commit is RFIsher's)."""
     from .radiofisher import SOURCE
+
     return {"package": "rfisher.radiofisher", "derived_from": dict(SOURCE)}
 
 
@@ -133,17 +167,27 @@ def provenance(telescope: str = telescopes.DEFAULT_TELESCOPE, radiofisher: bool 
     """The code and inputs of a table; the RadioFisher backend and inputs only when that backend made it."""
     out = {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)}}
     if radiofisher:
-        density = Path(telescopes.experiment(telescope=telescope)["n(d)"])   # the baseline table the forecast reads
-        out.update({"radiofisher": _radiofisher_source(),
-                    "pk_table": {"name": cosmologies.PK_TABLES[cosmologies.DEFAULT_COSMOLOGY],
-                                 "sha256": pk_cache.file_sha256(cosmologies.pk_table_path())},
-                    "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)}})
+        density = Path(telescopes.experiment(telescope=telescope)["n(d)"])  # the baseline table the forecast reads
+        out.update(
+            {
+                "radiofisher": _radiofisher_source(),
+                "pk_table": {
+                    "name": cosmologies.PK_TABLES[cosmologies.DEFAULT_COSMOLOGY],
+                    "sha256": pk_cache.file_sha256(cosmologies.pk_table_path()),
+                },
+                "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)},
+            }
+        )
     out.update(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__)
     return out
 
 
-def check_request(bands, telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
-                  damping=_damping.DEFAULT_MODE):
+def check_request(
+    bands,
+    telescope: str = telescopes.DEFAULT_TELESCOPE,
+    backend=forecast.DEFAULT_BACKEND,
+    damping=_damping.DEFAULT_MODE,
+):
     """Refuse an unknown telescope or backend, or a band the forecast cannot take, before any forecast runs.
 
     Returns the survey information the damping option names (None for "local").
@@ -164,9 +208,16 @@ def check_request(bands, telescope: str = telescopes.DEFAULT_TELESCOPE, backend=
     return survey
 
 
-def build_table(bands=None, workers: int | None = None, *, template=residual.unit_power, target=None,
-                telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
-                damping=_damping.DEFAULT_MODE) -> dict:
+def build_table(
+    bands=None,
+    workers: int | None = None,
+    *,
+    template=residual.unit_power,
+    target=None,
+    telescope: str = telescopes.DEFAULT_TELESCOPE,
+    backend=forecast.DEFAULT_BACKEND,
+    damping=_damping.DEFAULT_MODE,
+) -> dict:
     """Forecast every channel (in parallel) and return the table.
 
     damping is "survey" (the default: s_NL shared with CHIME's Overview bins)
@@ -197,10 +248,18 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
             try:
                 pickle.dumps(function)
             except (pickle.PicklingError, AttributeError, TypeError) as error:
-                raise ValueError(f"with more than one worker the {what} must be a module-level function that "
-                                 f"worker processes can import ({error}); or give workers=1") from None
-    one = partial(row, template=template, target=target, telescope=telescope, backend=fisher,
-                  damping="local" if survey is None else survey)
+                raise ValueError(
+                    f"with more than one worker the {what} must be a module-level function that "
+                    f"worker processes can import ({error}); or give workers=1"
+                ) from None
+    one = partial(
+        row,
+        template=template,
+        target=target,
+        telescope=telescope,
+        backend=fisher,
+        damping="local" if survey is None else survey,
+    )
     if workers == 1:
         rows = [one(b) for b in bands]
     else:
@@ -211,23 +270,35 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
         raise ValueError("the backend declared different models for different channels")
     given = {}
     if default:
-        given.update(cosmology=cosmologies.DEFAULT_COSMOLOGY,
-                     cosmology_description=cosmologies.COSMOLOGY_NAMES[cosmologies.DEFAULT_COSMOLOGY],
-                     experiment=experiment, baselines=telescopes.baselines_used(telescope),
-                     retained_hours=telescopes.RETAINED_HOURS)
+        given.update(
+            cosmology=cosmologies.DEFAULT_COSMOLOGY,
+            cosmology_description=cosmologies.COSMOLOGY_NAMES[cosmologies.DEFAULT_COSMOLOGY],
+            experiment=experiment,
+            baselines=telescopes.baselines_used(telescope),
+            retained_hours=telescopes.RETAINED_HOURS,
+        )
     given.update(residual=model, power_units=residual.UNITS if declared is None else declared["power_units"])
     if default:
         given["strength_normalization"] = residual.NORMALIZATION if template is residual.unit_power else None
-    given.update(fitted=list(FITTED),
-                 damping={"mode": "local"} if survey is None else {"mode": "survey", **copy.deepcopy(survey)},
-                 tolerance_on="D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par")
+    given.update(
+        fitted=list(FITTED),
+        damping={"mode": "local"} if survey is None else {"mode": "survey", **copy.deepcopy(survey)},
+        tolerance_on="D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par",
+    )
     if default:
-        given["quadrature"] = {"radial_order": forecast.RADIAL_ORDER, "angular_order": forecast.ANGULAR_ORDER,
-                               "bao_derivative_step": forecast.STEP}
+        given["quadrature"] = {
+            "radial_order": forecast.RADIAL_ORDER,
+            "angular_order": forecast.ANGULAR_ORDER,
+            "bao_derivative_step": forecast.STEP,
+        }
     if declared is not None:
         given["declaration"] = declared
-    table = {"schema": SCHEMA, "inputs": given, "provenance": provenance(telescope, radiofisher=default),
-             "channels": rows}
+    table = {
+        "schema": SCHEMA,
+        "inputs": given,
+        "provenance": provenance(telescope, radiofisher=default),
+        "channels": rows,
+    }
     if target is not None:
         table["inputs"]["target"] = target
     if telescope != telescopes.DEFAULT_TELESCOPE:
@@ -239,7 +310,7 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
 
 
 REQUIRED = ("channel", "low_mhz", "high_mhz", "z_center", "sigma_dv", "response_dv", "a_tol")
-RECIPROCAL = 1e-12   # a_tol |R| = 1 to this relative accuracy (a_tol = 1/|R| rounds once)
+RECIPROCAL = 1e-12  # a_tol |R| = 1 to this relative accuracy (a_tol = 1/|R| rounds once)
 
 
 def _check_tolerance(where: str, sigma, response, a_tol) -> None:
@@ -250,8 +321,12 @@ def _check_tolerance(where: str, sigma, response, a_tol) -> None:
     if response == 0:
         if a_tol is not None:
             raise ValueError(f"{where}: a zero response has no tolerance (null)")
-    elif not (isinstance(a_tol, (int, float)) and math.isfinite(a_tol) and a_tol > 0
-              and abs(a_tol * abs(response) - 1) <= RECIPROCAL):
+    elif not (
+        isinstance(a_tol, (int, float))
+        and math.isfinite(a_tol)
+        and a_tol > 0
+        and abs(a_tol * abs(response) - 1) <= RECIPROCAL
+    ):
         raise ValueError(f"{where}: a_tol is not 1/|response|")
 
 

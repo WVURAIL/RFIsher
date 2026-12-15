@@ -11,19 +11,22 @@ set (N_eff) is Planck 2018's. Everything but the cosmological parameters
 (HI models, s_NL, the growth index, the experiment) is the CHIME Overview's
 in every cosmology.
 """
+
 from importlib import resources
 
 from . import pk_cache
 from . import radiofisher as rf
 
 DEFAULT_COSMOLOGY = "cmbspa2026"
-COSMOLOGY_NAMES = {"cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
-                   "planck2018": "Planck 2018, as in the CHIME Overview"}
+COSMOLOGY_NAMES = {
+    "cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
+    "planck2018": "Planck 2018, as in the CHIME Overview",
+}
 # Planck 2018 (CMB only) best fit, CHIME Collaboration 2022 Equation (A8)
 PLANCK2018 = {
     "omega_M_0": 0.3158,
     "omega_lambda_0": 1 - 0.3158,
-    "omega_b_0": 0.022383/0.6732**2,
+    "omega_b_0": 0.022383 / 0.6732**2,
     "N_eff": 3.046,
     "h": 0.6732,
     "ns": 0.96605,
@@ -46,9 +49,9 @@ def _from_physical(c: dict) -> dict:
     return {**PLANCK2018, **c, "w0": -1.0, "wa": 0.0}
 
 
-FIDUCIALS = {"cmbspa2026": _from_physical(CMBSPA2026), "planck2018": PLANCK2018}   # each cosmology's parameters
+FIDUCIALS = {"cmbspa2026": _from_physical(CMBSPA2026), "planck2018": PLANCK2018}  # each cosmology's parameters
 PK_TABLES = {"planck2018": "pk_planck2018.dat", "cmbspa2026": "pk_cmbspa2026.dat"}
-FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}   # the split of record (pk_cache.write_fit)
+FIT_TABLES = {"cmbspa2026": "pk_cmbspa2026_fit.dat"}  # the split of record (pk_cache.write_fit)
 
 
 def pk_table_path(name: str = DEFAULT_COSMOLOGY):
@@ -79,8 +82,10 @@ def cosmology(name: str = DEFAULT_COSMOLOGY, *, frozen: bool = False) -> dict:
     cosmo = parameters(name)
     path = pk_table_path(name)
     if not pk_cache.cache_matches(path, cosmo):
-        raise ValueError(f"{path} was not built for this cosmology; rebuild it with "
-                         "rfisher.pk_cache.build_pk_cache (needs the optional camb)")
+        raise ValueError(
+            f"{path} was not built for this cosmology; rebuild it with "
+            "rfisher.pk_cache.build_pk_cache (needs the optional camb)"
+        )
     if frozen:
         return pk_cache.attach_fit(cosmo, fit_table_path(name), path)
     return rf.load_power_spectrum(cosmo, str(path))

@@ -1,4 +1,5 @@
 """The licence boundary and the import direction of the backend and the seam."""
+
 import ast
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "rfisher"
-AFL_LINE = "SPDX-License-Identifier: " + "AFL-3.0"   # split so this file does not carry it
+AFL_LINE = "SPDX-License-Identifier: " + "AFL-3.0"  # split so this file does not carry it
 
 
 def imported_modules(path: Path) -> list[str]:

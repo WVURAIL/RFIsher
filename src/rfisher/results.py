@@ -26,6 +26,7 @@ default. summarize_fisher below reduces any backend's matrix to a clean
 covariance and a first-order bias, and rfisher.tolerance turns that into the
 residual limit of the channel.
 """
+
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, TypedDict
@@ -62,7 +63,7 @@ def _names(values: Iterable[str], label: str) -> tuple[str, ...]:
     return values
 
 
-SYMMETRY_TOLERANCE = 1e-10   # largest asymmetry accepted after diagonal normalization
+SYMMETRY_TOLERANCE = 1e-10  # largest asymmetry accepted after diagonal normalization
 
 
 def _real_array(values, label):
@@ -134,8 +135,15 @@ class FisherResult:
         return ProjectedResult(names, covariance, bias)
 
 
-def summarize_fisher(F: ArrayLike, names: Iterable[str], parameters: Iterable[str], *, residual: str | None = "_Pres",
-                     bias_projection: ArrayLike | None = None, max_condition: float = 1e8) -> FisherResult:
+def summarize_fisher(
+    F: ArrayLike,
+    names: Iterable[str],
+    parameters: Iterable[str],
+    *,
+    residual: str | None = "_Pres",
+    bias_projection: ArrayLike | None = None,
+    max_condition: float = 1e8,
+) -> FisherResult:
     """Return clean covariance and first-order bias for selected parameters.
 
     Omitted parameters are held fixed. Included nuisance parameters are

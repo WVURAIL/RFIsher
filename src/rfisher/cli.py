@@ -2,13 +2,15 @@
 rfisher figures  -- draw the per-channel plates and the summary from a table
 rfisher overview -- reproduce the CHIME Overview forecast, then run it in 6 MHz channels (--telescope, --cosmology)
 """
+
 import argparse
 from pathlib import Path
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="rfisher", description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="rfisher", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="command", required=True)
     t = sub.add_parser("table", help="forecast every channel and write the table")
     t.add_argument("--out", type=Path, required=True)
@@ -18,8 +20,12 @@ def main(argv=None):
     t.add_argument("--target", help="also give the tolerance on dv, aperp, apar or fs8")
     t.add_argument("--telescope", default="chime", help="telescope (default: chime)")
     t.add_argument("--backend", default="radiofisher", help="Fisher backend (default: radiofisher)")
-    t.add_argument("--damping", choices=("survey", "local"), default="survey",
-                   help="s_NL shared with the survey's Overview bins (default), or fitted on each channel alone")
+    t.add_argument(
+        "--damping",
+        choices=("survey", "local"),
+        default="survey",
+        help="s_NL shared with the survey's Overview bins (default), or fitted on each channel alone",
+    )
     t.add_argument("--workers", type=int)
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
@@ -40,12 +46,14 @@ def main(argv=None):
     band_file = getattr(args, "bands", None)
     if getattr(args, "target", None) is not None:
         from .tolerance import TARGETS
+
         if args.target not in TARGETS:
             ap.error(f"unknown target {args.target!r}; choose one of {', '.join(TARGETS)}")
     # a requested channel must be in what the command reads: the table for figures, the band file otherwise
     known = None
     if args.command == "figures":
         from .table import read_table
+
         try:
             drawn = read_table(args.table)
         except (OSError, ValueError) as error:  # json.JSONDecodeError is a ValueError
@@ -53,6 +61,7 @@ def main(argv=None):
         known = {r["channel"] for r in drawn["channels"]}
     elif pick is not None or band_file is not None:
         from .bands import channels
+
         try:
             known = {b.channel for b in channels(band_file)}
         except (OSError, ValueError) as error:
@@ -64,11 +73,13 @@ def main(argv=None):
         ap.error("workers must be positive")
     if getattr(args, "telescope", "chime") != "chime":
         from .telescopes import TELESCOPES
+
         if args.telescope not in TELESCOPES:
             ap.error(f"unknown telescope {args.telescope!r}; choose one of {', '.join(sorted(TELESCOPES))}")
     if args.command == "overview":
         from .cosmologies import FIDUCIALS
         from .telescopes import survey_z_edges
+
         if args.cosmology not in FIDUCIALS:
             ap.error(f"unknown cosmology {args.cosmology!r}; choose one of {', '.join(sorted(FIDUCIALS))}")
         try:
@@ -77,11 +88,13 @@ def main(argv=None):
             ap.error(str(error))
     if getattr(args, "backend", "radiofisher") != "radiofisher":
         from .forecast import BACKENDS
+
         if args.backend not in BACKENDS:
             ap.error(f"unknown backend {args.backend!r}; choose one of {', '.join(sorted(BACKENDS))}")
     template = None
     if getattr(args, "template", None) is not None:
         from . import residual
+
         try:
             template = residual.load_template(args.template)
         except (ImportError, AttributeError, TypeError, ValueError) as error:
@@ -91,15 +104,22 @@ def main(argv=None):
         from . import residual
         from .bands import channels
         from .table import build_table, check_request, write_table
+
         bands = [b for b in channels(band_file) if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
-        try:   # a band or option the forecast cannot take is a usage error, found before any forecast runs
+        try:  # a band or option the forecast cannot take is a usage error, found before any forecast runs
             survey = check_request(bands, args.telescope, args.backend, args.damping)
         except ValueError as error:
             ap.error(f"{error}" + (" (--damping local)" if "damping='local'" in str(error) else ""))
-        table = build_table(bands, args.workers, template=template, target=args.target,
-                            telescope=args.telescope, backend=args.backend,
-                            damping="local" if survey is None else survey)
+        table = build_table(
+            bands,
+            args.workers,
+            template=template,
+            target=args.target,
+            telescope=args.telescope,
+            backend=args.backend,
+            damping="local" if survey is None else survey,
+        )
         for path in write_table(table, args.out):
             print(path)
     elif args.command == "overview":
@@ -107,6 +127,7 @@ def main(argv=None):
 
         from .figures import overview_figure
         from .overview import reference
+
         args.out.mkdir(parents=True, exist_ok=True)
         result = reference(args.workers, args.cosmology, args.telescope)
         path = args.out / f"overview_{args.cosmology}.json"
@@ -116,6 +137,7 @@ def main(argv=None):
 
     else:
         from .figures import draw_all
+
         for path in draw_all(drawn, args.out, pick):
             print(path)
 

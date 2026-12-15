@@ -1,5 +1,6 @@
 """The baseline density: rebuilt from the layout, the inter-cylinder copy the table uses, and both density tables
 and their receiver-pair counts from the CHIME geometry."""
+
 import numpy as np
 import pytest
 
@@ -45,6 +46,7 @@ def test_the_sequential_map_runs_white_to_blue():
     from matplotlib.colors import to_rgb
 
     from rfisher import wvu_palette as wvu
+
     cmap = wvu.sequential_cmap()
     lightness = [sum(cmap(x)[:3]) for x in (0.0, 0.5, 1.0)]
     assert lightness[0] > lightness[1] > lightness[2]
@@ -90,8 +92,17 @@ def test_a_meter_table_converts_to_x_at_the_speed_of_light(tmp_path):
         np.testing.assert_allclose(nx.y, np.array([0.0, 2.0, 1.0]) * length**2, rtol=1e-15)
 
 
-@pytest.mark.parametrize("geometry", [{"rows": 0}, {"columns": 2.5}, {"rows": True}, {"row_spacing_m": -1.0},
-                                      {"column_spacing_m": 0.0}, {"row_spacing_m": np.nan}])
+@pytest.mark.parametrize(
+    "geometry",
+    [
+        {"rows": 0},
+        {"columns": 2.5},
+        {"rows": True},
+        {"row_spacing_m": -1.0},
+        {"column_spacing_m": 0.0},
+        {"row_spacing_m": np.nan},
+    ],
+)
 def test_invalid_grid_geometry_is_refused(geometry):
     layout = {"rows": 2, "columns": 2, "row_spacing_m": 5.0, "column_spacing_m": 5.0} | geometry
     with pytest.raises(ValueError):
@@ -103,8 +114,9 @@ def test_a_single_row_needs_no_row_spacing():
     assert baselines.grid_density(d, 1, 4, 0.0, 1.0).sum() > 0
 
 
-@pytest.mark.parametrize("rows", [[[0.2, 1.0], [0.1, 1.0]], [[0.1, 1.0], [0.2, -1.0]], [[0.1, 1.0], [0.2, np.nan]],
-                                  [[0.1, 1.0]]])
+@pytest.mark.parametrize(
+    "rows", [[[0.2, 1.0], [0.1, 1.0]], [[0.1, 1.0], [0.2, -1.0]], [[0.1, 1.0], [0.2, np.nan]], [[0.1, 1.0]]]
+)
 def test_invalid_density_files_are_refused(tmp_path, rows):
     path = tmp_path / "nx.dat"
     np.savetxt(path, np.array(rows))

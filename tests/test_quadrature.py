@@ -1,4 +1,5 @@
 """Quadrature measures, moving discontinuities, and direct BAO derivatives."""
+
 import copy
 
 import numpy as np
@@ -12,7 +13,7 @@ from rfisher.radiofisher import mode_limits
 from rfisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
-DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])   # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
+DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])  # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
 
 
 def unit_power(k, mu, cn, cs):
@@ -28,8 +29,9 @@ def channel():
     del expt["n(x)"]
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(pk_table_path("planck2018")))
     expt = dict(expt, P_res=unit_power, **{"n(d)": str(telescopes.chime.inter_file())})
-    c, e, vfac = rf.prepare_bin(expt["nu_line"] / 566 - 1, expt["nu_line"] / 560 - 1, cosmo, expt,
-                                rf.background_evolution_splines(cosmo))
+    c, e, vfac = rf.prepare_bin(
+        expt["nu_line"] / 566 - 1, expt["nu_line"] / 560 - 1, cosmo, expt, rf.background_evolution_splines(cosmo)
+    )
     return c, e, vfac, np.asarray(e["n(x)"].x)
 
 
@@ -57,6 +59,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
     def integrands(k, mu, cosmo, expt, *, paired):
         assert paired
         return [np.ones_like(k), k, mu], ["constant", "k", "_Pres"]
+
     monkeypatch.setattr(rf, "fisher_integrands", integrands)
     segments = list(forecast.segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
     got, names = integrate_segments(iter(segments), {}, {}, 2.5)
@@ -72,6 +75,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
 def test_direct_derivative_cutoff_and_centered_rule():
     def fbao(k):
         return np.asarray(k) ** 3
+
     derivative = rf.DirectBAODerivative(fbao)
     k = np.array([0.01, 0.03, 0.031, 0.1])
     expected = np.where(k <= 0.03, 0.0, (fbao(k + 1e-7 / 2) - fbao(k - 1e-7 / 2)) / 1e-7)
@@ -152,17 +156,16 @@ def test_supported_mode_volume_is_analytic(channel):
     for k, mu, w in _segments(c, e, knots, (8, 1), kmax=knl):
         x = k * np.sqrt(1 - mu**2) * c["r"] / (2 * np.pi * nu)
         q, y = c["r"] * k * np.sqrt(1 - mu**2), c["rnu"] * k * mu
-        supported = ((rf.noise_power(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0)
-                     & (x >= knots[0]) & (x <= knots[-1]))
+        supported = (rf.noise_power(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0) & (x >= knots[0]) & (x <= knots[-1])
         total += w[supported].sum()
     values = density.y
     kperp = np.minimum(2 * np.pi * nu * knots / c["r"], np.sqrt(knl**2 - kfg**2))
     lo, hi = kperp[:-1], kperp[1:]
     keep = ((values[:-1] > 0) | (values[1:] > 0)) & (hi > lo)
     lo, hi = lo[keep], hi[keep]
-    analytic = 2 * np.sum(((knl**2 - lo**2)**1.5 - (knl**2 - hi**2)**1.5) / 3 - kfg * (hi**2 - lo**2) / 2)
+    analytic = 2 * np.sum(((knl**2 - lo**2) ** 1.5 - (knl**2 - hi**2) ** 1.5) / 3 - kfg * (hi**2 - lo**2) / 2)
     assert total == pytest.approx(analytic, rel=1e-12)
-    assert analytic == pytest.approx(0.0109471702287, rel=1e-11)   # independent value, review of 2026-12-13
+    assert analytic == pytest.approx(0.0109471702287, rel=1e-11)  # independent value, review of 2026-12-13
 
 
 def test_real_additive_run_converges_with_a_positive_response(channel):
@@ -186,12 +189,18 @@ def test_real_additive_run_converges_with_a_positive_response(channel):
 def _mock(monkeypatch, rows):
     def integrands(k, mu, cosmo, expt, *, paired):
         return rows(k), ["x"]
+
     monkeypatch.setattr(rf, "fisher_integrands", integrands)
 
 
-@pytest.mark.parametrize("k,mu,w", [([0.0, 0.1], [0.5, 0.5], [1.0, 1.0]),
-                                    ([0.1 + 0j, 0.2], [0.5, 0.5], [1.0, 1.0]),
-                                    ([0.1, 0.2], [0.5 + 0j, 0.5], [1.0, 1.0])])
+@pytest.mark.parametrize(
+    "k,mu,w",
+    [
+        ([0.0, 0.1], [0.5, 0.5], [1.0, 1.0]),
+        ([0.1 + 0j, 0.2], [0.5, 0.5], [1.0, 1.0]),
+        ([0.1, 0.2], [0.5 + 0j, 0.5], [1.0, 1.0]),
+    ],
+)
 def test_nodes_need_real_positive_k(monkeypatch, k, mu, w):
     _mock(monkeypatch, lambda k: [np.ones_like(k)])
     with pytest.raises(ValueError, match="k > 0"):

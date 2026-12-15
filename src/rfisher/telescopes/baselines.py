@@ -11,6 +11,7 @@ tables.
 A layout is a dict of the keyword arguments of grid_density (rows, columns
 and their spacings); telescopes/chime.py holds CHIME's.
 """
+
 import os
 from pathlib import Path
 
@@ -18,8 +19,9 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 
-def grid_density(d: ArrayLike, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float,
-                 inter_row_only: bool = False) -> np.ndarray:
+def grid_density(
+    d: ArrayLike, rows: int, columns: int, row_spacing_m: float, column_spacing_m: float, inter_row_only: bool = False
+) -> np.ndarray:
     """n(d) [m^-2] of a filled rectangular grid of receivers at the supplied bin centers d [m].
 
     The grid has ``rows`` lines of ``columns`` receivers. For a cylinder array a
@@ -42,7 +44,7 @@ def grid_density(d: ArrayLike, rows: int, columns: int, row_spacing_m: float, co
     e = np.arange(-(rows - 1), rows)
     n = np.arange(-(columns - 1), columns)
     row_offset, column_offset = np.meshgrid(e, n, indexing="ij")
-    pairs = np.outer(rows - np.abs(e), columns - np.abs(n)).astype(float)   # ordered pairs per offset
+    pairs = np.outer(rows - np.abs(e), columns - np.abs(n)).astype(float)  # ordered pairs per offset
     length = np.hypot(row_offset * row_spacing_m, column_offset * column_spacing_m)
     keep = length > 0
     if inter_row_only:

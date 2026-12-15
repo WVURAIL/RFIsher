@@ -3,6 +3,7 @@
 A forecast takes either kind (forecast.prepare): a Band, set by its frequency edges (a DTV channel or any
 other band), or a RedshiftBin, set by its redshift edges (a survey bin such as the CHIME Overview's).
 """
+
 import csv
 from dataclasses import dataclass
 from importlib import resources
@@ -16,6 +17,7 @@ COLUMNS = ("channel", "low_mhz", "high_mhz")
 @dataclass(frozen=True)
 class Band:
     """One channel: a frequency band and the 21 cm redshifts it observes."""
+
     channel: int
     low_mhz: float
     high_mhz: float
@@ -42,6 +44,7 @@ class Band:
 @dataclass(frozen=True)
 class RedshiftBin:
     """A band given by its redshift edges, such as a survey bin, and the 21 cm frequencies it covers."""
+
     z_min: float
     z_max: float
 
@@ -78,8 +81,7 @@ def channels(path=None) -> list[Band]:
     missing = set(COLUMNS) - set(reader.fieldnames or ())
     if missing:
         raise ValueError(f"{source} lacks the columns {sorted(missing)}")
-    bands = [Band(int(r["channel"]), float(r["low_mhz"]), float(r["high_mhz"]), r.get("role") or "dtv")
-             for r in reader]
+    bands = [Band(int(r["channel"]), float(r["low_mhz"]), float(r["high_mhz"]), r.get("role") or "dtv") for r in reader]
     if not bands:
         raise ValueError(f"{source} holds no channels")
     numbers = [b.channel for b in bands]

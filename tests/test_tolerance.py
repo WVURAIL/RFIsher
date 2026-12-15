@@ -13,7 +13,7 @@ def synthetic(B):
     F = np.zeros((len(NAMES), len(NAMES)))
     for p in FITTED:
         i = NAMES.index(p)
-        F[i, i] = 1 / 0.02 ** 2 if p in ("aperp", "apar") else 1.0
+        F[i, i] = 1 / 0.02**2 if p in ("aperp", "apar") else 1.0
     for p, b in B.items():
         i, j = NAMES.index(p), NAMES.index("_Pres")
         F[i, j] = F[j, i] = b
@@ -24,7 +24,7 @@ def test_known_answer():
     # bias = C B = 0.02^2 B, so the dilation biases are 20 and 10
     t = tolerance(synthetic({"aperp": 5e4, "apar": 2.5e4}), NAMES)
     bias = np.array([20.0, 10.0])
-    sigma_dv = 0.02 * np.sqrt((DV_WEIGHTS ** 2).sum())
+    sigma_dv = 0.02 * np.sqrt((DV_WEIGHTS**2).sum())
     assert t["dilations"]["sigma"] == pytest.approx([0.02, 0.02])
     assert t["sigma_dv"] == pytest.approx(sigma_dv)
     assert t["response_dv"] == pytest.approx(DV_WEIGHTS @ bias / sigma_dv)
@@ -46,9 +46,7 @@ def test_distance_shift_has_opposite_sign_to_fitted_dilation(direction):
     distance_ratio = aperp ** (-2 / 3) * apar ** (-1 / 3)
     distance_shift = np.log(distance_ratio) / result["sigma_dv"]
     assert distance_shift == pytest.approx(-strength * result["response_dv"], rel=1e-6)
-    assert result["bias_dv_per_unit_a"] == pytest.approx(
-        result["response_dv"] * result["sigma_dv"]
-    )
+    assert result["bias_dv_per_unit_a"] == pytest.approx(result["response_dv"] * result["sigma_dv"])
 
 
 def test_held_parameters_do_not_enter():
@@ -67,7 +65,7 @@ def test_a_fitted_parameter_without_information_is_refused():
 
 def test_the_explicit_module_and_function_imports():
     module = importlib.import_module("rfisher.tolerance")
-    exported = importlib.import_module("rfisher").tolerance   # what `from rfisher import tolerance` binds
+    exported = importlib.import_module("rfisher").tolerance  # what `from rfisher import tolerance` binds
     assert exported is module and not callable(exported)
     assert exported.FITTED == FITTED and exported.tolerance is tolerance
     F = synthetic({"aperp": 5e4, "apar": 2.5e4})
@@ -106,7 +104,7 @@ def test_another_fisher_code_needs_no_parameter_named_s_nl():
     names = ["aperp", "apar", "bs8"]
     F, B = np.eye(3) * 100.0, np.array([300.0, 150.0, 0.0])
     result = target_tolerance(F, names, {"aperp": 2 / 3, "apar": 1 / 3}, fitted=names, bias_projection=B)
-    sigma = 0.1 * np.sqrt((DV_WEIGHTS ** 2).sum())
+    sigma = 0.1 * np.sqrt((DV_WEIGHTS**2).sum())
     assert result["sigma"] == pytest.approx(sigma)
     assert result["response"] == pytest.approx(DV_WEIGHTS @ [3.0, 1.5] / sigma)
     # a prior on a damping the matrix does not hold is refused by name

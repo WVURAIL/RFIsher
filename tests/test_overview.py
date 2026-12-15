@@ -1,4 +1,5 @@
 """The CHIME Overview forecast, reproduced."""
+
 import numpy as np
 import pytest
 
@@ -23,8 +24,8 @@ OVERVIEW_PERCENT = [0.4546, 0.4697, 0.4847, 0.5032, 0.5306, 0.5691, 0.6015, 0.64
 
 def diagonal(sig_perp, sig_par, coupling=0.0):
     F = np.eye(len(NAMES))
-    F[NAMES.index("aperp"), NAMES.index("aperp")] = 1 / sig_perp ** 2
-    F[NAMES.index("apar"), NAMES.index("apar")] = 1 / sig_par ** 2
+    F[NAMES.index("aperp"), NAMES.index("aperp")] = 1 / sig_perp**2
+    F[NAMES.index("apar"), NAMES.index("apar")] = 1 / sig_par**2
     i, j = NAMES.index("aperp"), NAMES.index("s_NL")
     F[i, j] = F[j, i] = coupling
     return F
@@ -33,16 +34,16 @@ def diagonal(sig_perp, sig_par, coupling=0.0):
 def test_independent_bins_give_each_bin_its_own_d_v():
     out = overview.combine([diagonal(0.02, 0.03), diagonal(0.01, 0.01)], NAMES)
     for (sp, sa), got in zip(((0.02, 0.03), (0.01, 0.01)), out["sigma_dv"], strict=True):
-        assert got == pytest.approx(np.sqrt((DV_WEIGHTS ** 2 * np.array([sp, sa]) ** 2).sum()))
+        assert got == pytest.approx(np.sqrt((DV_WEIGHTS**2 * np.array([sp, sa]) ** 2).sum()))
 
 
 def test_the_growth_error_is_that_of_f_sigma_8():
     # distinct errors on f sigma_8 (0.05) and b sigma_8 (0.07): the growth column must be read by name
     F = diagonal(0.02, 0.03)
-    F[NAMES.index("fs8"), NAMES.index("fs8")] = 1 / 0.05 ** 2
-    F[NAMES.index("bs8"), NAMES.index("bs8")] = 1 / 0.07 ** 2
+    F[NAMES.index("fs8"), NAMES.index("fs8")] = 1 / 0.05**2
+    F[NAMES.index("bs8"), NAMES.index("bs8")] = 1 / 0.07**2
     G = diagonal(0.01, 0.01)
-    G[NAMES.index("fs8"), NAMES.index("fs8")] = 1 / 0.04 ** 2
+    G[NAMES.index("fs8"), NAMES.index("fs8")] = 1 / 0.04**2
     out = overview.combine([F, G], NAMES)
     assert out["sigma_fs8"] == pytest.approx([0.05, 0.04], rel=1e-12)
 
@@ -133,11 +134,13 @@ def test_the_published_grid_repeats_the_recorded_overview():
 
 # The modular path: the Overview is the forecast call with three choices, and every choice comes from a registry.
 
+
 def test_a_registered_telescope_and_cosmology_flow_through_the_same_call(monkeypatch):
     """A dummy telescope (CHIME's description under another name, with two survey bins of its own) and a dummy
     cosmology (Planck 2018's parameters and table under another name) give CHIME's numbers through the same call,
     and a hotter copy of the telescope gives larger errors."""
     import copy
+
     edges = (1.2, 1.3, 1.4)
     monkeypatch.setitem(telescopes.TELESCOPES, "dummy", "a copy of CHIME")
     monkeypatch.setitem(telescopes.EXPERIMENTS, "dummy", copy.deepcopy(telescopes.EXPERIMENTS["chime"]))
@@ -169,13 +172,15 @@ def test_the_clean_forecast_is_the_template_forecast_without_its_residual_row():
     """No interferer (template=None) takes the same path as a template and leaves out only the '_Pres' row."""
     from rfisher import forecast
     from rfisher.bands import Band, RedshiftBin
+
     band = RedshiftBin(1.2, 1.3)
     clean, names, p = forecast.band_fisher(band, cosmology="planck2018", baselines="all", template=None)
     dirty, dirty_names, _ = forecast.band_fisher(band, cosmology="planck2018", baselines="all")
     assert "P_res" not in p["expt"] and "_Pres" not in names and dirty_names == list(names) + ["_Pres"]
     np.testing.assert_allclose(clean, dirty[:-1, :-1], rtol=1e-13, atol=0)
     # a band given by its frequency edges that is not a DTV channel takes the same call
-    by_frequency, _, q = forecast.band_fisher(Band(0, band.low_mhz, band.high_mhz, role="bin"),
-                                              cosmology="planck2018", baselines="all", template=None)
+    by_frequency, _, q = forecast.band_fisher(
+        Band(0, band.low_mhz, band.high_mhz, role="bin"), cosmology="planck2018", baselines="all", template=None
+    )
     assert q["band"].z_min == pytest.approx(1.2, rel=1e-14)
     np.testing.assert_allclose(by_frequency, clean, rtol=1e-9)

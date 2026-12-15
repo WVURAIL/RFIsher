@@ -1,4 +1,5 @@
 """The shipped table, and that one channel rebuilds to it."""
+
 import json
 from functools import partial
 
@@ -13,7 +14,8 @@ from rfisher.table import CSV_COLUMNS, SCHEMA, build_table, row, write_table
 def assert_reciprocal(r):
     """a_tol |R| = 1 to rounding, on the distance and on a target; a zero response has a null tolerance."""
     for response, a_tol in [(r["response_dv"], r["a_tol"])] + (
-            [(r["target"]["response"], r["target"]["a_tol"])] if "target" in r else []):
+        [(r["target"]["response"], r["target"]["a_tol"])] if "target" in r else []
+    ):
         if response == 0:
             assert a_tol is None and r["unbounded"] is True
         else:
@@ -41,7 +43,7 @@ def test_a_fresh_row_keeps_its_reciprocal_through_the_files(fresh19, tmp_path):
     t = read_table()
     write_table(dict(t, channels=[fresh19]), tmp_path)
     (reloaded,) = read_table(tmp_path / "channel_table.json")["channels"]
-    assert reloaded == fresh19   # floats round-trip exactly through the JSON
+    assert reloaded == fresh19  # floats round-trip exactly through the JSON
     assert_reciprocal(reloaded)
 
 
@@ -91,6 +93,7 @@ def test_a_row_with_a_template_and_a_target():
     from test_residual import doubled
 
     from rfisher import residual
+
     base, other = row(channel(19)), row(channel(19), template=doubled, target="aperp")
     assert "target" not in base and base["normalization"] is not None
     assert other["normalization"] is None
@@ -120,12 +123,22 @@ def test_an_unknown_telescope_is_refused():
 def synthetic_backend(band, template, telescope):
     """A backend with a known answer: diagonal dilation errors of 0.02 and B on aperp only."""
     import numpy as np
+
     names = ["A", "s_NL", "aperp", "apar", "fs8", "bs8", "_Pres"]
     F = np.diag([1.0, 1.0, 2500.0, 2500.0, 1.0, 1.0, 0.0])
     F[2, 6] = F[6, 2] = 5e4
-    return {"F": F, "names": names, "z_center": band.z_center, "normalization": None,
-            "declaration": {"model": "diagonal known answer (test)", "power_units": "Jy^2",
-                            "support": {"frequency_mhz": [400.0, 800.0]}, "quadrature": None}}
+    return {
+        "F": F,
+        "names": names,
+        "z_center": band.z_center,
+        "normalization": None,
+        "declaration": {
+            "model": "diagonal known answer (test)",
+            "power_units": "Jy^2",
+            "support": {"frequency_mhz": [400.0, 800.0]},
+            "quadrature": None,
+        },
+    }
 
 
 def test_another_backend_fills_the_row():
@@ -148,6 +161,7 @@ def test_another_telescope_is_one_more_description(monkeypatch):
 
     from rfisher import pk_cache, telescopes
     from rfisher.telescopes import chime
+
     # CHIME at twice the system temperature
     hot = dict(telescopes.EXPERIMENTS["chime"], **{"Tsys_tot(z)": lambda z: 110e3})
     monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at 110 K")
@@ -165,6 +179,7 @@ def test_another_telescope_is_one_more_description(monkeypatch):
 def test_another_backend_declares_its_model_units_and_support(tmp_path):
     """A row of another backend carries that backend's declaration, not RadioFisher's inputs, through the files."""
     from rfisher import figures
+
     t = build_table([channel(19)], workers=1, backend=synthetic_backend, damping="local")
     declared = synthetic_backend(channel(19), None, "chime")["declaration"]
     assert t["inputs"]["declaration"] == declared and t["inputs"]["power_units"] == "Jy^2"
@@ -181,6 +196,7 @@ def test_another_backend_declares_its_model_units_and_support(tmp_path):
 
 def test_the_radiofisher_backend_declares_what_the_table_records():
     from rfisher import forecast
+
     declared = forecast.declaration()
     assert set(DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
     assert declared["quadrature"] == read_table()["inputs"]["quadrature"]
@@ -205,9 +221,13 @@ def test_a_backend_registered_at_run_time_reaches_spawned_workers(monkeypatch, m
 
     import rfisher.table as module
     from rfisher import forecast
+
     monkeypatch.setitem(forecast.BACKENDS, "synthetic", synthetic_backend)
-    monkeypatch.setattr(module, "ProcessPoolExecutor",
-                        partial(module.ProcessPoolExecutor, mp_context=multiprocessing.get_context(method)))
+    monkeypatch.setattr(
+        module,
+        "ProcessPoolExecutor",
+        partial(module.ProcessPoolExecutor, mp_context=multiprocessing.get_context(method)),
+    )
     t = build_table([channel(19), channel(20)], workers=2, backend="synthetic", damping="local")
     assert t["inputs"]["backend"] == "synthetic"
     assert [r["dilations"]["bias_per_unit_a"] for r in t["channels"]] == [[20.0, 0.0], [20.0, 0.0]]
@@ -216,6 +236,7 @@ def test_a_backend_registered_at_run_time_reaches_spawned_workers(monkeypatch, m
 def test_a_backend_workers_cannot_import_is_refused_before_they_start():
     def nested(band, template, telescope):
         return synthetic_backend(band, template, telescope)
+
     with pytest.raises(ValueError, match="module-level function"):
         build_table([channel(19), channel(20)], workers=2, backend=nested, damping="local")
 
@@ -246,13 +267,16 @@ def edited(tmp_path, change):
     return path
 
 
-@pytest.mark.parametrize("change, message", [
-    (lambda rows: rows[0].update(a_tol=2 * rows[0]["a_tol"]), "1/|response|"),
-    (lambda rows: rows[1].update(channel=rows[0]["channel"]), "distinct"),
-    (lambda rows: rows[0].pop("sigma_dv"), "lacks"),
-    (lambda rows: rows[0].update(sigma_dv=-rows[0]["sigma_dv"]), "positive"),
-    (lambda rows: rows[0].update(a_tol=None), "1/|response|"),
-])
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        (lambda rows: rows[0].update(a_tol=2 * rows[0]["a_tol"]), "1/|response|"),
+        (lambda rows: rows[1].update(channel=rows[0]["channel"]), "distinct"),
+        (lambda rows: rows[0].pop("sigma_dv"), "lacks"),
+        (lambda rows: rows[0].update(sigma_dv=-rows[0]["sigma_dv"]), "positive"),
+        (lambda rows: rows[0].update(a_tol=None), "1/|response|"),
+    ],
+)
 def test_a_table_that_breaks_its_identities_is_refused(tmp_path, change, message):
     with pytest.raises(ValueError, match=message):
         read_table(edited(tmp_path, change))
@@ -270,6 +294,7 @@ def test_nonstandard_json_is_refused(tmp_path):
 
 def test_a_band_the_forecast_cannot_take_is_refused_before_it_runs():
     from rfisher.bands import Band
+
     # outside CHIME's 400 to 800 MHz
     with pytest.raises(ValueError, match="outside the telescope's band"):
         build_table([Band(99, 800.0, 806.0)], workers=1, damping="local")
@@ -287,6 +312,7 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     import subprocess
 
     from rfisher.table import _git_commit, provenance
+
     package = tmp_path / "repo" / "site-packages" / "rfisher"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("")
@@ -299,7 +325,11 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     subprocess.run(git + ["add", "."], check=True)
     subprocess.run(git + ["commit", "-q", "-m", "package"], check=True)
     assert _git_commit(package) is not None
-    assert provenance()["radiofisher"] == {"package": "rfisher.radiofisher",
-                                           "derived_from": {"url": "https://github.com/WVURAIL/RadioFisher",
-                                                            "version": "1.2.0",
-                                                            "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}}
+    assert provenance()["radiofisher"] == {
+        "package": "rfisher.radiofisher",
+        "derived_from": {
+            "url": "https://github.com/WVURAIL/RadioFisher",
+            "version": "1.2.0",
+            "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7",
+        },
+    }
