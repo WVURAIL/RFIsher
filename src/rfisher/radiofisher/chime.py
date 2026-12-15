@@ -27,7 +27,6 @@ cosmo = {
     'w0': -1.0,
     'wa': 0.0,
     'mnu': 0.06,  # eV
-    'k_piv': 0.05,  # n_s pivot [Mpc^-1]
     'aperp': 1.0,
     'apar': 1.0,
     'A': 1.0,  # BAO wiggle amplitude

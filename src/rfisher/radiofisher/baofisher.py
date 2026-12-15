@@ -540,7 +540,6 @@ def prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax=1.0, *, bao_step=1e-7):
     expt['n(x)'] = load_interferom_file(expt['n(x)'])
 
     # Bin-center values
-    cosmo['omega_HI'] = omega_HI(z)
     cosmo['bHI'] = bias_HI(z)
     cosmo['Tb'] = Tb(z, cosmo)
     cosmo['z'] = z
