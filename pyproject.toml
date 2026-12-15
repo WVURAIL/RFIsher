@@ -22,7 +22,7 @@ dependencies = [
 # camb is only needed to rebuild the P(k) table for a new cosmology.
 [project.optional-dependencies]
 pk = ["camb"]
-test = ["pytest", "ruff"]
+test = ["pytest", "ruff~=0.17.4"]   # the formatter's style is fixed within a ruff minor release
 
 [project.scripts]
 rfisher = "rfisher.cli:main"
@@ -44,6 +44,12 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+
+[tool.ruff.format]
+# ruff's formatter at the line length above; double quotes, as the lint rule Q asks. Aligned tables and inline
+# data keep their layout between "# fmt: off" and "# fmt: on".
+quote-style = "double"
+line-ending = "lf"
 
 [tool.ruff.lint]
 # pyflakes and pycodestyle errors (ruff's defaults), plus pycodestyle warnings and line length, isort,

@@ -258,8 +258,10 @@ def test_the_residual_callback_receives_the_absolute_angle(inputs):
 def test_noise_masks_are_elementwise_after_broadcasting(inputs):
     cosmo, expt, fns = inputs
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
+    # fmt: off
     q = c["r"] * np.array([[0.04], [0.05], [0.06]])      # a column of k_perp
     y = c["rnu"] * np.array([[0.0, 0.05]])               # a row: k_par = 0 is below the foreground cut
+    # fmt: on
     cn = rf.noise_power(q, y, c, e)
     q_full, y_full = (np.array(a) for a in np.broadcast_arrays(q, y))
     np.testing.assert_array_equal(cn, rf.noise_power(q_full, y_full, c, e))

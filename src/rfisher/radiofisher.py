@@ -136,8 +136,10 @@ LIGHT_SPEED_KM_S = constants.c / constants.kilo   # speed of light [km/s], exact
 # The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
 SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
           "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}
+# fmt: off
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
+# fmt: on
 
 
 ################################################################################
@@ -297,10 +299,12 @@ class Background(NamedTuple):
     It unpacks as the tuple (H, r, D, f) that prepare_bin takes.
     """
 
+    # fmt: off
     hubble: Callable[[ArrayLike], np.ndarray]          # H(z) [km/s/Mpc]
     distance: Callable[[ArrayLike], np.ndarray]        # comoving (transverse) distance r(z) [Mpc]
     growth_factor: Callable[[ArrayLike], np.ndarray]   # linear growth factor D(z), D(0) = 1
     growth_rate: Callable[[ArrayLike], np.ndarray]     # linear growth rate f(z)
+    # fmt: on
 
 
 def _hubble_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
@@ -397,6 +401,7 @@ def hi_density(z: ArrayLike) -> np.ndarray:
 # was computed by E. Castorina for the PUMANoise code
 # (https://github.com/slosar/PUMANoise, April 2019 update) and has the columns
 # z, b_HI, and shot noise. Only the bias is used.
+# fmt: off
 _redshift, _bias = np.loadtxt(io.StringIO(
 """0.2 	1.0826043	118.89453
 0.3 	1.0826043	118.89453
@@ -515,6 +520,7 @@ _redshift, _bias = np.loadtxt(io.StringIO(
 5.95	4.0939672	19.618291
 6.0  	4.131457 	19.737877
 6.1  	4.131457 	19.737877 """), usecols=(0, 1), unpack=True)
+# fmt: on
 HI_BIAS_TABLE = scipy.interpolate.interp1d(_redshift, _bias)
 
 

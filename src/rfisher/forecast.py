@@ -42,8 +42,10 @@ from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
 ANGULAR_ORDER = 16
+# fmt: off
 STEP = 1e-7             # central-difference step for the BAO template [Mpc^-1]
 K_RANGE = (1e-7, 1.0)   # integration range in k [Mpc^-1]
+# fmt: on
 
 
 def check_band(band: Band | RedshiftBin, expt: dict) -> None:

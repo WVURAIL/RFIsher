@@ -78,6 +78,7 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
 
 # QUADPACK's 15-point Kronrod abscissae and weights (positive half; the last abscissa is 0) and the weights of
 # the embedded 7-point Gauss rule at the odd-indexed abscissae (Piessens et al. 1983, QUADPACK, routine dqk15).
+# fmt: off
 _XK = np.array([0.991455371120812639206854697526329, 0.949107912342758524526189684047851,
                 0.864864423359769072789712788640926, 0.741531185599394439863864773280788,
                 0.586087235467691130294144845693013, 0.405845151377397166906606412076961,
@@ -88,6 +89,7 @@ _WK = np.array([0.022935322010529224963732008058970, 0.0630920926299785532907006
                 0.204432940075298892414161999234649, 0.209482141084727828012999174891714])
 _WG = np.array([0.129484966168869693270611432679082, 0.279705391489276667901467771423780,
                 0.381830050505118944950369775488975, 0.417959183673469387755102040816327])
+# fmt: on
 NODES = np.r_[-_XK[:-1], _XK[::-1]]                       # 15 abscissae on [-1, 1]
 KRONROD = np.r_[_WK[:-1], _WK[::-1]]
 GAUSS = np.zeros(15)

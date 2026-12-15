@@ -23,8 +23,10 @@ def test_the_packaged_density_is_the_inter_cylinder_build():
     d, n = np.loadtxt(chime.inter_file()).T
     np.testing.assert_allclose(n, chime.density(d, inter_only=True), rtol=1e-12)
     width = d[1] - d[0]
+    # fmt: off
     assert (n * 2 * np.pi * d * width).sum() == pytest.approx(6 * 256 ** 2, rel=1e-14)   # 6 cylinder pairs
     assert not n[d < 21.9].any()                                                         # nothing shorter than 22 m
+    # fmt: on
 
 
 def test_the_table_uses_inter_cylinder_baselines_and_the_overview_all():

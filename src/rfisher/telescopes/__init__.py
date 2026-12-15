@@ -31,8 +31,10 @@ SURVEY = {
 BASELINES = ("inter-cylinder", "all")
 DEFAULT_BASELINES = "inter-cylinder"
 TELESCOPES = {"chime": "CHIME (CHIME Overview)"}
+# fmt: off
 EXPERIMENTS = {"chime": {**chime.CHIME, **SURVEY}}   # the telescope descriptions, before the retained hours are set
 SURVEY_Z_EDGES = {"chime": chime.SURVEY_Z_EDGES}      # each telescope's survey bins, where it has them
+# fmt: on
 DEFAULT_TELESCOPE = "chime"
 
 

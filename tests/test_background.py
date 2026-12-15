@@ -67,5 +67,7 @@ def test_leaving_out_radiation_moves_e_by_less_than_6e_4_across_the_band(cosmo):
     e_z = rf.hubble_ratio(cosmo, z)
     shift = np.sqrt(e_z**2 + omega_r_h2 / cosmo["h"] ** 2 * (1 + z) ** 4) / e_z - 1
     assert shift.max() < 6e-4
+    # fmt: off
     assert shift[-1] == pytest.approx(1.9e-4, abs=0.05e-4)   # 800 MHz
     assert shift[0] == pytest.approx(5.0e-4, abs=0.1e-4)     # 400 MHz
+    # fmt: on
