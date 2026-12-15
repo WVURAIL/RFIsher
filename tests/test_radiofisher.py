@@ -16,12 +16,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import scipy.integrate
 
 from rfisher import cosmologies, telescopes, validation
 from rfisher import radiofisher as rf
 from rfisher.cosmologies import pk_table_path
-from rfisher.radiofisher import LIGHT_SPEED_KM_S, mode_limits
+from rfisher.radiofisher import mode_limits
 
 # The reference was recorded from RadioFisher at commit ae723f7 (P. Bull and P. G. Ferreira).
 DATA = Path(__file__).parent / "data"
@@ -175,18 +174,24 @@ def test_a_bin_centered_outside_the_bias_table_is_refused(inputs, bounds):
         rf.prepare_bin(*bounds, cosmo, expt, fns)
 
 
-def test_brightness_temperature_follows_the_dark_energy_model():
+def test_brightness_temperature_is_the_flat_lambda_cdm_expression():
     z = np.array([0.5, 1.5, 2.5])
-    cosmo = dict(cosmologies.parameters("planck2018"), w0=-0.9, wa=0.2)
-    expected = rf.BRIGHTNESS_PREFACTOR_MK * cosmo["h"] * rf.hi_density(z) * (1 + z) ** 2 / rf.hubble_ratio(cosmo, z)
-    np.testing.assert_allclose(rf.brightness_temperature(z, cosmo), expected, rtol=1e-14)
     planck = cosmologies.parameters("planck2018")
-    assert np.all(rf.brightness_temperature(z, cosmo) != rf.brightness_temperature(z, planck))
-    # LambdaCDM keeps the earlier expression to the last bit
-    om, ol = cosmologies.parameters("planck2018")["omega_M_0"], cosmologies.parameters("planck2018")["omega_lambda_0"]
-    flat = (rf.BRIGHTNESS_PREFACTOR_MK * cosmologies.parameters("planck2018")["h"] * rf.hi_density(z) * (1 + z) ** 2.0
-            / np.sqrt(om * (1 + z) ** 3.0 + (1 - om - ol) * (1 + z) ** 2.0 + ol))
-    np.testing.assert_array_equal(rf.brightness_temperature(z, cosmologies.parameters("planck2018")), flat)
+    om, ol = planck["omega_M_0"], planck["omega_lambda_0"]
+    flat = (rf.BRIGHTNESS_PREFACTOR_MK * planck["h"] * rf.hi_density(z) * (1 + z) ** 2.0
+            / np.sqrt(om * (1 + z) ** 3.0 + ol))
+    np.testing.assert_array_equal(rf.brightness_temperature(z, planck), flat)
+
+
+@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"),
+                                             ({"wa": 0.1}, "cosmological constant"),
+                                             ({"omega_lambda_0": 0.6}, "flat universe")])
+def test_a_cosmology_other_than_flat_lambda_cdm_is_refused(change, message):
+    cosmo = dict(cosmologies.parameters("planck2018"), **change)
+    with pytest.raises(ValueError, match=message):
+        rf.background_evolution_splines(cosmo)
+    with pytest.raises(ValueError, match=message):
+        rf.brightness_temperature(1.0, cosmo)
 
 
 def test_the_bin_takes_the_direct_derivative(inputs):
@@ -397,20 +402,6 @@ def test_a_nonfinite_fisher_matrix_is_refused(inputs, small_grid):
 
 # Options another telescope or survey would select. CHIME leaves them at their defaults, so these tests pin what
 # each one does.
-
-@pytest.mark.parametrize("omega_k", [0.05, -0.05])
-def test_a_curved_background_uses_the_curved_distance(omega_k):
-    """r(z) = c / (H0 sqrt|Omega_k|) sinh or sin of sqrt|Omega_k| times the integral of dz / E(z)."""
-    planck = cosmologies.parameters("planck2018")
-    cosmo = dict(planck, omega_lambda_0=1 - planck["omega_M_0"] - omega_k)
-    _, distance, _, _ = rf.background_evolution_splines(cosmo, zmax=3.0, nsamples=3001)
-    z = 1.5
-    chi, _ = scipy.integrate.quad(lambda x: 1 / rf.hubble_ratio(cosmo, x), 0, z, epsabs=0, epsrel=1e-12)
-    shape = np.sinh if omega_k > 0 else np.sin
-    hubble_distance = LIGHT_SPEED_KM_S / (100 * cosmo["h"])
-    expected = hubble_distance / np.sqrt(abs(omega_k)) * shape(np.sqrt(abs(omega_k)) * chi)
-    assert distance(z) == pytest.approx(expected, rel=1e-6)
-
 
 @pytest.mark.parametrize("key,value,power", [("npol", 1.0, -1), ("Nbeam", 2, -1), ("effic", 0.35, -2)])
 def test_the_noise_follows_the_receiver_inputs(inputs, key, value, power):

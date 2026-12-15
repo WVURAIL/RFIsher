@@ -70,6 +70,7 @@ __all__ = [
     "beam_width",
     "brightness_prefactor_mk",
     "brightness_temperature",
+    "check_flat_lcdm",
     "collecting_area_m2",
     "fbao_derivative",
     "fisher_integrands",
@@ -271,16 +272,18 @@ def growth_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
     return omega_m_z**cosmo["gamma"]
 
 
+def check_flat_lcdm(cosmo: dict) -> None:
+    """Refuse a cosmology that is not flat LambdaCDM: the background and T_b have no curvature or w0-wa terms."""
+    if float(cosmo.get("w0", -1.0)) != -1.0 or float(cosmo.get("wa", 0.0)) != 0.0:
+        raise ValueError("the background is for a cosmological constant (w0 = -1, wa = 0)")
+    if abs(1 - cosmo["omega_M_0"] - cosmo["omega_lambda_0"]) > 1e-12:
+        raise ValueError("the background is for a flat universe (omega_M_0 + omega_lambda_0 = 1)")
+
+
 def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
-    """Dimensionless Hubble rate E(z) = H(z) / H0, with w0-wa dark energy."""
+    """Dimensionless Hubble rate E(z) = H(z) / H0 of flat LambdaCDM."""
     a = 1 / (1 + z)
-    w0 = cosmo["w0"]
-    wa = cosmo["wa"]
-    om = cosmo["omega_M_0"]
-    ol = cosmo["omega_lambda_0"]
-    ok = 1 - om - ol
-    omega_de = ol * np.exp(3*wa*(a - 1)) / a**(3*(1 + w0 + wa))
-    return np.sqrt(om * a**(-3) + ok * a**(-2) + omega_de)
+    return np.sqrt(cosmo["omega_M_0"] * a**(-3) + cosmo["omega_lambda_0"])
 
 
 class Background(NamedTuple):
@@ -302,24 +305,20 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
     normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
     between ``nsamples`` equally spaced redshifts and NaN outside them. The
-    speed of light is instrument.light_speed_km_s(cosmo).
+    speed of light is light_speed_km_s(cosmo). The cosmology must be flat
+    LambdaCDM (check_flat_lcdm).
     """
+    check_flat_lcdm(cosmo)
     light_speed = light_speed_km_s(cosmo)
     z = np.linspace(0, zmax, nsamples)
     hubble_0 = 100*cosmo["h"]
-    ok = 1 - cosmo["omega_M_0"] - cosmo["omega_lambda_0"]
 
     # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
     e_z = hubble_ratio(cosmo, z)
     hubble = hubble_0 * e_z
 
     r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
-    if ok > 0:
-        distance = light_speed/(hubble_0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
-    elif ok < 0:
-        distance = light_speed/(hubble_0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
-    else:
-        distance = (light_speed/hubble_0) * r_c
+    distance = (light_speed/hubble_0) * r_c
 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
@@ -485,16 +484,12 @@ def brightness_temperature(z: ArrayLike, cosmo: dict) -> np.ndarray:
     """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013).
 
     The prefactor is BRIGHTNESS_PREFACTOR_MK unless ``cosmo['brightness_prefactor_mK']`` sets another (the
-    validation module sets the published code's).
+    validation module sets the published code's). The cosmology must be flat LambdaCDM (check_flat_lcdm).
     """
+    check_flat_lcdm(cosmo)
     omega_hi = hi_density(z)
-    om = cosmo["omega_M_0"]
-    ol = cosmo["omega_lambda_0"]
-    ok = 1 - om - ol
-    # E(z) of hubble_ratio(), kept in powers of (1 + z) so that the LambdaCDM values do not change in the last bit
-    a = 1 / (1 + z)
-    omega_de = ol * np.exp(3*cosmo["wa"]*(a - 1)) / a**(3*(1 + cosmo["w0"] + cosmo["wa"]))
-    e_z = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omega_de)
+    # E(z) of hubble_ratio(), written in powers of (1 + z): it can differ from hubble_ratio() in the last bit
+    e_z = np.sqrt(cosmo["omega_M_0"]*(1+z)**3 + cosmo["omega_lambda_0"])
     prefactor = cosmo.get("brightness_prefactor_mK", BRIGHTNESS_PREFACTOR_MK)
     return prefactor * cosmo["h"] * omega_hi * (1+z)**2 / e_z
 
