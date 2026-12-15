@@ -22,7 +22,7 @@ reproduction runs on the segmented quadrature, and the Simpson grid stays only
 as a validation reference (reference_grid.py) for comparisons with the full
 code at ae723f7 and the published CHIME pipeline. Also in 2.1.0 the backend was
 brought to current Python (PEP 8 names and layout, type hints, constants from
-scipy.constants and math) and two values nothing read were removed, with
+scipy.constants and math) and the unread pivot k_piv was removed, with
 every output unchanged bit for bit.
 
 What is not here: the original RadioFisher (philbull/RadioFisher, last commit

@@ -182,7 +182,7 @@ joint forecast, spectra, direct covariances, the fixture bin) is bit-identical
 to 2.0.0 (`tools/compare_backend.py`). The backend is brought to current
 Python (PEP 8 layout and names inside functions, type hints on public
 signatures, unit conversions from `scipy.constants` and `math`, lint rules E,
-W, F, I, UP and B), with two values nothing read removed and every output
+W, F, I, UP and B), with the unread pivot k_piv removed and every output
 unchanged bit for bit; "What is not here" says where the rest of RadioFisher
 lives.
 
