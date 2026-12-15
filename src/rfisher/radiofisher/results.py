@@ -1,13 +1,14 @@
 # Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
 """Named clean covariance and first-order bias from a Fisher matrix."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 
-def _names(values, label):
+def _names(values: Iterable[str], label: str) -> tuple[str, ...]:
     if isinstance(values, str):
         raise TypeError(f"{label} must be a sequence of names")
     values = tuple(values)
@@ -71,7 +72,7 @@ class FisherResult:
         """Marginal standard deviation of each quantity, in the units of its parameter."""
         return np.sqrt(np.diag(self.covariance))
 
-    def project(self, jacobian: ArrayLike, names) -> ProjectedResult:
+    def project(self, jacobian: ArrayLike, names: Iterable[str]) -> ProjectedResult:
         """Propagate covariance and bias through a caller-supplied Jacobian.
 
         Columns follow self.names; rows follow the output names. A 1-D
@@ -90,7 +91,7 @@ class FisherResult:
         return ProjectedResult(names, covariance, bias)
 
 
-def summarize_fisher(F: ArrayLike, names, parameters, *, residual: str | None = "_Pres",
+def summarize_fisher(F: ArrayLike, names: Iterable[str], parameters: Iterable[str], *, residual: str | None = "_Pres",
                      bias_projection: ArrayLike | None = None, max_condition: float = 1e8) -> FisherResult:
     """Return clean covariance and first-order bias for selected parameters.
 

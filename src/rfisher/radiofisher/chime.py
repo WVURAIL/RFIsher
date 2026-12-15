@@ -12,59 +12,61 @@ are kept.
 """
 from pathlib import Path
 
-import scipy.constants
+from scipy.constants import kilo
 
 from .units import DEG_TO_RAD, HOUR_IN_MHZ_INVERSE, NU21_MHZ
 
+T_SYS_K = 55  # system temperature [K]
+
 # Planck 2018 (CMB only) best fit, CHIME Collaboration 2022 Equation (A8)
 cosmo = {
-    'omega_M_0': 0.3158,
-    'omega_lambda_0': 1 - 0.3158,
-    'omega_b_0': 0.022383/0.6732**2,
-    'N_eff': 3.046,
-    'h': 0.6732,
-    'ns': 0.96605,
-    'sigma_8': 0.8120,
-    'gamma': 0.55,  # growth index, f = Omega_m(z)^gamma
-    'w0': -1.0,
-    'wa': 0.0,
-    'mnu': 0.06,  # eV
-    'aperp': 1.0,
-    'apar': 1.0,
-    'A': 1.0,  # BAO wiggle amplitude
-    'sigma_nl': 7.0,  # nonlinear damping scale [Mpc]
+    "omega_M_0": 0.3158,
+    "omega_lambda_0": 1 - 0.3158,
+    "omega_b_0": 0.022383/0.6732**2,
+    "N_eff": 3.046,
+    "h": 0.6732,
+    "ns": 0.96605,
+    "sigma_8": 0.8120,
+    "gamma": 0.55,  # growth index, f = Omega_m(z)^gamma
+    "w0": -1.0,
+    "wa": 0.0,
+    "mnu": 0.06,  # eV
+    "aperp": 1.0,
+    "apar": 1.0,
+    "A": 1.0,  # BAO wiggle amplitude
+    "sigma_nl": 7.0,  # nonlinear damping scale [Mpc]
 }
 
 # Only the BAO shift enters the dilation derivatives
 USE = {
-    'f_rsd': False,  # RSD constraint on f(z)
-    'alpha_volume': False,
-    'alpha_rsd_angle': False,
-    'alpha_rsd_shift': False,
-    'alpha_bao_shift': True,
-    'alpha_pk_shift': False,
+    "f_rsd": False,  # RSD constraint on f(z)
+    "alpha_volume": False,
+    "alpha_rsd_angle": False,
+    "alpha_rsd_shift": False,
+    "alpha_bao_shift": True,
+    "alpha_pk_shift": False,
 }
 
 SURVEY = {
-    'ttot': 365 * 24 * HOUR_IN_MHZ_INVERSE,  # Total integration time [MHz^-1]
-    'nu_line': NU21_MHZ,  # Rest-frame freq. of emission line [MHz]
-    'epsilon_fg': 0,  # FG subtraction residual amplitude
-    'k_nl0': 0.14,  # Non-linear scale at z=0 (sets kmax)
-    'use': USE,
+    "ttot": 365 * 24 * HOUR_IN_MHZ_INVERSE,  # Total integration time [MHz^-1]
+    "nu_line": NU21_MHZ,  # Rest-frame freq. of emission line [MHz]
+    "epsilon_fg": 0,  # FG subtraction residual amplitude
+    "k_nl0": 0.14,  # Non-linear scale at z=0 (sets kmax)
+    "use": USE,
 }
 
 CHIME = {
-    'mode': 'icyl',  # cylinder interferometer
-    'Ndish': 1024,  # feeds (receivers)
-    'Nbeam': 1,
-    'Ncyl': 4,  # cylinders
-    'Ddish': 20.0,  # cylinder width [m]
-    'cyl_area': 20 * (256*0.3048),  # illuminated area of one cylinder [m^2]
-    'Tsys_tot(z)': lambda z: 55 / scipy.constants.milli,  # total system temperature, 55 K [mK]
-    'survey_dnutot': 400.0,  # bandwidth of the whole survey [MHz]
-    'survey_numax': 800.0,  # top of the survey band [MHz]
-    'dnu': 0.390,  # channel width [MHz]
-    'Sarea': 31e3 * DEG_TO_RAD**2,  # survey area [rad^2]
-    'n(x)': str(Path(__file__).parent / 'data' / 'nx_CHIME_800.dat'),
+    "mode": "icyl",  # cylinder interferometer
+    "Ndish": 1024,  # feeds (receivers)
+    "Nbeam": 1,
+    "Ncyl": 4,  # cylinders
+    "Ddish": 20.0,  # cylinder width [m]
+    "cyl_area": 20 * (256*0.3048),  # illuminated area of one cylinder [m^2]
+    "Tsys_tot(z)": lambda z: T_SYS_K * kilo,  # total system temperature [mK]
+    "survey_dnutot": 400.0,  # bandwidth of the whole survey [MHz]
+    "survey_numax": 800.0,  # top of the survey band [MHz]
+    "dnu": 0.390,  # channel width [MHz]
+    "Sarea": 31e3 * DEG_TO_RAD**2,  # survey area [rad^2]
+    "n(x)": str(Path(__file__).parent / "data" / "nx_CHIME_800.dat"),
 }
 CHIME.update(SURVEY)

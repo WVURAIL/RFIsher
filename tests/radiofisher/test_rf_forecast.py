@@ -140,13 +140,13 @@ def test_s_nl_is_the_damping_variance_derivative(inputs):
     k, mu = np.array([0.04, 0.09]), np.array([0.3, 0.7])
     derivs, names = rf.fisher_integrands(k, mu, c, e)
     kk, mm = np.meshgrid(k, mu)
-    q, y = c['r'] * kk * np.sqrt(1 - mm**2), c['rnu'] * kk * mm
+    q, y = c["r"] * kk * np.sqrt(1 - mm**2), c["rnu"] * kk * mm
     step = 1e-3  # step in the damping variance sigma_nl^2
-    high = dict(c, sigma_nl=np.sqrt(c['sigma_nl']**2 + step))
-    low = dict(c, sigma_nl=np.sqrt(c['sigma_nl']**2 - step))
+    high = dict(c, sigma_nl=np.sqrt(c["sigma_nl"]**2 + step))
+    low = dict(c, sigma_nl=np.sqrt(c["sigma_nl"]**2 - step))
     total = rf.Csignal(q, y, c, e) + rf.Cnoise(q, y, c, e)
     numeric = (rf.Csignal(q, y, high, e) - rf.Csignal(q, y, low, e)) / (2 * step * total)
-    np.testing.assert_allclose(derivs[names.index('s_NL')], numeric, rtol=1e-8)
+    np.testing.assert_allclose(derivs[names.index("s_NL")], numeric, rtol=1e-8)
 
 
 def test_the_reference_grid_integrates_a_separable_polynomial():

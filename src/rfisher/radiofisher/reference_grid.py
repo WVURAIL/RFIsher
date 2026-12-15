@@ -51,15 +51,15 @@ def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
 
     # The derivative is set to zero for k <= kref[0] and at the next grid
     # point, which removes the sharp edge at the low-k end of the template.
-    idxs = np.where(kgrid <= kref[0])
-    if len(idxs[0]) > 0:
-        dfbao_dk[idxs] = 0.0
-        next_index = np.max(idxs) + 1
+    low = kgrid <= kref[0]
+    if low.any():
+        dfbao_dk[low] = 0.0
+        next_index = np.flatnonzero(low).max() + 1
         if next_index < kgrid.size:
             dfbao_dk[next_index] = 0.0
 
     # Interpolate
-    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind='linear',
+    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind="linear",
                                            bounds_error=False, fill_value=0.0)
     return idfbao_dk
 
@@ -68,7 +68,7 @@ def grids(kmin: float = 1e-7, kmax: float = 1.0) -> tuple[np.ndarray, np.ndarray
     """The (k, mu) sample points: NSAMP_K logarithmic in k, NSAMP_U uniform in mu from -1 to 1."""
     if not np.isfinite([kmin, kmax]).all() or not 0 < kmin < kmax:
         raise ValueError("wavenumber bounds must satisfy 0 < kmin < kmax")
-    ugrid = np.linspace(-1, 1, NSAMP_U)  # N.B. Order of integ. limits is correct
+    ugrid = np.linspace(-1, 1, NSAMP_U)
     kgrid = np.logspace(np.log10(kmin), np.log10(kmax), NSAMP_K)
     return kgrid, ugrid
 
@@ -102,7 +102,7 @@ def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, 
     """
     kgrid, ugrid = grids(kmin, kmax)
     cosmo, expt, volume_factor = prepare_bin(zmin, zmax, cosmo, expt, cosmo_fns, kmax)
-    cosmo['dfbao_dk'] = fbao_derivative(cosmo['fbao'], kgrid)
+    cosmo["dfbao_dk"] = fbao_derivative(cosmo["fbao"], kgrid)
     derivs, paramnames = fisher_integrands(kgrid, ugrid, cosmo, expt)
     F = volume_factor * integrate_fisher_elements(derivs, kgrid, ugrid)
     if not np.isfinite(F).all():
