@@ -144,7 +144,8 @@ def test_angular_edges_are_the_baseline_and_foreground_crossings(channel):
 
 def test_supported_mode_volume_is_analytic(channel):
     """Weights summed over supported modes give Int 2 k^2 dk dmu = 2 Int k_perp (sqrt(k_NL^2 - k_perp^2) - k_fg)
-    over the baseline support, exactly to roundoff once each break is in the quadrature."""
+    over the baseline support, exactly to roundoff once each break is in the quadrature.
+    """
     c, e, _, knots = channel
     kfg, knl = mode_limits(c, e)
     nu = e["nu_line"] / (1 + c["z"])
@@ -168,7 +169,8 @@ def test_supported_mode_volume_is_analytic(channel):
 
 def test_real_additive_run_converges_with_a_positive_response(channel):
     """The D_V response to flat additive power at two orders, against the independent angle-integral
-    reference of the 2026-12-13 review (sigma 0.01543713, R 4.088815e9 per mK^2 at 16 x 32)."""
+    reference of the 2026-12-13 review (sigma 0.01543713, R 4.088815e9 per mK^2 at 16 x 32).
+    """
     c, e, vfac, knots = channel
     out = []
     for orders in ((2, 4), (4, 8)):

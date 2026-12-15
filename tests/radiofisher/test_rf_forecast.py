@@ -8,7 +8,8 @@ quadrature. The reference was recorded with numpy 2.3.5 and scipy 1.18.0, where 
 reproduces it exactly. The fit of the smooth spectrum amplifies roundoff, and on
 the reduced 121 x 201 grid other builds differ from the reference by up to
 1.0046e-8 relative (NumPy 1 builds, in the A-bs8 cross term; review of
-2026-12-13), so the matrix comparisons allow 3e-8."""
+2026-12-13), so the matrix comparisons allow 3e-8.
+"""
 import copy
 import json
 from pathlib import Path

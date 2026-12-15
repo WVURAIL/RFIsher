@@ -36,19 +36,21 @@ def _real_array(values, label):
     return array
 
 
-@dataclass
+@dataclass(frozen=True)
 class ProjectedResult:
     """Bias and covariance of derived quantities in the supplied order."""
+
     names: tuple[str, ...]
     covariance: np.ndarray
     bias: np.ndarray | None
 
     @property
     def sigma(self) -> np.ndarray:
+        """Marginal standard deviation of each quantity, in the units of its parameter."""
         return np.sqrt(np.diag(self.covariance))
 
 
-@dataclass
+@dataclass(frozen=True)
 class FisherResult:
     """A fitted block, its clean covariance, and its first-order residual bias.
 
@@ -56,6 +58,7 @@ class FisherResult:
     when no residual was supplied. sigma describes statistical uncertainty,
     not uncertainty on the residual model.
     """
+
     names: tuple[str, ...]
     fisher: np.ndarray
     covariance: np.ndarray
@@ -65,6 +68,7 @@ class FisherResult:
 
     @property
     def sigma(self) -> np.ndarray:
+        """Marginal standard deviation of each quantity, in the units of its parameter."""
         return np.sqrt(np.diag(self.covariance))
 
     def project(self, jacobian: ArrayLike, names) -> ProjectedResult:

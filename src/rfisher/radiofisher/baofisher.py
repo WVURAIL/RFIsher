@@ -241,7 +241,7 @@ def bias_HI(z: ArrayLike) -> np.ndarray:
 
 
 def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
-    """Mean HI brightness temperature Tb(z) [mK] (Hall, Bonvin & Challinor 2013)."""
+    """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013)."""
     omega_hi = omega_HI(z)
     om = cosmo['omega_M_0']
     ol = cosmo['omega_lambda_0']
@@ -481,6 +481,7 @@ class DirectBAODerivative:
     cutoff: float = 0.03
 
     def __post_init__(self):
+        """Refuse a template that is not callable and a step or cutoff that is not usable."""
         if not callable(self.fbao):
             raise TypeError("fbao must be callable")
         if not np.isfinite(self.step) or self.step <= 0:
@@ -489,6 +490,7 @@ class DirectBAODerivative:
             raise ValueError("cutoff must be finite and nonnegative")
 
     def __call__(self, k: ArrayLike) -> np.ndarray:
+        """d f_bao / dk at ``k`` [Mpc], zero at and below the cutoff."""
         k = np.asarray(k, dtype=float)   # the step is below single precision at k ~ 0.1
         return np.where(k <= self.cutoff, 0.0,
                         (self.fbao(k + self.step / 2) - self.fbao(k - self.step / 2)) / self.step)
