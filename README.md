@@ -43,7 +43,8 @@ the near-cancelling channels 16 and 21. The fitted parts of record are shipped
 `inputs.cosmology(frozen=True)` uses them in place of the fit. The P(k) tables cover flat LambdaCDM only
 (w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
 
-The baseline density is the packaged inter-cylinder n(x), interpolated linearly between its knots. The
+The baseline density is the packaged inter-cylinder table in meters, n(d), converted to x = u / nu with the
+forecast's speed of light and interpolated linearly between its knots. The
 physical pairs start at 22 m; the interpolation gives the bin below 22 m a small positive weight, as the
 published density does. The dissertation reports the sensitivity to that convention.
 
@@ -109,10 +110,10 @@ projection B in the order of names.
 
 `--telescope` selects chime, the only telescope shipped. A telescope is plain
 data: a dict of the keys `rfisher/radiofisher/chime.py` lists (geometry,
-T_sys(z), survey band, area, channel width and the n(x) baseline-density
-file). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
+T_sys(z), survey band, area, channel width and the baseline-density file,
+`'n(d)'` in meters or `'n(x)'`). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
 another telescope is one more entry in both. Only CHIME has an inter-cylinder
-selection; another telescope uses its n(x) file as given. The survey damping
+selection; another telescope uses its baseline-density file as given. The survey damping
 prior uses CHIME's Overview bins, so another telescope needs `--damping local`
 (each channel fits its own s_NL).
 
