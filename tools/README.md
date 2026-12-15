@@ -11,3 +11,14 @@ Overview's 15 bins, the Overview reproduction, the fitted spectra, the direct co
 fixture bins) and compares two runs leaf by leaf with `float.hex`. It was used to show that RFIsher 2.0.0
 reproduces RFIsher 1.2.0 with the separate RadioFisher 1.2.0 package bit for bit; the module text gives the
 commands.
+
+# Integration accuracy
+
+`check_convergence.py` integrates the 15 Overview bins, channels 14, 21, 29, 36 and the control 37, and the
+ae723f7 fixture's shelf residual on the segmented quadrature at orders (8, 16) to (32, 64), and (64, 128) on two
+cases, and on the published code's Simpson grid at 500 x 1500 to 4000 x 12000 samples. It takes the finest
+quadrature level of each case as the reference and records, per case and quantity (every Fisher element,
+sigma(D_V)/D_V, the D_V response and the tolerance), each route's relative error at its production setting.
+`convergence_2026-12-14.json` is the record of 2026-12-14: no quantity where the quadrature is farther from the
+reference than the grid; quadrature errors up to 1.8e-9 in sigma(D_V)/D_V and 2.9e-7 in the tolerance, grid
+errors 0.1% to 1.2% and up to 140%. `tests/test_convergence.py` checks a reduced version.
