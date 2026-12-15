@@ -196,6 +196,12 @@ def test_the_dtv_template_is_bound_to_its_channel(shared):
     assert residual.unit_mean(residual.dtv) and residual.unit_mean(residual.unit_power)
     with pytest.raises(TypeError, match="depends on the channel"):
         residual.dtv(np.ones(2), np.ones(2), 0.0, 0.0)
+    # a table with several workers pickles the template
+    import pickle
+
+    copy = pickle.loads(pickle.dumps(residual.dtv))
+    assert copy.model == residual.DTV_MODEL and residual.unit_mean(copy)
+    assert copy.bind(c, e, forecast.K_RANGE).amplitude == bound.amplitude
 
 
 def test_a_constant_spectrum_transforms_to_the_analytic_sinc_squared(shared):

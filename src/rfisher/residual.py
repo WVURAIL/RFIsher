@@ -218,33 +218,51 @@ def spectrum(spec, *, coherent: bool, model: str | None = None):
     if not coherent:
         return unit_power
     label = model or f"coherent-spectrum-v1:{name}"
+    return CoherentSpectrum(spec, label)
 
-    def bind(cosmo, expt, k_range=None):
-        k_max = 1.0 if k_range is None else float(k_range[1])
-        scale = cosmo["rnu"] / expt["nu_line"]
-        width = float(expt["dnutot"])
-        power = coherent_power(spec, width, scale, k_max)
-        amplitude = unit_mean_amplitude(cosmo, expt, power, scale * width, k_range)
 
-        def channel_template(k, mu, cn, cs):
-            shape = np.broadcast_shapes(np.shape(k), np.shape(mu), np.shape(cn), np.shape(cs))
-            return np.broadcast_to(amplitude * power(np.asarray(k) * np.asarray(mu)), shape)
+class CoherentSpectrum:
+    """A coherent spectrum before it is bound to a channel: its model name, unit_mean and bind(). A class rather
+    than a closure so that a table with several workers can send it to them."""
 
-        channel_template.model = label
-        channel_template.depth_mpc, channel_template.amplitude = scale * width, amplitude
-        return channel_template
+    unit_mean = True
 
-    def unbound(k, mu, cn, cs):
+    def __init__(self, spec, model: str):
+        self.spec, self.model = spec, model
+
+    def __call__(self, k, mu, cn, cs):
         raise TypeError("a coherent spectrum depends on the channel: use it through forecast.prepare (its bind)")
 
-    unbound.model, unbound.bind, unbound.unit_mean = label, bind, True
-    return unbound
+    def bind(self, cosmo, expt, k_range=None):
+        return _bind_coherent(self.spec, self.model, cosmo, expt, k_range)
+
+
+def _bind_coherent(spec, label, cosmo, expt, k_range=None):
+    """The template of a coherent spectrum on one prepared channel."""
+    k_max = 1.0 if k_range is None else float(k_range[1])
+    scale = cosmo["rnu"] / expt["nu_line"]
+    width = float(expt["dnutot"])
+    power = coherent_power(spec, width, scale, k_max)
+    amplitude = unit_mean_amplitude(cosmo, expt, power, scale * width, k_range)
+
+    def channel_template(k, mu, cn, cs):
+        shape = np.broadcast_shapes(np.shape(k), np.shape(mu), np.shape(cn), np.shape(cs))
+        return np.broadcast_to(amplitude * power(np.asarray(k) * np.asarray(mu)), shape)
+
+    channel_template.model = label
+    channel_template.depth_mpc, channel_template.amplitude = scale * width, amplitude
+    return channel_template
+
+
+def level(nu):
+    """The same level at every frequency: the spectrum of the dtv template."""
+    return np.ones_like(np.asarray(nu, dtype=float))
 
 
 DTV_MODEL = "dtv-coherent-flat-channel-v1"
 # A DTV channel: a residual coherent across frequency with the same level at every frequency of the band, whose power is
 # sinc^2(k_par * depth / 2), depth = r_nu * width / nu_line
-dtv = spectrum(lambda nu: np.ones_like(nu), coherent=True, model=DTV_MODEL)
+dtv = spectrum(level, coherent=True, model=DTV_MODEL)
 
 TEMPLATES = {"flat": unit_power, "dtv": dtv}
 
