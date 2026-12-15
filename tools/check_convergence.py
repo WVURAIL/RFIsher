@@ -26,6 +26,7 @@ Reference
 The record of 2026-12-14 is tools/convergence_2026-12-14.json; tests/test_convergence.py checks a reduced
 version on one Overview bin.
 """
+
 import argparse
 import copy
 import itertools
@@ -51,8 +52,15 @@ from rfisher.tolerance import tolerance
 CHANNELS = (14, 21, 29, 36, 37)
 QUADRATURE = [(8, 16), (16, 32), (32, 64), (64, 128)]
 SIMPSON = [(500, 1500), (1000, 3000), (2000, 6000), (4000, 12000)]
-SUBSET = [("overview", 0), ("overview", 7), ("overview", 14), ("channel", 14), ("channel", 29), ("channel", 37),
-          ("shelf", "1.20-1.25")]
+SUBSET = [
+    ("overview", 0),
+    ("overview", 7),
+    ("overview", 14),
+    ("channel", 14),
+    ("channel", 29),
+    ("channel", 37),
+    ("shelf", "1.20-1.25"),
+]
 DEEPEST = [("overview", 7), ("channel", 29)]
 
 
@@ -77,18 +85,26 @@ def tasks():
 def prepared(case):
     kind, label = case
     if kind == "overview":
-        return forecast.prepare_named(RedshiftBin(*overview.overview_bins()[label]),
-                                      cosmology=overview.OVERVIEW_COSMOLOGY, baselines=overview.OVERVIEW_BASELINES,
-                                      template=None)
+        return forecast.prepare_named(
+            RedshiftBin(*overview.overview_bins()[label]),
+            cosmology=overview.OVERVIEW_COSMOLOGY,
+            baselines=overview.OVERVIEW_BASELINES,
+            template=None,
+        )
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
 
     cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(cosmologies.pk_table_path("planck2018")))
     expt = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), P_res=shelf)
-    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background(cosmo), 1.0,
-                                       bao_step=forecast.STEP)
-    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x),
-            "k_breaks": np.array([0.2]), "mu_breaks": np.array([])}
+    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background(cosmo), 1.0, bao_step=forecast.STEP)
+    return {
+        "cosmo": c,
+        "expt": e,
+        "Vfac": vfac,
+        "knots": np.asarray(e["n(x)"].x),
+        "k_breaks": np.array([0.2]),
+        "mu_breaks": np.array([]),
+    }
 
 
 def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
@@ -104,15 +120,14 @@ def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
         c["dfbao_dk"] = rf.fbao_derivative(p["cosmo"]["fbao"], kgrid)
     pieces, names = [], None
     for s in range(0, nk, chunk):
-        kk = kgrid[s:s + chunk]
+        kk = kgrid[s : s + chunk]
         rows, names = rf.fisher_integrands(kk, ugrid, c, p["expt"])
         rows = np.asarray(rows)
         n = len(names)
         part = np.empty((n, n, kk.size))
         for i in range(n):
             for j in range(i, n):
-                part[i, j] = part[j, i] = scipy.integrate.simpson(kk[None, :] ** 2 * rows[i] * rows[j], x=ugrid,
-                                                                  axis=0)
+                part[i, j] = part[j, i] = scipy.integrate.simpson(kk[None, :] ** 2 * rows[i] * rows[j], x=ugrid, axis=0)
         pieces.append(part)
     return p["Vfac"] * scipy.integrate.simpson(np.concatenate(pieces, axis=2), x=kgrid, axis=2), list(names)
 
@@ -121,7 +136,7 @@ def aligned_simpson(p, m):
     """Composite Simpson with m subintervals inside every quadrature segment (forecast.radial_edges and
     forecast.angular_edges), on the forecast's own integrand (direct BAO derivative)."""
     t = np.linspace(-1, 1, 2 * m + 1)
-    t[[0, -1]] = -1 + 1e-10, 1 - 1e-10   # end values from inside the segment: the integrand jumps at the edges
+    t[[0, -1]] = -1 + 1e-10, 1 - 1e-10  # end values from inside the segment: the integrand jumps at the edges
     w = np.full(t.size, 2.0)
     w[1::2] = 4.0
     w[0] = w[-1] = 1.0
@@ -147,8 +162,14 @@ def one(task):
     start = time.time()
     p = prepared(case)
     F, names = simpson_integrate(p, *level) if route == "simpson" else forecast.integrate(p, *level)
-    return {"case": list(case), "route": route, "level": list(level), "names": list(names), "F": F.tolist(),
-            "seconds": time.time() - start}
+    return {
+        "case": list(case),
+        "route": route,
+        "level": list(level),
+        "names": list(names),
+        "F": F.tolist(),
+        "seconds": time.time() - start,
+    }
 
 
 def run(path, workers):
@@ -184,28 +205,41 @@ def summarize(path, out_path):
     for r in map(json.loads, Path(path).read_text().splitlines()):
         res[tuple(r["case"])][(r["route"], tuple(r["level"]))] = (np.array(r["F"]), r["names"])
     prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
-    record = {"reference": "finest quadrature level of each case; reference_step is its change from the level "
-                           "before; errors are |value - reference| / |reference|", "cases": {}}
+    record = {
+        "reference": "finest quadrature level of each case; reference_step is its change from the level "
+        "before; errors are |value - reference| / |reference|",
+        "cases": {},
+    }
     for case in cases():
         have = res[case]
         qlev = [lv for lv in QUADRATURE if ("quadrature", lv) in have]
         ref = quantities(case, *have[("quadrature", qlev[-1])], prior)
         prev = quantities(case, *have[("quadrature", qlev[-2])], prior)
-        prod = {route: quantities(case, *have[(route, ladder[0])], prior)
-                for route, ladder in (("quadrature", QUADRATURE), ("simpson", SIMPSON))}
+        prod = {
+            route: quantities(case, *have[(route, ladder[0])], prior)
+            for route, ladder in (("quadrature", QUADRATURE), ("simpson", SIMPSON))
+        }
         sims = {lv: quantities(case, *have[("simpson", lv)], prior) for lv in SIMPSON if ("simpson", lv) in have}
         per = {}
         for key, value in ref.items():
             scale = abs(value) or 1.0
-            per[key] = {"reference": value, "reference_step": abs(value - prev[key]) / scale,
-                        "quadrature": prod["quadrature"][key], "simpson": prod["simpson"][key],
-                        "error_quadrature": abs(prod["quadrature"][key] - value) / scale,
-                        "error_simpson": abs(prod["simpson"][key] - value) / scale,
-                        "simpson_refined": {f"{a}x{b}": abs(v[key] - value) / scale for (a, b), v in sims.items()}}
+            per[key] = {
+                "reference": value,
+                "reference_step": abs(value - prev[key]) / scale,
+                "quadrature": prod["quadrature"][key],
+                "simpson": prod["simpson"][key],
+                "error_quadrature": abs(prod["quadrature"][key] - value) / scale,
+                "error_simpson": abs(prod["simpson"][key] - value) / scale,
+                "simpson_refined": {f"{a}x{b}": abs(v[key] - value) / scale for (a, b), v in sims.items()},
+            }
         record["cases"][f"{case[0]}:{case[1]}"] = {"reference_level": list(qlev[-1]), "quantities": per}
     joint = {}
-    for route, level in (("quadrature", QUADRATURE[0]), ("quadrature", QUADRATURE[2]), ("simpson", SIMPSON[0]),
-                         ("simpson", SIMPSON[1])):
+    for route, level in (
+        ("quadrature", QUADRATURE[0]),
+        ("quadrature", QUADRATURE[2]),
+        ("simpson", SIMPSON[0]),
+        ("simpson", SIMPSON[1]),
+    ):
         mats = [res[("overview", i)].get((route, level)) for i in range(15)]
         if all(m is not None for m in mats):
             joint[f"{route} {level[0]}x{level[1]}"] = overview.combine([m for m, _ in mats], mats[0][1])["sigma_dv"]
@@ -219,24 +253,36 @@ INDEPENDENT = [("channel", 14), ("channel", 21), ("channel", 29), ("channel", 37
 def independent_one(case):
     """Production and doubled quadrature orders against the nested adaptive Gauss-Kronrod integral."""
     from rfisher import validation
+
     start = time.time()
     p = prepared(case)
     production = forecast.integrate(p)
     refined = forecast.integrate(p, 2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
     scale = np.sqrt(np.abs(np.diag(production[0])) / p["Vfac"])
-    F, names, error = validation.adaptive_fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p),
-                                                 scale)
-    return {"case": list(case), "names": names, "adaptive": F.tolist(), "adaptive_error_scaled": error,
-            "production": production[0].tolist(), "refined": refined[0].tolist(), "seconds": time.time() - start}
+    F, names, error = validation.adaptive_fisher(
+        p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p), scale
+    )
+    return {
+        "case": list(case),
+        "names": names,
+        "adaptive": F.tolist(),
+        "adaptive_error_scaled": error,
+        "production": production[0].tolist(),
+        "refined": refined[0].tolist(),
+        "seconds": time.time() - start,
+    }
 
 
 def independent(out_path, workers):
     prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
     with ProcessPoolExecutor(workers) as pool:
         runs = list(pool.map(independent_one, INDEPENDENT))
-    record = {"reference": "nested adaptive Gauss-Kronrod (validation.adaptive_fisher, absolute tolerance 1e-11 on "
-                           "the matrix scaled to unit diagonal); differences are relative, and for Fisher elements "
-                           "|F_ij - A_ij| / sqrt(A_ii A_jj)", "cases": {}}
+    record = {
+        "reference": "nested adaptive Gauss-Kronrod (validation.adaptive_fisher, absolute tolerance 1e-11 on "
+        "the matrix scaled to unit diagonal); differences are relative, and for Fisher elements "
+        "|F_ij - A_ij| / sqrt(A_ii A_jj)",
+        "cases": {},
+    }
     for r in runs:
         case, names = tuple(r["case"]), r["names"]
         A = np.array(r["adaptive"])
@@ -246,8 +292,10 @@ def independent(out_path, workers):
         for level in ("production", "refined"):
             F = np.array(r[level])
             qf = quantities(case, F, names, prior)
-            out[level] = {"max_element": float(np.max(np.abs(F - A) / norm)),
-                          **{k: qf[k] / qa[k] - 1 for k in ("sigma_dv", "response_dv", "a_tol") if k in qa}}
+            out[level] = {
+                "max_element": float(np.max(np.abs(F - A) / norm)),
+                **{k: qf[k] / qa[k] - 1 for k in ("sigma_dv", "response_dv", "a_tol") if k in qa},
+            }
         out["adaptive_values"] = {k: qa[k] for k in ("sigma_dv", "response_dv", "a_tol") if k in qa}
         record["cases"][f"{case[0]}:{case[1]}"] = out
     Path(out_path).write_text(json.dumps(record, indent=1) + "\n")
@@ -272,25 +320,35 @@ def attribution(out_path, workers):
     prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
     with ProcessPoolExecutor(workers) as pool:
         runs = list(pool.map(attribution_one, ATTRIBUTION))
-    record = {"note": "each value relative to the production quadrature; the route difference (published grid) "
-                      "splits into the derivative (grid vs direct on the same 500x1500 grid) and the rule (direct "
-                      "derivative on the grid vs the quadrature)", "cases": {}, "overview_joint_sigma_dv": {}}
+    record = {
+        "note": "each value relative to the production quadrature; the route difference (published grid) "
+        "splits into the derivative (grid vs direct on the same 500x1500 grid) and the rule (direct "
+        "derivative on the grid vs the quadrature)",
+        "cases": {},
+        "overview_joint_sigma_dv": {},
+    }
     for r in runs:
         case = tuple(r["case"])
         key = "a_tol" if case[0] == "channel" else "sigma_dv"
-        values = {name: quantities(case, np.array(F), names, prior)[key] for name, (F, names) in r.items()
-                  if name != "case"}
+        values = {
+            name: quantities(case, np.array(F), names, prior)[key] for name, (F, names) in r.items() if name != "case"
+        }
         q = values["quadrature"]
         record["cases"][f"{case[0]}:{case[1]}"] = {
-            "quantity": key, "quadrature": q, **{n: v / q - 1 for n, v in values.items() if n != "quadrature"},
-            "derivative part": (values["grid, grid derivative 500x1500"]
-                                / values["grid, direct derivative 500x1500"] - 1),
-            "rule part": values["grid, direct derivative 500x1500"] / q - 1}
+            "quantity": key,
+            "quadrature": q,
+            **{n: v / q - 1 for n, v in values.items() if n != "quadrature"},
+            "derivative part": (
+                values["grid, grid derivative 500x1500"] / values["grid, direct derivative 500x1500"] - 1
+            ),
+            "rule part": values["grid, direct derivative 500x1500"] / q - 1,
+        }
     labels = [k for k in runs[0] if k != "case"]
     for label in labels:
         mats = [r[label] for r in runs if r["case"][0] == "overview"]
-        record["overview_joint_sigma_dv"][label] = overview.combine([np.array(F) for F, _ in mats],
-                                                                    mats[0][1])["sigma_dv"]
+        record["overview_joint_sigma_dv"][label] = overview.combine([np.array(F) for F, _ in mats], mats[0][1])[
+            "sigma_dv"
+        ]
     Path(out_path).write_text(json.dumps(record, indent=1) + "\n")
 
 

@@ -33,6 +33,7 @@ the published code for validation only; no forecast calls them.
 Units: k in Mpc^-1, distances in Mpc, frequencies in MHz, temperatures and
 the square roots of the covariances in mK.
 """
+
 import copy
 import functools
 import io
@@ -120,11 +121,17 @@ def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_P
     (Hall, Bonvin & Challinor 2013), with rho_HI = Omega_HI 3 H0^2 / (8 pi G) and H0 = 100 h km/s/Mpc, so
     T0 = 9 h_P c^3 A10 H100 / (256 pi^2 G k_B m_H nu21^2), m_H = m_p + m_e. It is 191.06 mK.
     """
-    hubble_100 = 100 * constants.kilo / (constants.parsec * constants.mega)   # 100 km/s/Mpc [s^-1]
+    hubble_100 = 100 * constants.kilo / (constants.parsec * constants.mega)  # 100 km/s/Mpc [s^-1]
     hydrogen_mass = constants.m_p + constants.m_e
     nu21 = nu21_mhz * constants.mega
-    t0 = (9 * constants.h * constants.c**3 * a10_per_s * hubble_100
-          / (256 * np.pi**2 * constants.G * constants.k * hydrogen_mass * nu21**2))
+    t0 = (
+        9
+        * constants.h
+        * constants.c**3
+        * a10_per_s
+        * hubble_100
+        / (256 * np.pi**2 * constants.G * constants.k * hydrogen_mass * nu21**2)
+    )
     return t0 / constants.milli
 
 
@@ -132,24 +139,38 @@ BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
 # The BAO model's fiducials, as in S. Foreman's CHIME configuration (chime2021/experiments_CHIME.py): the
 # dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
 FIDUCIAL_MODEL = {"aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
-LIGHT_SPEED_KM_S = constants.c / constants.kilo   # speed of light [km/s], exact in the SI
+LIGHT_SPEED_KM_S = constants.c / constants.kilo  # speed of light [km/s], exact in the SI
 # The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
-SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
-          "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7"}
+SOURCE = {
+    "url": "https://github.com/WVURAIL/RadioFisher",
+    "version": "1.2.0",
+    "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7",
+}
+# fmt: off
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
+# fmt: on
 
 
 ################################################################################
 # Inputs: baseline density and power spectrum
 ################################################################################
 
+
 def _density_interpolant(x: np.ndarray, nx: np.ndarray, fname) -> scipy.interpolate.interp1d:
     """n(x) linear between the knots x, 1 / INF_NOISE past the ends of the table."""
-    if (x.size < 2 or not np.isfinite(x).all() or not np.isfinite(nx).all()
-            or x[0] < 0 or np.any(np.diff(x) <= 0) or np.any(nx < 0)):
-        raise ValueError(f"{fname}: the baseline density needs at least two finite, nonnegative, strictly "
-                         "increasing knots and finite, nonnegative densities")
+    if (
+        x.size < 2
+        or not np.isfinite(x).all()
+        or not np.isfinite(nx).all()
+        or x[0] < 0
+        or np.any(np.diff(x) <= 0)
+        or np.any(nx < 0)
+    ):
+        raise ValueError(
+            f"{fname}: the baseline density needs at least two finite, nonnegative, strictly "
+            "increasing knots and finite, nonnegative densities"
+        )
     return scipy.interpolate.interp1d(x, nx, kind="linear", bounds_error=False, fill_value=1 / INF_NOISE)
 
 
@@ -165,8 +186,9 @@ def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d
     return _density_interpolant(x, nx, fname)
 
 
-def load_baseline_density(fname: str | os.PathLike, light_speed: float = LIGHT_SPEED_KM_S
-                          ) -> scipy.interpolate.interp1d:
+def load_baseline_density(
+    fname: str | os.PathLike, light_speed: float = LIGHT_SPEED_KM_S
+) -> scipy.interpolate.interp1d:
     """Load a baseline-density table in meters and return n(x)'s linear interpolant at ``light_speed`` [km/s].
 
     The file has the columns d, the baseline length [m] at the bin centers
@@ -194,8 +216,9 @@ def load_power_spectrum(cosmo: dict, cachefile: str | os.PathLike) -> dict:
     return cosmo
 
 
-def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float] = (2.4e-2, 4.5e-1)
-                    ) -> tuple[scipy.interpolate.interp1d, scipy.interpolate.interp1d]:
+def spline_pk_nobao(
+    k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float] = (2.4e-2, 4.5e-1)
+) -> tuple[scipy.interpolate.interp1d, scipy.interpolate.interp1d]:
     """Split the linear power spectrum into a smooth part and a BAO template.
 
     The broadband shape is splined in log-log space through the points below
@@ -222,13 +245,23 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
     reproduced from saved arrays rather than refitted.
     """
     k_in, pk_in = np.asarray(k_in), np.asarray(pk_in)
-    if (k_in.ndim != 1 or pk_in.shape != k_in.shape or np.iscomplexobj(k_in) or np.iscomplexobj(pk_in)
-            or not np.isfinite(k_in).all() or not np.isfinite(pk_in).all()
-            or np.any(k_in <= 0) or np.any(pk_in <= 0) or np.any(np.diff(k_in) <= 0)):
+    if (
+        k_in.ndim != 1
+        or pk_in.shape != k_in.shape
+        or np.iscomplexobj(k_in)
+        or np.iscomplexobj(pk_in)
+        or not np.isfinite(k_in).all()
+        or not np.isfinite(pk_in).all()
+        or np.any(k_in <= 0)
+        or np.any(pk_in <= 0)
+        or np.any(np.diff(k_in) <= 0)
+    ):
         raise ValueError("the power spectrum needs finite, positive P at finite, positive, strictly increasing k")
     if np.count_nonzero(k_in <= kref[0]) < 2 or np.count_nonzero(k_in >= kref[1]) < 2:
-        raise ValueError(f"the power spectrum needs at least two samples at or below k = {kref[0]:g} and two at "
-                         f"or above k = {kref[1]:g} Mpc^-1 to fit the smooth spectrum")
+        raise ValueError(
+            f"the power spectrum needs at least two samples at or below k = {kref[0]:g} and two at "
+            f"or above k = {kref[1]:g} Mpc^-1 to fit the smooth spectrum"
+        )
     # The broadband shape is splined in log-log space through the points off
     # the wiggle region.
     outside = (k_in <= kref[0]) | (k_in >= kref[1])
@@ -271,6 +304,7 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
 # Background cosmology
 ################################################################################
 
+
 def check_flat_lcdm(cosmo: dict) -> None:
     """Refuse a cosmology that is not flat LambdaCDM: the background and T_b have no curvature or w0-wa terms."""
     if float(cosmo.get("w0", -1.0)) != -1.0 or float(cosmo.get("wa", 0.0)) != 0.0:
@@ -288,7 +322,7 @@ def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
     5.0e-4 at 400 MHz (tests/test_background.py).
     """
     a = 1 / (1 + z)
-    return np.sqrt(cosmo["omega_M_0"] * a**(-3) + cosmo["omega_lambda_0"])
+    return np.sqrt(cosmo["omega_M_0"] * a ** (-3) + cosmo["omega_lambda_0"])
 
 
 class Background(NamedTuple):
@@ -297,23 +331,27 @@ class Background(NamedTuple):
     It unpacks as the tuple (H, r, D, f) that prepare_bin takes.
     """
 
+    # fmt: off
     hubble: Callable[[ArrayLike], np.ndarray]          # H(z) [km/s/Mpc]
     distance: Callable[[ArrayLike], np.ndarray]        # comoving (transverse) distance r(z) [Mpc]
     growth_factor: Callable[[ArrayLike], np.ndarray]   # linear growth factor D(z), D(0) = 1
     growth_rate: Callable[[ArrayLike], np.ndarray]     # linear growth rate f(z)
+    # fmt: on
 
 
 def _hubble_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """H(z) = 100 h E(z) [km/s/Mpc]."""
-    return 100*cosmo["h"] * hubble_ratio(cosmo, z)
+    return 100 * cosmo["h"] * hubble_ratio(cosmo, z)
 
 
 def _comoving_distance(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """r(z) = (c / H0) times the integral of dz' / E(z') from 0 to z [Mpc], by adaptive Gauss-Kronrod quadrature
     (scipy.integrate.quad) to a relative error of 1e-13."""
+
     def integral(z_one: float) -> float:
         return scipy.integrate.quad(lambda x: 1 / hubble_ratio(cosmo, x), 0, z_one, epsabs=0, epsrel=1e-13)[0]
-    hubble_distance = light_speed_km_s(cosmo) / (100*cosmo["h"])
+
+    hubble_distance = light_speed_km_s(cosmo) / (100 * cosmo["h"])
     return hubble_distance * np.vectorize(integral, otypes=[float])(z)
 
 
@@ -322,14 +360,18 @@ def _growth_integral(cosmo: dict, a: float) -> float:
     (scipy.integrate.quad) to a relative error of 1e-13."""
     om, ol = cosmo["omega_M_0"], cosmo["omega_lambda_0"]
     # 1 / (a E)^3 = (a / (om + ol a^3))^(3/2), finite at a = 0
-    return scipy.integrate.quad(lambda x: (x / (om + ol*x**3))**1.5, 0, a, epsabs=0, epsrel=1e-13)[0]
+    return scipy.integrate.quad(lambda x: (x / (om + ol * x**3)) ** 1.5, 0, a, epsabs=0, epsrel=1e-13)[0]
 
 
 def _growing_mode(cosmo: dict, z: float) -> float:
     """D(a) = (5/2) Omega_m E(a) I(a), the growing mode normalized to D = a in matter domination."""
     a = 1 / (1 + z)
-    return 2.5 * cosmo["omega_M_0"] * np.sqrt(cosmo["omega_M_0"] * a**-3 + cosmo["omega_lambda_0"]) \
+    return (
+        2.5
+        * cosmo["omega_M_0"]
+        * np.sqrt(cosmo["omega_M_0"] * a**-3 + cosmo["omega_lambda_0"])
         * _growth_integral(cosmo, a)
+    )
 
 
 def growth_factor(cosmo: dict, z: ArrayLike) -> np.ndarray:
@@ -361,8 +403,9 @@ def growth_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
 
     def rate(z_one: float) -> float:
         a = 1 / (1 + z_one)
-        matter = om + ol*a**3
-        return -1.5*om/matter + a**2.5 / (matter**1.5 * _growth_integral(cosmo, a))
+        matter = om + ol * a**3
+        return -1.5 * om / matter + a**2.5 / (matter**1.5 * _growth_integral(cosmo, a))
+
     return np.vectorize(rate, otypes=[float])(z)
 
 
@@ -377,17 +420,22 @@ def background(cosmo: dict) -> Background:
     low by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz (hubble_ratio).
     """
     check_flat_lcdm(cosmo)
-    return Background(functools.partial(_hubble_rate, cosmo), functools.partial(_comoving_distance, cosmo),
-                      functools.partial(growth_factor, cosmo), functools.partial(growth_rate, cosmo))
+    return Background(
+        functools.partial(_hubble_rate, cosmo),
+        functools.partial(_comoving_distance, cosmo),
+        functools.partial(growth_factor, cosmo),
+        functools.partial(growth_rate, cosmo),
+    )
 
 
 ################################################################################
 # The HI signal: density, bias and brightness temperature
 ################################################################################
 
+
 def hi_density(z: ArrayLike) -> np.ndarray:
     """HI density parameter Omega_HI(z), the fit of Crighton et al. (2015)."""
-    return 4e-4 * (1 + z)**0.6
+    return 4e-4 * (1 + z) ** 0.6
 
 
 # HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), arXiv:1609.05157.
@@ -397,6 +445,7 @@ def hi_density(z: ArrayLike) -> np.ndarray:
 # was computed by E. Castorina for the PUMANoise code
 # (https://github.com/slosar/PUMANoise, April 2019 update) and has the columns
 # z, b_HI, and shot noise. Only the bias is used.
+# fmt: off
 _redshift, _bias = np.loadtxt(io.StringIO(
 """0.2 	1.0826043	118.89453
 0.3 	1.0826043	118.89453
@@ -515,6 +564,7 @@ _redshift, _bias = np.loadtxt(io.StringIO(
 5.95	4.0939672	19.618291
 6.0  	4.131457 	19.737877
 6.1  	4.131457 	19.737877 """), usecols=(0, 1), unpack=True)
+# fmt: on
 HI_BIAS_TABLE = scipy.interpolate.interp1d(_redshift, _bias)
 
 
@@ -535,14 +585,15 @@ def brightness_temperature(z: ArrayLike, cosmo: dict) -> np.ndarray:
     check_flat_lcdm(cosmo)
     omega_hi = hi_density(z)
     # E(z) of hubble_ratio(), written in powers of (1 + z): it can differ from hubble_ratio() in the last bit
-    e_z = np.sqrt(cosmo["omega_M_0"]*(1+z)**3 + cosmo["omega_lambda_0"])
+    e_z = np.sqrt(cosmo["omega_M_0"] * (1 + z) ** 3 + cosmo["omega_lambda_0"])
     prefactor = cosmo.get("brightness_prefactor_mK", BRIGHTNESS_PREFACTOR_MK)
-    return prefactor * cosmo["h"] * omega_hi * (1+z)**2 / e_z
+    return prefactor * cosmo["h"] * omega_hi * (1 + z) ** 2 / e_z
 
 
 ################################################################################
 # Instrument: geometry, mode cuts and system temperature
 ################################################################################
+
 
 def light_speed_km_s(cosmo: dict) -> float:
     """The speed of light of a forecast [km/s]: LIGHT_SPEED_KM_S unless ``cosmo['light_speed_km_s']`` sets
@@ -560,7 +611,7 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * constants.kilo / constants.mega
 
 
-MODES = ("icyl",)   # the cylinder interferometer (the CHORD pull request adds the dish array)
+MODES = ("icyl",)  # the cylinder interferometer (the CHORD pull request adds the dish array)
 
 
 def collecting_area_m2(expt: dict) -> float:
@@ -594,6 +645,7 @@ def system_temperature(z: ArrayLike, expt: dict) -> np.ndarray:
 # Signal and noise covariances
 ################################################################################
 
+
 def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """Return the interferometer noise factor (1 / n(u)) * exp[(k_par / sigma_kpar)^2].
 
@@ -602,8 +654,8 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
     exponential is the inverse square of the Gaussian channel response along
     the line of sight.
     """
-    q, y = np.broadcast_arrays(q, y)   # the masks below are elementwise on the common shape
-    kperp = q / (cosmo["aperp"]*cosmo["r"])
+    q, y = np.broadcast_arrays(q, y)  # the masks below are elementwise on the common shape
+    kperp = q / (cosmo["aperp"] * cosmo["r"])
 
     # Baseline density n(u) from n(x) = n(u) nu^2, with x = u / nu [MHz]
     u = kperp * cosmo["r"] / (2 * np.pi)  # UV plane: |u| = d / lambda
@@ -613,8 +665,8 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
     n_u = np.where(n_u == 0, 1 / INF_NOISE, n_u)
 
     # Gaussian channel response in the parallel direction
-    sigma_kpar = np.sqrt(16*np.log(2)) * expt["nu_line"] / (expt["dnu"] * cosmo["rnu"])
-    exponent = (y/(cosmo["rnu"]*sigma_kpar))**2
+    sigma_kpar = np.sqrt(16 * np.log(2)) * expt["nu_line"] / (expt["dnu"] * cosmo["rnu"])
+    exponent = (y / (cosmo["rnu"] * sigma_kpar)) ** 2
     exponent = np.where(exponent > EXP_OVERFLOW_VAL, EXP_OVERFLOW_VAL, exponent)
     inverse_beam_squared = np.exp(exponent)
     return inverse_beam_squared / n_u
@@ -628,9 +680,9 @@ def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarr
     """
     if expt["mode"] not in MODES:
         raise ValueError(f"only the interferometer modes {MODES} are supported")
-    q, y = np.broadcast_arrays(q, y)   # the masks below are elementwise on the common shape
-    kperp = q / (cosmo["aperp"]*cosmo["r"])
-    kpar = y / (cosmo["apar"]*cosmo["rnu"])
+    q, y = np.broadcast_arrays(q, y)  # the masks below are elementwise on the common shape
+    kperp = q / (cosmo["aperp"] * cosmo["r"])
+    kpar = y / (cosmo["apar"] * cosmo["rnu"])
 
     nu = expt["nu_line"] / (1 + cosmo["z"])
     wavelength = wavelength_m(nu, light_speed_km_s(cosmo))
@@ -647,7 +699,7 @@ def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarr
     effective_area = collecting_area_m2(expt)
     theta_b = beam_width(wavelength, expt)
     noise *= interferometer_response(q, y, cosmo, expt)
-    noise *= wavelength**4 / (expt["Nbeam"] * (effective_area * theta_b)**2)
+    noise *= wavelength**4 / (expt["Nbeam"] * (effective_area * theta_b) ** 2)
 
     # Cut-off in parallel direction due to (freq.-dep.) foreground subtraction
     kfg, kmax = mode_limits(cosmo, expt)
@@ -671,16 +723,16 @@ def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndar
     kperp = cosmo["aperp"] * q / cosmo["r"]
     kpar = cosmo["apar"] * y / cosmo["rnu"]
     k = np.sqrt(kpar**2 + kperp**2)
-    u2 = (kpar / k)**2
+    u2 = (kpar / k) ** 2
     growth_rate, growth_factor = cosmo["f"], cosmo["D"]
 
     # Kaiser redshift-space distortion with Gaussian nonlinear damping
-    kaiser_damping = (cosmo["bHI"] + growth_rate*u2)**2 * np.exp(-u2*(k*cosmo["sigma_nl"])**2)
+    kaiser_damping = (cosmo["bHI"] + growth_rate * u2) ** 2 * np.exp(-u2 * (k * cosmo["sigma_nl"]) ** 2)
 
     # Construct signal covariance and return
     cs = kaiser_damping * (1 + cosmo["A"] * cosmo["fbao"](k)) * growth_factor**2 * cosmo["pk_nobao"](k)
-    cs *= cosmo["aperp"]**2 * cosmo["apar"]
-    cs = cs * cosmo["Tb"]**2 / (cosmo["r"]**2 * cosmo["rnu"])
+    cs *= cosmo["aperp"] ** 2 * cosmo["apar"]
+    cs = cs * cosmo["Tb"] ** 2 / (cosmo["r"] ** 2 * cosmo["rnu"])
 
     return cs
 
@@ -689,8 +741,10 @@ def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndar
 # Fisher integrands
 ################################################################################
 
-def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dict, *,
-                      paired: bool = False) -> tuple[list[np.ndarray], list[str]]:
+
+def fisher_integrands(
+    kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dict, *, paired: bool = False
+) -> tuple[list[np.ndarray], list[str]]:
     """Return the Fisher integrands, one row per parameter, on the (k, mu) grid.
 
     Each row is d ln C_S / d theta * C_S / C_tot. The parameters are, in
@@ -713,14 +767,15 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
     apar = cosmo["apar"]
 
     # Convert (k, u) into (q, y)
-    k_nodes, mu_nodes = (np.broadcast_arrays(np.atleast_1d(kgrid), np.atleast_1d(ugrid))
-            if paired else np.meshgrid(kgrid, ugrid))
+    k_nodes, mu_nodes = (
+        np.broadcast_arrays(np.atleast_1d(kgrid), np.atleast_1d(ugrid)) if paired else np.meshgrid(kgrid, ugrid)
+    )
     y = rnu * k_nodes * mu_nodes
     q = r * k_nodes * np.sqrt(1 - mu_nodes**2)
 
     # Calculate k, mu
-    k = np.sqrt((aperp*q/r)**2 + (apar*y/rnu)**2)
-    u2 = y**2 / (y**2 + (q * rnu/r * aperp/apar)**2)
+    k = np.sqrt((aperp * q / r) ** 2 + (apar * y / rnu) ** 2)
+    u2 = y**2 / (y**2 + (q * rnu / r * aperp / apar) ** 2)
 
     growth_rate, growth_factor = cosmo["f"], cosmo["D"]
     bias = cosmo["bHI"]
@@ -730,13 +785,13 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
     fraction = cs / ctot
     amplitude = cosmo["fbao"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
     bao = cosmo["A"] * cosmo["dfbao_dk"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
-    daperp_k = (aperp*q/r)**2 / (k*aperp)
-    dapar_k = (apar*y/rnu)**2 / (k*apar)
+    daperp_k = (aperp * q / r) ** 2 / (k * aperp)
+    dapar_k = (apar * y / rnu) ** 2 / (k * apar)
     # D(z) is an exponential (background_evolution_splines), so positive
-    common = 2 * (1 / growth_factor) / (cosmo["sigma_8"] * (bias + growth_rate*u2))
+    common = 2 * (1 / growth_factor) / (cosmo["sigma_8"] * (bias + growth_rate * u2))
     deriv_list = [
         amplitude * fraction,
-        -k**2 * u2 * fraction,
+        -(k**2) * u2 * fraction,
         bao * daperp_k * fraction,
         bao * dapar_k * fraction,
         common * u2 * fraction,
@@ -777,6 +832,7 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
 # Forecast for one redshift bin
 ################################################################################
 
+
 @dataclass(frozen=True)
 class DirectBAODerivative:
     """Central difference of the BAO template, dfbao/dk [Mpc], zero at k <= cutoff.
@@ -800,14 +856,28 @@ class DirectBAODerivative:
 
     def __call__(self, k: ArrayLike) -> np.ndarray:
         """d f_bao / dk at ``k`` [Mpc], zero at and below the cutoff."""
-        k = np.asarray(k, dtype=float)   # the step is below single precision at k ~ 0.1
-        return np.where(k <= self.cutoff, 0.0,
-                        (self.fbao(k + self.step / 2) - self.fbao(k - self.step / 2)) / self.step)
+        k = np.asarray(k, dtype=float)  # the step is below single precision at k ~ 0.1
+        return np.where(
+            k <= self.cutoff, 0.0, (self.fbao(k + self.step / 2) - self.fbao(k - self.step / 2)) / self.step
+        )
 
 
 # Telescope and survey inputs that must be finite and positive when they are given
-POSITIVE_INPUTS = ("nu_line", "Sarea", "ttot", "dnu", "survey_dnutot", "Ndish", "Nbeam", "Ddish",
-                   "Ncyl", "cyl_area", "npol", "effic", "k_nl0")
+POSITIVE_INPUTS = (
+    "nu_line",
+    "Sarea",
+    "ttot",
+    "dnu",
+    "survey_dnutot",
+    "Ndish",
+    "Nbeam",
+    "Ddish",
+    "Ncyl",
+    "cyl_area",
+    "npol",
+    "effic",
+    "k_nl0",
+)
 
 
 def _positive(value) -> bool:
@@ -823,11 +893,12 @@ class PreparedBin(NamedTuple):
 
     cosmo: dict
     expt: dict
-    volume_factor: float    # Vfac [Mpc^3], multiplies the integrals
+    volume_factor: float  # Vfac [Mpc^3], multiplies the integrals
 
 
-def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmax: float = 1.0, *,
-                bao_step: float = 1e-7) -> PreparedBin:
+def prepare_bin(
+    zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmax: float = 1.0, *, bao_step: float = 1e-7
+) -> PreparedBin:
     """Set up one redshift bin for the integration.
 
     ``cosmo`` holds the fiducial parameters, with ``pk_nobao`` and ``fbao``
@@ -854,8 +925,10 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     if not np.isfinite(kmax) or not 0 < kmax:
         raise ValueError("the largest wavenumber kmax must be finite and positive")
     if not HI_BIAS_TABLE.x[0] <= 0.5 * (zmin + zmax) <= HI_BIAS_TABLE.x[-1]:
-        raise ValueError(f"the bin center z = {0.5 * (zmin + zmax):.3f} is outside the HI bias table, "
-                         f"z = {HI_BIAS_TABLE.x[0]:g} to {HI_BIAS_TABLE.x[-1]:g}")
+        raise ValueError(
+            f"the bin center z = {0.5 * (zmin + zmax):.3f} is outside the HI bias table, "
+            f"z = {HI_BIAS_TABLE.x[0]:g} to {HI_BIAS_TABLE.x[-1]:g}"
+        )
     if cosmo["aperp"] != 1 or cosmo["apar"] != 1:
         raise ValueError("the supported model has unit fiducial dilations, aperp = apar = 1")
     for key in POSITIVE_INPUTS:
@@ -887,7 +960,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     cosmo["D"] = growth_factor(z)
     cosmo["f"] = growth_rate(z)
     cosmo["r"] = distance(z)
-    cosmo["rnu"] = light_speed_km_s(cosmo)*(1+z)**2 / hubble(z)  # Perp/par. dist. scales
+    cosmo["rnu"] = light_speed_km_s(cosmo) * (1 + z) ** 2 / hubble(z)  # Perp/par. dist. scales
     if not np.isfinite([hubble(z), cosmo["r"], cosmo["D"], cosmo["f"]]).all():
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
     if "Tsys_tot(z)" in expt and not _positive(system_temperature(z, expt)):
@@ -895,13 +968,14 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     if {"k_nl0", "survey_dnutot"} <= expt.keys() and {"k_in_min", "k_in_max"} <= cosmo.keys():
         kfg, knl = mode_limits(cosmo, expt)
         if not cosmo["k_in_min"] <= kfg or not cosmo["k_in_max"] >= min(kmax, knl):
-            raise ValueError(f"the power spectrum table, k = {cosmo['k_in_min']:.4g} to {cosmo['k_in_max']:.4g} "
-                             f"Mpc^-1, does not cover the supported modes, k = {kfg:.4g} to {min(kmax, knl):.4g}")
+            raise ValueError(
+                f"the power spectrum table, k = {cosmo['k_in_min']:.4g} to {cosmo['k_in_max']:.4g} "
+                f"Mpc^-1, does not cover the supported modes, k = {kfg:.4g} to {min(kmax, knl):.4g}"
+            )
 
     # Physical volume (in rad^2 Mpc^3) (note factor of nu_line in here)
-    physical_volume = (expt["Sarea"] * (expt["dnutot"]/expt["nu_line"])
-             * cosmo["r"]**2 * cosmo["rnu"])
-    volume_factor = np.pi * physical_volume / (2 * np.pi)**3
+    physical_volume = expt["Sarea"] * (expt["dnutot"] / expt["nu_line"]) * cosmo["r"] ** 2 * cosmo["rnu"]
+    volume_factor = np.pi * physical_volume / (2 * np.pi) ** 3
 
     # fbao(k) derivative
     cosmo["dfbao_dk"] = DirectBAODerivative(cosmo["fbao"], bao_step)
@@ -919,10 +993,11 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
 # background(); this one reproduces numbers those codes produced, with the inputs of
 # rfisher.validation.published().
 
+
 def growth_index_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
     """Linear growth rate f(z) = Omega_m(z)^gamma with the growth index cosmo['gamma'] (dimensionless)."""
-    omega_m_z = cosmo["omega_M_0"] * (1+z)**3 / hubble_ratio(cosmo, z)**2
-    return omega_m_z**cosmo["gamma"]
+    omega_m_z = cosmo["omega_M_0"] * (1 + z) ** 3 / hubble_ratio(cosmo, z) ** 2
+    return omega_m_z ** cosmo["gamma"]
 
 
 def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
@@ -938,14 +1013,14 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     check_flat_lcdm(cosmo)
     light_speed = light_speed_km_s(cosmo)
     z = np.linspace(0, zmax, nsamples)
-    hubble_0 = 100*cosmo["h"]
+    hubble_0 = 100 * cosmo["h"]
 
     # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
     e_z = hubble_ratio(cosmo, z)
     hubble = hubble_0 * e_z
 
-    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
-    distance = (light_speed/hubble_0) * r_c
+    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1 / e_z, x=z)))
+    distance = (light_speed / hubble_0) * r_c
 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
@@ -962,7 +1037,6 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
 
 
-
 # The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
 # at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.
 # Every forecast in RFIsher, the CHIME Overview reproduction included, integrates with the segmented quadrature
@@ -976,8 +1050,9 @@ NSAMP_K = 500
 NSAMP_U = 1500
 
 
-def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
-                    kref: tuple[float, float] = (3e-2, 4.5e-1)) -> scipy.interpolate.interp1d:
+def fbao_derivative(
+    fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike, kref: tuple[float, float] = (3e-2, 4.5e-1)
+) -> scipy.interpolate.interp1d:
     """Return the derivative dfbao/dk [Mpc], interpolated linearly on the k grid.
 
     ``fbao`` is the template interpolant, ``kgrid`` the k values [Mpc^-1] of
@@ -989,7 +1064,7 @@ def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
     # The step is far below single precision at k ~ 0.1, so the grid is promoted first.
     kgrid = np.asarray(kgrid, dtype=float)
     dk = 1e-7
-    dfbao_dk = (fbao(kgrid + 0.5*dk) - fbao(kgrid - 0.5*dk)) / dk
+    dfbao_dk = (fbao(kgrid + 0.5 * dk) - fbao(kgrid - 0.5 * dk)) / dk
 
     # The derivative is set to zero for k <= kref[0] and at the next grid
     # point, which removes the sharp edge at the low-k end of the template.
@@ -1001,8 +1076,7 @@ def fbao_derivative(fbao: Callable[[np.ndarray], np.ndarray], kgrid: ArrayLike,
             dfbao_dk[next_index] = 0.0
 
     # Interpolate
-    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind="linear",
-                                           bounds_error=False, fill_value=0.0)
+    idfbao_dk = scipy.interpolate.interp1d(kgrid, dfbao_dk, kind="linear", bounds_error=False, fill_value=0.0)
     return idfbao_dk
 
 
@@ -1029,12 +1103,13 @@ def integrate_fisher_elements(derivs: list[np.ndarray], kgrid: ArrayLike, ugrid:
     # Loop through matrix elements, performing the appropriate integral for each
     F = np.zeros((size, size))
     for i, j in itertools.combinations_with_replacement(range(size), 2):
-        F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i]*derivs[j], kgrid, ugrid)
+        F[i, j] = F[j, i] = integrate_grid(k_row**2 * derivs[i] * derivs[j], kgrid, ugrid)
     return F
 
 
-def simpson_fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7,
-           kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
+def simpson_fisher(
+    zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, kmin: float = 1e-7, kmax: float = 1.0
+) -> tuple[np.ndarray, list[str]]:
     """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
     The arguments are those of prepare_bin, with the k range of the

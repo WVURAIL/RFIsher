@@ -24,6 +24,7 @@ resolves any edge the list might miss, because it stops only when the error
 estimate is small. The work is vectorized over intervals, so the integrand
 is called on large batches.
 """
+
 from importlib import resources
 from pathlib import Path
 
@@ -53,10 +54,20 @@ def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
     its speed of light).
     """
     expt = {key: value for key, value in expt.items() if key not in ("n(d)", "n(x)")}
-    expt.update({"nu_line": PUBLISHED_NU21_MHZ, "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ, "n(x)": str(PUBLISHED_DENSITY),
-                 "ttot": PUBLISHED_YEAR_HOURS * hour * mega})
-    cosmo = dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
-                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK, gamma=PUBLISHED_GROWTH_INDEX)
+    expt.update(
+        {
+            "nu_line": PUBLISHED_NU21_MHZ,
+            "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ,
+            "n(x)": str(PUBLISHED_DENSITY),
+            "ttot": PUBLISHED_YEAR_HOURS * hour * mega,
+        }
+    )
+    cosmo = dict(
+        cosmo,
+        light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
+        brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK,
+        gamma=PUBLISHED_GROWTH_INDEX,
+    )
     return cosmo, expt
 
 
@@ -78,6 +89,7 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
 
 # QUADPACK's 15-point Kronrod abscissae and weights (positive half; the last abscissa is 0) and the weights of
 # the embedded 7-point Gauss rule at the odd-indexed abscissae (Piessens et al. 1983, QUADPACK, routine dqk15).
+# fmt: off
 _XK = np.array([0.991455371120812639206854697526329, 0.949107912342758524526189684047851,
                 0.864864423359769072789712788640926, 0.741531185599394439863864773280788,
                 0.586087235467691130294144845693013, 0.405845151377397166906606412076961,
@@ -88,7 +100,8 @@ _WK = np.array([0.022935322010529224963732008058970, 0.0630920926299785532907006
                 0.204432940075298892414161999234649, 0.209482141084727828012999174891714])
 _WG = np.array([0.129484966168869693270611432679082, 0.279705391489276667901467771423780,
                 0.381830050505118944950369775488975, 0.417959183673469387755102040816327])
-NODES = np.r_[-_XK[:-1], _XK[::-1]]                       # 15 abscissae on [-1, 1]
+# fmt: on
+NODES = np.r_[-_XK[:-1], _XK[::-1]]  # 15 abscissae on [-1, 1]
 KRONROD = np.r_[_WK[:-1], _WK[::-1]]
 GAUSS = np.zeros(15)
 GAUSS[[1, 3, 5, 9, 11, 13]] = np.r_[_WG[:-1], _WG[-2::-1]]
@@ -123,8 +136,11 @@ def adaptive(f, a, b, owner, n_owners, atol, density, rtol=1e-9, max_rounds=80):
         if total is None:
             total = np.zeros((n_owners, estimate.shape[1]))
             err = np.zeros(n_owners)
-        ok = ((error <= atol * (b - a) * density[owner]) | (error <= rtol * np.abs(estimate).max(axis=1))
-              | (error <= atol * 1e-4))
+        ok = (
+            (error <= atol * (b - a) * density[owner])
+            | (error <= rtol * np.abs(estimate).max(axis=1))
+            | (error <= atol * 1e-4)
+        )
         np.add.at(total, owner[ok], estimate[ok])
         np.add.at(err, owner[ok], error[ok])
         mid = (a + b) / 2
@@ -152,20 +168,22 @@ def adaptive_fisher(p, radial_edges, angular_edges, scale, atol=1e-11, chunk=400
     def outer(k, _owner):
         out = np.empty((k.size, iu[0].size))
         for s in range(0, k.size, chunk):
-            ks = k[s:s + chunk]
+            ks = k[s : s + chunk]
             edges = [angular_edges(kk) for kk in ks]
             a = np.concatenate([e[:-1] for e in edges])
             b = np.concatenate([e[1:] for e in edges])
             owner = np.repeat(np.arange(ks.size), [e.size - 1 for e in edges])
-            inner, _ = adaptive(lambda mu, o, ks=ks: integrand(ks[o], mu), a, b, owner, ks.size, atol / 10,
-                                np.ones(ks.size))
-            out[s:s + chunk] = inner
+            inner, _ = adaptive(
+                lambda mu, o, ks=ks: integrand(ks[o], mu), a, b, owner, ks.size, atol / 10, np.ones(ks.size)
+            )
+            out[s : s + chunk] = inner
         return out
 
     edges = np.asarray(radial_edges, dtype=float)
     span = edges[-1] - edges[0]
-    total, error = adaptive(outer, edges[:-1], edges[1:], np.zeros(edges.size - 1, dtype=int), 1, atol,
-                            np.array([1 / span]))
+    total, error = adaptive(
+        outer, edges[:-1], edges[1:], np.zeros(edges.size - 1, dtype=int), 1, atol, np.array([1 / span])
+    )
     G = np.zeros((len(names), len(names)))
     G[iu] = total[0]
     G = G + np.triu(G, 1).T

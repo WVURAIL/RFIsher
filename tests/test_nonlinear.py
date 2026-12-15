@@ -163,8 +163,7 @@ def test_scaled_boundary_roundoff_stays_in_physical_domain(model, monkeypatch):
         point[1] = kwargs["bounds"][1][0]
         value, gradient = fun(point)
         assert np.isfinite(value) and np.isfinite(gradient).all()
-        return SimpleNamespace(x=point, success=True, message="test boundary",
-                               nit=1, nfev=1)
+        return SimpleNamespace(x=point, success=True, message="test boundary", nit=1, nfev=1)
 
     monkeypatch.setattr("rfisher.nonlinear.minimize", at_damping_bound)
     fitted = m.fit(1e-10)
@@ -175,6 +174,7 @@ def test_scaled_boundary_roundoff_stays_in_physical_domain(model, monkeypatch):
 @pytest.fixture(scope="module")
 def with_prior(model):
     import dataclasses
+
     m, _ = model
     information = 10 * m.fisher[1, 1]
     return m, dataclasses.replace(m, damping_information=information), information
@@ -215,6 +215,7 @@ def test_damping_prior_objective_gradient_and_hessian(with_prior):
 @pytest.mark.parametrize("information", [-1.0, np.nan, np.inf])
 def test_an_invalid_damping_prior_is_refused(model, information):
     import dataclasses
+
     m, _ = model
     with pytest.raises(ValueError, match="damping_information"):
         dataclasses.replace(m, damping_information=information)
@@ -222,12 +223,13 @@ def test_an_invalid_damping_prior_is_refused(model, information):
 
 def test_the_fit_records_its_shift_curvature_and_newton_step_at_full_precision(model):
     import dataclasses
+
     m, _ = model
     mo = dataclasses.replace(m, orders=(4, 8))
     strength = 1e-2 * m.a_tol
     fit = mo.fit(strength)
     assert fit["orders"] == [4, 8]
-    assert fit["dv_shift_over_sigma"] == fit["log_dv_shift"] / mo.sigma_dv   # unrounded
+    assert fit["dv_shift_over_sigma"] == fit["log_dv_shift"] / mo.sigma_dv  # unrounded
     H = mo.curvature(np.array(fit["theta"]), strength)
     delta = -np.linalg.solve(H, np.array(fit["gradient"]))
     assert fit["newton_step"] == delta.tolist()
@@ -238,10 +240,11 @@ def test_the_fit_records_its_shift_curvature_and_newton_step_at_full_precision(m
 
 def test_the_model_owns_its_arrays(model):
     import dataclasses
+
     m, _ = model
     k = m.k.copy()
     copy_ = dataclasses.replace(m, k=k)
-    k[:] = 0.5   # the caller's array changes; the model keeps its own
+    k[:] = 0.5  # the caller's array changes; the model keeps its own
     assert np.array_equal(copy_.k, m.k)
     with pytest.raises(ValueError, match="read-only"):
         m.k[0] = 1.0
@@ -249,14 +252,18 @@ def test_the_model_owns_its_arrays(model):
         m.derivatives[0, 0] = 1.0
 
 
-@pytest.mark.parametrize("field, value, message", [
-    ("weight", np.ones(1), "one length"),
-    ("derivatives", np.ones((3, 6)), "derivatives"),
-    ("template_k", None, "strictly increasing"),
-    ("mu", None, "real"),
-])
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("weight", np.ones(1), "one length"),
+        ("derivatives", np.ones((3, 6)), "derivatives"),
+        ("template_k", None, "strictly increasing"),
+        ("mu", None, "real"),
+    ],
+)
 def test_inconsistent_model_arrays_are_refused(model, field, value, message):
     import dataclasses
+
     m, _ = model
     if field == "template_k":
         value = m.template_k[::-1].copy()

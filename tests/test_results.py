@@ -1,4 +1,5 @@
 """Named Fisher reduction and propagation against independent known answers."""
+
 import numpy as np
 import pytest
 
@@ -62,8 +63,9 @@ def test_projection_preserves_correlations_sign_and_cancellation():
 def test_parameter_units_preserve_result_and_condition():
     result = summarize_fisher(augmented(), NAMES, ("x", "y"))
     units = np.array([1e-6, 1e6])
-    changed = summarize_fisher(FISHER * np.outer(units, units), ("x", "y"), ("x", "y"),
-                               bias_projection=PROJECTION * units)
+    changed = summarize_fisher(
+        FISHER * np.outer(units, units), ("x", "y"), ("x", "y"), bias_projection=PROJECTION * units
+    )
     np.testing.assert_allclose(changed.bias * units, result.bias)
     np.testing.assert_allclose(changed.covariance * np.outer(units, units), result.covariance)
     assert changed.condition == pytest.approx(result.condition)
@@ -74,21 +76,24 @@ def test_projection_sources_are_mutually_exclusive():
         summarize_fisher(augmented(), NAMES, ("x", "y"), bias_projection=np.zeros(3))
 
 
-@pytest.mark.parametrize("matrix,names,parameters", [
-    (np.eye(2), ("x",), ("x",)),
-    (np.eye(2), ("x", "x"), ("x",)),
-    (np.eye(2), ("x", "y"), ("x", "x")),
-    (np.eye(2), ("x", "y"), ()),
-    (np.eye(2), ("x", "y"), ("missing",)),
-    (np.eye(2), ("x", "_Pres"), ("x", "_Pres")),
-    (np.array([[1, 0], [1, 1]]), ("x", "y"), ("x", "y")),
-    (np.array([[1, np.nan], [np.nan, 1]]), ("x", "y"), ("x", "y")),
-    (np.eye(2, dtype=complex), ("x", "y"), ("x", "y")),
-    (np.diag([1, 0]), ("x", "y"), ("x", "y")),
-    (np.array([[1, 2], [2, 1]]), ("x", "y"), ("x", "y")),
-    (np.ones((2, 2)), ("x", "y"), ("x", "y")),
-    (np.array([[1, 1-1e-10], [1-1e-10, 1]]), ("x", "y"), ("x", "y")),
-])
+@pytest.mark.parametrize(
+    "matrix,names,parameters",
+    [
+        (np.eye(2), ("x",), ("x",)),
+        (np.eye(2), ("x", "x"), ("x",)),
+        (np.eye(2), ("x", "y"), ("x", "x")),
+        (np.eye(2), ("x", "y"), ()),
+        (np.eye(2), ("x", "y"), ("missing",)),
+        (np.eye(2), ("x", "_Pres"), ("x", "_Pres")),
+        (np.array([[1, 0], [1, 1]]), ("x", "y"), ("x", "y")),
+        (np.array([[1, np.nan], [np.nan, 1]]), ("x", "y"), ("x", "y")),
+        (np.eye(2, dtype=complex), ("x", "y"), ("x", "y")),
+        (np.diag([1, 0]), ("x", "y"), ("x", "y")),
+        (np.array([[1, 2], [2, 1]]), ("x", "y"), ("x", "y")),
+        (np.ones((2, 2)), ("x", "y"), ("x", "y")),
+        (np.array([[1, 1 - 1e-10], [1 - 1e-10, 1]]), ("x", "y"), ("x", "y")),
+    ],
+)
 def test_invalid_or_unidentifiable_fit_is_refused(matrix, names, parameters):
     with pytest.raises(ValueError):
         summarize_fisher(matrix, names, parameters)
@@ -106,10 +111,16 @@ def test_invalid_condition_limit_is_refused(limit):
         summarize_fisher(FISHER, ("x", "y"), ("x", "y"), max_condition=limit)
 
 
-@pytest.mark.parametrize("jacobian,names", [
-    ([1], ("derived",)), ([1, 2], ("first", "second")),
-    ([[1, 2], [3, 4]], ("same", "same")), ([np.nan, 0], ("derived",)), ([1j, 0], ("derived",)),
-])
+@pytest.mark.parametrize(
+    "jacobian,names",
+    [
+        ([1], ("derived",)),
+        ([1, 2], ("first", "second")),
+        ([[1, 2], [3, 4]], ("same", "same")),
+        ([np.nan, 0], ("derived",)),
+        ([1j, 0], ("derived",)),
+    ],
+)
 def test_invalid_projection_is_refused(jacobian, names):
     result = summarize_fisher(FISHER, ("x", "y"), ("x", "y"))
     with pytest.raises(ValueError):
@@ -126,7 +137,7 @@ def test_symmetry_is_judged_after_normalization():
 
 def test_residual_row_and_column_must_agree():
     matrix = 1e-14 * augmented()
-    matrix[2, 0] *= 1.2                         # row differs from column by 20%, far below 1e-12 absolute
+    matrix[2, 0] *= 1.2  # row differs from column by 20%, far below 1e-12 absolute
     with pytest.raises(ValueError, match="residual row and column"):
         summarize_fisher(matrix, NAMES, ("x", "y"))
     np.testing.assert_allclose(summarize_fisher(1e-14 * augmented(), NAMES, ("x", "y")).bias, SHIFT)

@@ -79,19 +79,35 @@ class FiniteBAOModel:
     def __post_init__(self):
         if not np.isfinite(self.damping_information) or self.damping_information < 0:
             raise ValueError("damping_information must be finite and nonnegative")
-        for name in ("k", "mu", "weight", "signal_fraction", "residual_fraction", "derivatives", "theta0",
-                     "template_k", "template_f"):
+        for name in (
+            "k",
+            "mu",
+            "weight",
+            "signal_fraction",
+            "residual_fraction",
+            "derivatives",
+            "theta0",
+            "template_k",
+            "template_f",
+        ):
             setattr(self, name, _owned(getattr(self, name), name))
         n = self.k.shape
-        if self.k.ndim != 1 or not n[0] or any(getattr(self, a).shape != n for a in
-                                                ("mu", "weight", "signal_fraction", "residual_fraction")):
+        if (
+            self.k.ndim != 1
+            or not n[0]
+            or any(getattr(self, a).shape != n for a in ("mu", "weight", "signal_fraction", "residual_fraction"))
+        ):
             raise ValueError("k, mu, weight, signal_fraction and residual_fraction must be 1-D of one length")
         if self.derivatives.shape != (n[0], len(PARAMETERS)) or self.theta0.shape != (len(PARAMETERS),):
             raise ValueError(f"derivatives must be (modes, {len(PARAMETERS)}) and theta0 ({len(PARAMETERS)},)")
         if np.any(np.abs(self.mu) > 1) or np.any(self.k < 0) or np.any(self.weight < 0):
             raise ValueError("modes need k >= 0, |mu| <= 1 and nonnegative weights")
-        if (self.template_k.ndim != 1 or self.template_k.shape != self.template_f.shape
-                or self.template_k.size < 2 or np.any(np.diff(self.template_k) <= 0)):
+        if (
+            self.template_k.ndim != 1
+            or self.template_k.shape != self.template_f.shape
+            or self.template_k.size < 2
+            or np.any(np.diff(self.template_k) <= 0)
+        ):
             raise ValueError("the BAO template needs strictly increasing knots, one value per knot")
         if self.orders is not None:
             self.orders = tuple(int(o) for o in self.orders)
@@ -185,7 +201,7 @@ class FiniteBAOModel:
     def curvature(self, theta, strength):
         """Local exact Hessian of the quadrature objective between template knots."""
         _strength(strength)
-        ratio = self.signal_ratio(theta)   # with the same domain checks as the objective
+        ratio = self.signal_ratio(theta)  # with the same domain checks as the objective
         A, _s, ap, ar, fs, bs = np.asarray(theta, float)
         rsd = bs + fs * self.mu2
         if np.any(rsd <= 0):
@@ -335,19 +351,28 @@ class FiniteBAOModel:
         the curvature is not defined.
         """
         theta = np.asarray(theta, float)
-        none = {"minimum_scaled_curvature_eigenvalue": None, "newton_step": None,
-                "newton_step_dv_over_sigma": None, "edm": None}
+        none = {
+            "minimum_scaled_curvature_eigenvalue": None,
+            "newton_step": None,
+            "newton_step_dv_over_sigma": None,
+            "edm": None,
+        }
         try:
             H = self.curvature(theta, strength)
         except ValueError:
             return none
         if gradient is None:
             gradient = self.objective(theta, strength)[1]
-        out = dict(none, minimum_scaled_curvature_eigenvalue=float(
-            np.linalg.eigvalsh(H * np.outer(self.scale, self.scale)).min()))
+        out = dict(
+            none,
+            minimum_scaled_curvature_eigenvalue=float(np.linalg.eigvalsh(H * np.outer(self.scale, self.scale)).min()),
+        )
         if out["minimum_scaled_curvature_eigenvalue"] > 0:
             delta = -np.linalg.solve(H, gradient)
             step_dv = -(2 * delta[2] / theta[2] + delta[3] / theta[3]) / 3
-            out.update(newton_step=delta.tolist(), newton_step_dv_over_sigma=float(step_dv / self.sigma_dv),
-                       edm=float(-gradient @ delta / 2))
+            out.update(
+                newton_step=delta.tolist(),
+                newton_step_dv_over_sigma=float(step_dv / self.sigma_dv),
+                edm=float(-gradient @ delta / 2),
+            )
         return out

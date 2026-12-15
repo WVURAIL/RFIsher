@@ -146,14 +146,16 @@ all its baselines, Planck 2018 and no interferer, over the Overview's 15 redshif
 from rfisher import forecast, overview, telescopes
 from rfisher.bands import Band, RedshiftBin
 
-bins = overview.overview_bins("chime")    # pairs of telescopes.SURVEY_Z_EDGES["chime"]
-F, names, p = forecast.band_fisher(RedshiftBin(*bins[4]), telescope="chime", baselines="all",
-                                   cosmology="planck2018", template=None)   # template=None: no interferer
+bins = overview.overview_bins("chime")  # pairs of telescopes.SURVEY_Z_EDGES["chime"]
+# template=None: no interferer
+F, names, p = forecast.band_fisher(
+    RedshiftBin(*bins[4]), telescope="chime", baselines="all", cosmology="planck2018", template=None
+)
 result = overview.forecast(bins, telescope="chime", cosmology="planck2018")
-result["sigma_dv"]      # sigma(D_V)/D_V per bin, s_NL shared across the bins
+result["sigma_dv"]  # sigma(D_V)/D_V per bin, s_NL shared across the bins
 
 # the same call for a band given by frequency, with the flat DTV residual as the interferer
-F, names, p = forecast.band_fisher(Band(0, 600.0, 606.0), cosmology="planck2018")   # names end with '_Pres'
+F, names, p = forecast.band_fisher(Band(0, 600.0, 606.0), cosmology="planck2018")  # names end with '_Pres'
 ```
 
 `overview.py` holds only what is the Overview's own: the bins (a telescope's survey bins; a telescope
@@ -208,8 +210,8 @@ comparison with the published CHIME pipeline:
 from rfisher import validation
 
 published = validation.published_overview()  # Planck 2018, all baselines, clean, published inputs
-published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
-published["sigma_fs8"]   # sigma(f sigma_8) per bin
+published["sigma_dv"]  # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
+published["sigma_fs8"]  # sigma(f sigma_8) per bin
 ```
 
 ## What is not here, and where to find it
@@ -284,6 +286,10 @@ background holds matter and Lambda only: radiation is left out, as in
 RadioFisher and the CHIME Overview forecast. With Omega_r h^2 = 4.18e-5
 (photons at T_CMB = 2.7255 K plus N_eff = 3.046 massless neutrinos), E(z)
 would be higher by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz.
+
+The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
+CI runs `ruff format --check`); aligned tables and inline data keep their
+layout between `# fmt: off` and `# fmt: on`.
 
 Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
 are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel

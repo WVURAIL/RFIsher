@@ -28,6 +28,7 @@ k_breaks (Mpc^-1) and mu_breaks (0 to 1) of the function. The quadrature
 then puts a segment boundary there; without one, a feature narrower than
 the node spacing can fall between every node and get no weight at all.
 """
+
 import itertools
 from collections.abc import Callable, Iterable, Iterator
 
@@ -42,8 +43,10 @@ from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
 ANGULAR_ORDER = 16
+# fmt: off
 STEP = 1e-7             # central-difference step for the BAO template [Mpc^-1]
 K_RANGE = (1e-7, 1.0)   # integration range in k [Mpc^-1]
+# fmt: on
 
 
 def check_band(band: Band | RedshiftBin, expt: dict) -> None:
@@ -54,8 +57,10 @@ def check_band(band: Band | RedshiftBin, expt: dict) -> None:
     low = high - float(expt["survey_dnutot"])
     slack = 1e-9 * high
     if band.low_mhz < low - slack or band.high_mhz > high + slack:
-        raise ValueError(f"{band.label} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is outside the "
-                         f"telescope's band, {low:g} to {high:g} MHz")
+        raise ValueError(
+            f"{band.label} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is outside the "
+            f"telescope's band, {low:g} to {high:g} MHz"
+        )
 
 
 def _breaks(template, name: str, upper: float) -> np.ndarray:
@@ -81,14 +86,18 @@ def prepare(band: Band | RedshiftBin, cosmo=None, expt=None, fns=None, template=
     c, e, Vfac = rf.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     if template is not None:
         e["P_res"] = template
-    return {"cosmo": c, "expt": e, "Vfac": Vfac, "band": band,
-            "knots": np.asarray(e["n(x)"].x),
-            "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]),
-            "mu_breaks": _breaks(template, "mu_breaks", 1.0)}
+    return {
+        "cosmo": c,
+        "expt": e,
+        "Vfac": Vfac,
+        "band": band,
+        "knots": np.asarray(e["n(x)"].x),
+        "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]),
+        "mu_breaks": _breaks(template, "mu_breaks", 1.0),
+    }
 
 
-def radial_edges(p: dict, *, kmin: float = K_RANGE[0], kmax: float = K_RANGE[1], bao_step: float = STEP
-                 ) -> np.ndarray:
+def radial_edges(p: dict, *, kmin: float = K_RANGE[0], kmax: float = K_RANGE[1], bao_step: float = STEP) -> np.ndarray:
     """Breakpoints in k [Mpc^-1] of a prepared channel ``p``: BAO, power-spectrum, baseline and mode-cut edges,
     and the template's k_breaks.
 
@@ -105,8 +114,15 @@ def radial_edges(p: dict, *, kmin: float = K_RANGE[0], kmax: float = K_RANGE[1],
     h = bao_step / 2
     active = template[(template + h >= 0.03) & (template - h <= kmax)]
     baseline = 2 * np.pi * nu * np.asarray(p["knots"]) / cosmo["r"]
-    parts = [np.array([kmin, 0.03, kmax, knl, kfg]), template, pk, active - h,
-             active + h, baseline, np.sqrt(baseline ** 2 + kfg ** 2)]
+    parts = [
+        np.array([kmin, 0.03, kmax, knl, kfg]),
+        template,
+        pk,
+        active - h,
+        active + h,
+        baseline,
+        np.sqrt(baseline**2 + kfg**2),
+    ]
     edges = np.unique(np.concatenate(parts))
     edges = edges[(edges >= kmin) & (edges <= kmax)]
     extra = p.get("k_breaks", ())
@@ -132,11 +148,17 @@ def angular_edges(k: float, p: dict) -> np.ndarray:
 
 def _edges(values, name, *, angular=False):
     values = np.asarray(values, dtype=float)
-    if (values.ndim != 1 or values.size < 2 or not np.isfinite(values).all()
-            or np.any(np.diff(values) <= 0) or values[0] < 0
-            or (angular and values[-1] > 1)):
-        raise ValueError(f"{name} must be finite, nonnegative, strictly increasing edges"
-                         + (" within [0, 1]" if angular else ""))
+    if (
+        values.ndim != 1
+        or values.size < 2
+        or not np.isfinite(values).all()
+        or np.any(np.diff(values) <= 0)
+        or values[0] < 0
+        or (angular and values[-1] > 1)
+    ):
+        raise ValueError(
+            f"{name} must be finite, nonnegative, strictly increasing edges" + (" within [0, 1]" if angular else "")
+        )
     return values
 
 
@@ -146,8 +168,9 @@ def _order(value, name):
     return int(value)
 
 
-def segments(radial_edges: ArrayLike, angular_edges: Callable[[float], ArrayLike], radial_order: int = 8,
-             angular_order: int = 16) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+def segments(
+    radial_edges: ArrayLike, angular_edges: Callable[[float], ArrayLike], radial_order: int = 8, angular_order: int = 16
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """Yield paired k, mu and weights 2 k² dk dmu, one radial segment at a time.
 
     angular_edges(k) supplies the positive-mu boundaries at each k. Partial
@@ -173,12 +196,14 @@ def segments(radial_edges: ArrayLike, angular_edges: Callable[[float], ArrayLike
 
 def quadrature_segments(p: dict, radial_order: int, angular_order: int, *, edges=None):
     """The quadrature nodes and weights of a prepared channel (segments), on radial_edges(p) unless ``edges``."""
-    return segments(radial_edges(p) if edges is None else edges, lambda k: angular_edges(k, p),
-                    radial_order, angular_order)
+    return segments(
+        radial_edges(p) if edges is None else edges, lambda k: angular_edges(k, p), radial_order, angular_order
+    )
 
 
-def integrate_segments(segments: Iterable[tuple[ArrayLike, ArrayLike, ArrayLike]], cosmo: dict, expt: dict,
-                       volume_factor: float) -> tuple[np.ndarray, list[str]]:
+def integrate_segments(
+    segments: Iterable[tuple[ArrayLike, ArrayLike, ArrayLike]], cosmo: dict, expt: dict, volume_factor: float
+) -> tuple[np.ndarray, list[str]]:
     """Integrate shared parameter and residual rows over paired node batches.
 
     Weights contain the k-space measure and any symmetry factor. Apply the
@@ -191,10 +216,17 @@ def integrate_segments(segments: Iterable[tuple[ArrayLike, ArrayLike, ArrayLike]
     total, names = None, None
     for k, mu, weight in segments:
         k, mu, weight = (np.asarray(v) for v in (k, mu, weight))
-        if (k.ndim != 1 or mu.shape != k.shape or weight.shape != k.shape or k.size == 0
-                or any(np.iscomplexobj(v) for v in (k, mu, weight))
-                or not all(np.isfinite(v).all() for v in (k, mu, weight))
-                or np.any(k <= 0) or np.any(np.abs(mu) > 1) or np.any(weight < 0)):
+        if (
+            k.ndim != 1
+            or mu.shape != k.shape
+            or weight.shape != k.shape
+            or k.size == 0
+            or any(np.iscomplexobj(v) for v in (k, mu, weight))
+            or not all(np.isfinite(v).all() for v in (k, mu, weight))
+            or np.any(k <= 0)
+            or np.any(np.abs(mu) > 1)
+            or np.any(weight < 0)
+        ):
             raise ValueError("segments require finite paired k > 0, mu and nonnegative weights")
         deriv, current_names = rf.fisher_integrands(k, mu, cosmo, expt, paired=True)
         current_names = list(current_names)
@@ -227,18 +259,28 @@ def channel_fisher(band: Band | RedshiftBin, **kwargs):
     return F, names, p
 
 
-def prepare_named(band: Band | RedshiftBin, *, telescope: str = telescopes.DEFAULT_TELESCOPE,
-                  cosmology: str = cosmologies.DEFAULT_COSMOLOGY, baselines: str = telescopes.DEFAULT_BASELINES,
-                  template=residual.unit_power) -> dict:
+def prepare_named(
+    band: Band | RedshiftBin,
+    *,
+    telescope: str = telescopes.DEFAULT_TELESCOPE,
+    cosmology: str = cosmologies.DEFAULT_COSMOLOGY,
+    baselines: str = telescopes.DEFAULT_BASELINES,
+    template=residual.unit_power,
+) -> dict:
     """Prepare one band with the three choices made by name: the telescope (and its baselines) from the registry
     (telescopes.TELESCOPES), the cosmology (cosmologies.FIDUCIALS) and the interferer, a residual template or None
     for the clean forecast."""
-    return prepare(band, cosmo=cosmologies.cosmology(cosmology),
-                   expt=telescopes.experiment(baselines=baselines, telescope=telescope), template=template)
+    return prepare(
+        band,
+        cosmo=cosmologies.cosmology(cosmology),
+        expt=telescopes.experiment(baselines=baselines, telescope=telescope),
+        template=template,
+    )
 
 
-def band_fisher(band: Band | RedshiftBin, *, radial_order: int = RADIAL_ORDER, angular_order: int = ANGULAR_ORDER,
-                **choices):
+def band_fisher(
+    band: Band | RedshiftBin, *, radial_order: int = RADIAL_ORDER, angular_order: int = ANGULAR_ORDER, **choices
+):
     """The forecast of one band with the choices of prepare_named: (F, names, prepared band) as channel_fisher.
 
     The channel table (radiofisher() below) and the CHIME Overview reproduction (overview.py) both call it.
@@ -252,27 +294,38 @@ def declaration(template=residual.unit_power, telescope: str = telescopes.DEFAUL
     """What a row of the RadioFisher backend is: its model, amplitude units, support and quadrature."""
     expt = telescopes.experiment(telescope=telescope)
     high = float(expt["survey_numax"])
-    return {"model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
-            "power_units": residual.UNITS,
-            "support": {"frequency_mhz": [high - float(expt["survey_dnutot"]), high], "k_mpc": list(K_RANGE),
-                        "mu": [0.0, 1.0], "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
-                        "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]).tolist(),
-                        "mu_breaks": _breaks(template, "mu_breaks", 1.0).tolist()},
-            "quadrature": {"radial_order": RADIAL_ORDER, "angular_order": ANGULAR_ORDER,
-                           "bao_derivative_step": STEP}}
+    return {
+        "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+        "power_units": residual.UNITS,
+        "support": {
+            "frequency_mhz": [high - float(expt["survey_dnutot"]), high],
+            "k_mpc": list(K_RANGE),
+            "mu": [0.0, 1.0],
+            "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+            "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]).tolist(),
+            "mu_breaks": _breaks(template, "mu_breaks", 1.0).tolist(),
+        },
+        "quadrature": {"radial_order": RADIAL_ORDER, "angular_order": ANGULAR_ORDER, "bao_derivative_step": STEP},
+    }
 
 
-def radiofisher(band: Band, template=residual.unit_power,
-                telescope: str = telescopes.DEFAULT_TELESCOPE) -> BackendResult:
+def radiofisher(
+    band: Band, template=residual.unit_power, telescope: str = telescopes.DEFAULT_TELESCOPE
+) -> BackendResult:
     """The RadioFisher backend: F, its names and the bin details a table row records (results.BackendResult).
 
     Another backend is a module-level function with the same signature and return (results.py).
     """
     F, names, p = band_fisher(band, telescope=telescope, template=template)
-    return {"F": F, "names": names, "z_center": float(p["cosmo"]["z"]),
-            "normalization": (residual.normalization(p["cosmo"], p["expt"], K_RANGE)
-                              if template is residual.unit_power else None),
-            "declaration": declaration(template, telescope)}
+    return {
+        "F": F,
+        "names": names,
+        "z_center": float(p["cosmo"]["z"]),
+        "normalization": (
+            residual.normalization(p["cosmo"], p["expt"], K_RANGE) if template is residual.unit_power else None
+        ),
+        "declaration": declaration(template, telescope),
+    }
 
 
 BACKENDS: dict[str, Backend] = {"radiofisher": radiofisher}

@@ -11,6 +11,7 @@ digits of the weakest responses. write_fit saves the split of record beside
 the table, with a SHA-256 of each array and the versions that made it;
 attach_fit puts those arrays in a cosmology in place of a new split.
 """
+
 import copy
 import hashlib
 import importlib.metadata
@@ -20,12 +21,12 @@ from pathlib import Path
 
 import numpy as np
 
-CACHE_FORMAT = "baonoise-pk-v2"   # the format name the committed table carries
+CACHE_FORMAT = "baonoise-pk-v2"  # the format name the committed table carries
 DEFAULT_KMAX_H = 20.0
 DEFAULT_NPOINTS = 1400
 DEFAULT_AS = 2.1e-9
 DEFAULT_TAU = 0.06
-NEUTRINO_MASS_DENSITY_EV = 93.04   # Omega_nu h^2 = sum m_nu / 93.04 eV, Planck 2013 XVI Sec. 2.1 (A&A 571, A16)
+NEUTRINO_MASS_DENSITY_EV = 93.04  # Omega_nu h^2 = sum m_nu / 93.04 eV, Planck 2013 XVI Sec. 2.1 (A&A 571, A16)
 
 
 def physical_densities(cosmo: dict) -> dict:
@@ -91,8 +92,11 @@ def check_supported(cosmo: dict) -> None:
         raise ValueError("the P(k) tables are for a cosmological constant (w0 = -1, wa = 0)")
     if float(cosmo.get("omega_k_0", 0.0)) != 0.0:
         raise ValueError("the P(k) tables are for a flat universe (omega_k_0 = 0)")
-    if "omega_lambda_0" in cosmo and "omega_M_0" in cosmo and not np.isclose(
-            float(cosmo["omega_M_0"]) + float(cosmo["omega_lambda_0"]), 1.0, rtol=0, atol=1e-12):
+    if (
+        "omega_lambda_0" in cosmo
+        and "omega_M_0" in cosmo
+        and not np.isclose(float(cosmo["omega_M_0"]) + float(cosmo["omega_lambda_0"]), 1.0, rtol=0, atol=1e-12)
+    ):
         raise ValueError("the P(k) tables are for a flat universe (omega_M_0 + omega_lambda_0 = 1)")
 
 
@@ -132,7 +136,7 @@ def inspect_pk_cache(path) -> dict:
     prefix = "# baonoise-meta "
     if not (first.startswith("# ") and first.endswith("#") and second.startswith(prefix)):
         raise ValueError(f"{path} has no versioned P(k) header")
-    meta = json.loads(second[len(prefix):])
+    meta = json.loads(second[len(prefix) :])
     if meta.get("format") != CACHE_FORMAT:
         raise ValueError(f"unsupported P(k) table format {meta.get('format')!r}")
     if _sha256(body) != meta.get("data_sha256"):
@@ -142,8 +146,7 @@ def inspect_pk_cache(path) -> dict:
     return meta
 
 
-def cache_matches(path, cosmo: dict, kmax_h: float = DEFAULT_KMAX_H,
-                  npoints: int = DEFAULT_NPOINTS) -> bool:
+def cache_matches(path, cosmo: dict, kmax_h: float = DEFAULT_KMAX_H, npoints: int = DEFAULT_NPOINTS) -> bool:
     """True when the table is intact and was built for this cosmology (a cosmology no table supports is refused)."""
     request = _request(cosmo, kmax_h, npoints)
     try:
@@ -153,8 +156,9 @@ def cache_matches(path, cosmo: dict, kmax_h: float = DEFAULT_KMAX_H,
     return all(meta.get(key) == value for key, value in request.items())
 
 
-def build_pk_cache(cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H,
-                   npoints: int = DEFAULT_NPOINTS) -> Path:  # pragma: no cover - needs camb
+def build_pk_cache(
+    cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H, npoints: int = DEFAULT_NPOINTS
+) -> Path:  # pragma: no cover - needs camb
     """Run CAMB for ``cosmo`` and write a verified table to ``path``."""
     import camb
 
@@ -162,9 +166,16 @@ def build_pk_cache(cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H,
     densities = physical_densities(cosmo)
     h = cosmo["h"]
     pars = camb.CAMBparams()
-    pars.set_cosmology(H0=100.0 * h, ombh2=densities["ombh2"], omch2=densities["omch2"],
-                       omk=0.0, mnu=None, omnuh2_active=densities["omnuh2"],
-                       nnu=cosmo.get("N_eff", 3.046), tau=DEFAULT_TAU)
+    pars.set_cosmology(
+        H0=100.0 * h,
+        ombh2=densities["ombh2"],
+        omch2=densities["omch2"],
+        omk=0.0,
+        mnu=None,
+        omnuh2_active=densities["omnuh2"],
+        nnu=cosmo.get("N_eff", 3.046),
+        tau=DEFAULT_TAU,
+    )
     pars.InitPower.set_params(As=DEFAULT_AS, ns=cosmo["ns"])
     pars.set_matter_power(redshifts=[0.0], kmax=kmax_h, accurate_massive_neutrino_transfers=False)
     pars.NonLinear = camb.model.NonLinear_none
@@ -174,14 +185,21 @@ def build_pk_cache(cosmo: dict, path, kmax_h: float = DEFAULT_KMAX_H,
     stream = io.StringIO(newline="\n")
     np.savetxt(stream, np.column_stack([kh * h, pk[0] * renorm / h**3]))
     body = stream.getvalue().encode()
-    meta = {**_request(cosmo, kmax_h, npoints),
-            "generator": {"package": "camb", "version": getattr(camb, "__version__", None)
-                          or importlib.metadata.version("camb")},
-            "data_sha256": _sha256(body)}
+    meta = {
+        **_request(cosmo, kmax_h, npoints),
+        "generator": {
+            "package": "camb",
+            "version": getattr(camb, "__version__", None) or importlib.metadata.version("camb"),
+        },
+        "data_sha256": _sha256(body),
+    }
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(f"# {_sha256(_canonical_json(meta).encode())}#\n".encode()
-                     + f"# baonoise-meta {_canonical_json(meta)}\n".encode() + body)
+    path.write_bytes(
+        f"# {_sha256(_canonical_json(meta).encode())}#\n".encode()
+        + f"# baonoise-meta {_canonical_json(meta)}\n".encode()
+        + body
+    )
     return path
 
 
@@ -213,13 +231,22 @@ def write_fit(path, out) -> Path:
     from .table import _git_commit, _radiofisher_source
 
     parts = fit_components(path)
-    meta = {"format": FIT_FORMAT, "table": Path(path).name, "table_sha256": file_sha256(path),
-            "split": "radiofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
-            "interpolation": "linear in k, zero outside the table", "columns": list(FIT_COLUMNS),
-            "sha256": {c: array_sha256(parts[c]) for c in FIT_COLUMNS},
-            "made_with": {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)},
-                          "radiofisher": _radiofisher_source(), "python": platform.python_version(),
-                          "numpy": np.__version__, "scipy": scipy.__version__}}
+    meta = {
+        "format": FIT_FORMAT,
+        "table": Path(path).name,
+        "table_sha256": file_sha256(path),
+        "split": "radiofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
+        "interpolation": "linear in k, zero outside the table",
+        "columns": list(FIT_COLUMNS),
+        "sha256": {c: array_sha256(parts[c]) for c in FIT_COLUMNS},
+        "made_with": {
+            "rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)},
+            "radiofisher": _radiofisher_source(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            "scipy": scipy.__version__,
+        },
+    }
     stream = io.StringIO(newline="\n")
     np.savetxt(stream, np.column_stack([parts[c] for c in FIT_COLUMNS]), fmt="%.17g")
     out = Path(out)

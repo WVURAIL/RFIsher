@@ -32,6 +32,7 @@ The survey is the Overview's 15 bins, in the cosmology and on the baselines of
 the channel forecast, so the prior differs from the Overview's forecast only
 in the departures the channel forecast makes.
 """
+
 from __future__ import annotations
 
 import copy
@@ -54,11 +55,14 @@ SURVEY = "CHIME Overview redshift bins (CHIME Collaboration 2022, Table 2)"
 def survey_bands(edges=chime.SURVEY_Z_EDGES) -> list[Band]:
     """The survey's bins as bands, lowest redshift first."""
     edges = list(edges)
-    if (len(edges) < 2 or not np.isfinite(np.asarray(edges, dtype=float)).all() or edges[0] < 0
-            or any(hi <= lo for lo, hi in pairwise(edges))):
+    if (
+        len(edges) < 2
+        or not np.isfinite(np.asarray(edges, dtype=float)).all()
+        or edges[0] < 0
+        or any(hi <= lo for lo, hi in pairwise(edges))
+    ):
         raise ValueError("survey bin edges must be finite, nonnegative redshifts that increase")
-    return [Band(i, NU21_MHZ / (1 + hi), NU21_MHZ / (1 + lo), "survey")
-            for i, (lo, hi) in enumerate(pairwise(edges))]
+    return [Band(i, NU21_MHZ / (1 + hi), NU21_MHZ / (1 + lo), "survey") for i, (lo, hi) in enumerate(pairwise(edges))]
 
 
 def marginal_information(F: np.ndarray, names, fitted=FITTED, parameter: str = DAMPING) -> float:
@@ -79,7 +83,7 @@ def marginal_information(F: np.ndarray, names, fitted=FITTED, parameter: str = D
     Fss = block[s, s]
     Fsp = block[s, others]
     Fpp = block[np.ix_(others, others)]
-    try:   # marginalizing an indefinite block would give a meaningless information
+    try:  # marginalizing an indefinite block would give a meaningless information
         np.linalg.cholesky(Fpp)
     except np.linalg.LinAlgError:
         raise ValueError(f"the block of the parameters marginalized for {parameter} is not positive definite") from None
@@ -89,15 +93,18 @@ def marginal_information(F: np.ndarray, names, fitted=FITTED, parameter: str = D
     return information
 
 
-def survey_information(telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
-                       edges=None) -> dict:
+def survey_information(
+    telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND, edges=None
+) -> dict:
     """The survey's information on s_NL, from each bin's marginal information.
 
     The bins are ``edges``, by default the telescope's survey bins (telescopes.SURVEY_Z_EDGES).
     """
     if telescope not in telescopes.SURVEY_Z_EDGES:
-        raise ValueError("the survey prior uses CHIME's Overview bins; give damping='local' "
-                         "or a prior information for another telescope")
+        raise ValueError(
+            "the survey prior uses CHIME's Overview bins; give damping='local' "
+            "or a prior information for another telescope"
+        )
     edges = telescopes.SURVEY_Z_EDGES[telescope] if edges is None else edges
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
     bins = []
@@ -105,15 +112,28 @@ def survey_information(telescope: str = telescopes.DEFAULT_TELESCOPE, backend=fo
         b = fisher(band, residual.unit_power, telescope)
         information = marginal_information(b["F"], b["names"])
         if information <= 0:
-            raise ValueError(f"the survey bin z = {band.z_min:.4g} to {band.z_max:.4g} holds no positive "
-                             "information on s_NL")
-        bins.append({"z_min": band.z_min, "z_max": band.z_max, "low_mhz": band.low_mhz,
-                     "high_mhz": band.high_mhz, "information": information})
+            raise ValueError(
+                f"the survey bin z = {band.z_min:.4g} to {band.z_max:.4g} holds no positive information on s_NL"
+            )
+        bins.append(
+            {
+                "z_min": band.z_min,
+                "z_max": band.z_max,
+                "low_mhz": band.low_mhz,
+                "high_mhz": band.high_mhz,
+                "information": information,
+            }
+        )
     total = float(sum(b["information"] for b in bins))
     if not np.isfinite(total) or total <= 0:
         raise ValueError("the survey holds no finite, positive information on s_NL")
-    return {"survey": SURVEY, "z_edges": list(edges), "information": total,
-            "sigma": float(1 / np.sqrt(total)), "bins": bins}
+    return {
+        "survey": SURVEY,
+        "z_edges": list(edges),
+        "information": total,
+        "sigma": float(1 / np.sqrt(total)),
+        "bins": bins,
+    }
 
 
 @lru_cache(maxsize=4)
@@ -143,11 +163,13 @@ def check_contains(survey: dict, band: Band) -> None:
     low, high = survey_range_mhz(survey)
     slack = 1e-9 * high
     if band.low_mhz < low - slack or band.high_mhz > high + slack:
-        raise ValueError(f"channel {band.channel} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is not inside the "
-                         f"survey ({low:.6g} to {high:.6g} MHz); give damping='local' or a survey that contains it")
+        raise ValueError(
+            f"channel {band.channel} ({band.low_mhz:g} to {band.high_mhz:g} MHz) is not inside the "
+            f"survey ({low:.6g} to {high:.6g} MHz); give damping='local' or a survey that contains it"
+        )
 
 
-ROUNDOFF = 1e-9   # a rest within this fraction of the survey's information is zero
+ROUNDOFF = 1e-9  # a rest within this fraction of the survey's information is zero
 
 
 def channel_prior(channel_information: float, survey: dict) -> dict:
@@ -164,11 +186,16 @@ def channel_prior(channel_information: float, survey: dict) -> dict:
     if abs(rest) <= ROUNDOFF * survey["information"]:
         rest = 0.0
     if rest < 0:
-        raise ValueError("the channel holds more information on s_NL than the survey: "
-                         "the survey bins must contain the channel")
-    return {"mode": "survey", "prior_information": float(rest), "survey_information": survey["information"],
-            "channel_information": float(channel_information),
-            "prior_sigma": float(1 / np.sqrt(rest)) if rest > 0 else None}
+        raise ValueError(
+            "the channel holds more information on s_NL than the survey: the survey bins must contain the channel"
+        )
+    return {
+        "mode": "survey",
+        "prior_information": float(rest),
+        "survey_information": survey["information"],
+        "channel_information": float(channel_information),
+        "prior_sigma": float(1 / np.sqrt(rest)) if rest > 0 else None,
+    }
 
 
 LOCAL = {"mode": "local", "prior_information": 0.0}

@@ -1,4 +1,5 @@
 """First-order BAO bias and tolerance for additive residual power."""
+
 __version__ = "3.0.0"
 
 from . import tolerance

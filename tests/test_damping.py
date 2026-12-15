@@ -1,4 +1,5 @@
 """The survey's damping prior: the identity it rests on, and how the table and finite model use it."""
+
 from itertools import pairwise
 
 import numpy as np
@@ -42,7 +43,7 @@ def joint(bins, residual_in):
 
 def test_marginal_information_is_the_inverse_marginal_variance():
     F = random_bin(np.random.default_rng(1))
-    covariance = np.linalg.inv(F[:len(FITTED), :len(FITTED)])
+    covariance = np.linalg.inv(F[: len(FITTED), : len(FITTED)])
     assert damping.marginal_information(F, NAMES) == pytest.approx(1 / covariance[1, 1], rel=1e-12)
 
 
@@ -103,8 +104,8 @@ def test_a_survey_that_is_the_channel_leaves_no_prior():
     F = random_bin(np.random.default_rng(8))
 
     def backend(band, template, telescope):
-        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None,
-                "declaration": DECLARATION}
+        return {"F": F, "names": NAMES, "z_center": band.z_center, "normalization": None, "declaration": DECLARATION}
+
     band = channels()[5]
     survey = damping.survey_information(backend=backend, edges=(band.z_min, band.z_max))
     shared, alone = row(band, backend=backend, damping=survey), row(band, backend=backend, damping="local")
@@ -122,7 +123,8 @@ def test_the_survey_bins_are_the_overview_bins_and_contain_every_channel():
     survey = damping.survey_bands()
     assert len(survey) == 15 == len(overview.overview_bins())
     assert [z for b in survey for z in (b.z_min, b.z_max)] == pytest.approx(
-        [z for edges in overview.overview_bins() for z in edges])
+        [z for edges in overview.overview_bins() for z in edges]
+    )
     low, high = min(b.low_mhz for b in survey), max(b.high_mhz for b in survey)
     assert all(low <= c.low_mhz and c.high_mhz <= high for c in channels())
     with pytest.raises(ValueError, match="increase"):
@@ -132,8 +134,13 @@ def test_the_survey_bins_are_the_overview_bins_and_contain_every_channel():
 def synthetic_backend(band, template, telescope):
     """A known-answer backend: correlated blocks seeded by the band, so channel and survey bins differ."""
     rng = np.random.default_rng(int(band.low_mhz * 1000) % 2**32)
-    return {"F": random_bin(rng, 1.0 + band.channel % 3), "names": NAMES, "z_center": band.z_center,
-            "normalization": None, "declaration": DECLARATION}
+    return {
+        "F": random_bin(rng, 1.0 + band.channel % 3),
+        "names": NAMES,
+        "z_center": band.z_center,
+        "normalization": None,
+        "declaration": DECLARATION,
+    }
 
 
 def test_the_table_records_and_applies_the_survey_prior():
@@ -143,8 +150,9 @@ def test_the_table_records_and_applies_the_survey_prior():
     assert survey["sigma"] == pytest.approx(survey["information"] ** -0.5)
     # each bin gives its marginal information: the inverse variance of s_NL in the bin's own fitted block
     n, s_nl = len(FITTED), FITTED.index("s_NL")
-    by_bin = [1 / np.linalg.inv(synthetic_backend(b, None, "chime")["F"][:n, :n])[s_nl, s_nl]
-              for b in damping.survey_bands()]
+    by_bin = [
+        1 / np.linalg.inv(synthetic_backend(b, None, "chime")["F"][:n, :n])[s_nl, s_nl] for b in damping.survey_bands()
+    ]
     assert [b["information"] for b in survey["bins"]] == pytest.approx(by_bin, rel=1e-12)
     assert survey["information"] == pytest.approx(sum(by_bin), rel=1e-12)
     shared = row(band, backend=synthetic_backend)
@@ -170,7 +178,8 @@ def test_the_table_records_and_applies_the_survey_prior():
     assert t["inputs"]["damping"]["information"] == pytest.approx(survey["information"])
     assert t["channels"][0]["response_dv"] == pytest.approx(shared["response_dv"])
     assert build_table([band], workers=1, backend=synthetic_backend, damping="local")["inputs"]["damping"] == {
-        "mode": "local"}
+        "mode": "local"
+    }
     # the table holds its own copy of the survey: editing the table leaves the survey as it was
     given = build_table([band], workers=1, backend=synthetic_backend, damping=survey)["inputs"]["damping"]
     assert given["bins"] == survey["bins"] and given["bins"] is not survey["bins"]
@@ -182,9 +191,10 @@ def test_the_table_records_and_applies_the_survey_prior():
 def test_a_survey_bin_without_positive_information_is_refused():
     def backend(band, template, telescope):
         out = synthetic_backend(band, template, telescope)
-        if band.channel == 3:   # the fourth survey bin: s_NL loses its information
+        if band.channel == 3:  # the fourth survey bin: s_NL loses its information
             out["F"][NAMES.index("s_NL"), NAMES.index("s_NL")] = -5.0
         return out
+
     with pytest.raises(ValueError, match="z = 1.1 to 1.2 holds no positive information"):
         damping.survey_information(backend=backend)
 
@@ -203,7 +213,7 @@ def test_on_chime_the_survey_holds_far_more_than_any_channel():
     # the prior of every row of the shipped table. 1e-8: m_p and m_e come from the installed SciPy's CODATA edition,
     # which moves the brightness prefactor by 1.35e-9 between the 2018 and 2022 editions (3.6e-9 here)
     assert survey["information"] == pytest.approx(read_table()["inputs"]["damping"]["information"], rel=1e-8)
-    r = row(channels()[18])   # channel 32
+    r = row(channels()[18])  # channel 32
     assert r["damping"]["mode"] == "survey"
     # a 6 MHz slice is a small part of the survey's grip on s_NL
     assert r["damping"]["channel_information"] < 0.05 * survey["information"]
@@ -212,7 +222,7 @@ def test_on_chime_the_survey_holds_far_more_than_any_channel():
 def test_an_indefinite_nuisance_block_is_refused():
     F = random_bin(np.random.default_rng(9))
     i, j = NAMES.index("aperp"), NAMES.index("apar")
-    F[i, j] = F[j, i] = 10 * np.sqrt(F[i, i] * F[j, j])   # the dilation block is no longer positive definite
+    F[i, j] = F[j, i] = 10 * np.sqrt(F[i, i] * F[j, j])  # the dilation block is no longer positive definite
     with pytest.raises(ValueError, match="not positive definite"):
         damping.marginal_information(F, NAMES)
     with pytest.raises(ValueError, match="shape"):
@@ -235,9 +245,10 @@ def test_bad_survey_edges_are_refused(edges):
 
 def test_a_band_outside_the_survey_takes_no_survey_prior():
     from rfisher.bands import Band
+
     survey = {"information": 1.0, "z_edges": list(chime.SURVEY_Z_EDGES)}
     damping.check_contains(survey, channels()[0])
-    for band in (Band(1, 790.0, 796.0), Band(2, 400.0, 406.0), Band(3, 786.0, 792.0)):   # above, below, partly
+    for band in (Band(1, 790.0, 796.0), Band(2, 400.0, 406.0), Band(3, 786.0, 792.0)):  # above, below, partly
         with pytest.raises(ValueError, match="not inside the survey"):
             damping.check_contains(survey, band)
 
@@ -248,6 +259,7 @@ def test_the_cached_survey_cannot_be_changed_by_a_caller(monkeypatch):
     def computed(telescope="chime", backend=None, edges=None):
         calls.append(telescope)
         return {"information": 2.0, "z_edges": [0.8, 2.51], "bins": [{"information": 2.0}]}
+
     monkeypatch.setattr(damping, "survey_information", computed)
     damping._default_survey_information.cache_clear()
     try:

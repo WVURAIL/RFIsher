@@ -10,13 +10,17 @@ def test_unit_power_is_additive_and_noise_independent():
     k, mu = np.array([0.01, 0.1, 0.5]), np.array([0, 0.5, 1])
     np.testing.assert_array_equal(residual.unit_power(k, mu, [1, 10, 100], [2, 3, 4]), np.ones(3))
 
+
 def test_unit_power_does_not_depend_on_grid_density():
     integrals = []
     for order in (2, 4, 8):
-        total = sum(np.dot(w, residual.unit_power(k, mu, 0, 0))
-                    for k, mu, w in segments([0, 0.25, 1], lambda k: [0, 1], order, order))
+        total = sum(
+            np.dot(w, residual.unit_power(k, mu, 0, 0))
+            for k, mu, w in segments([0, 0.25, 1], lambda k: [0, 1], order, order)
+        )
         integrals.append(total)
     np.testing.assert_allclose(integrals, 2 / 3, rtol=1e-14)
+
 
 def test_prepared_residual_uses_the_unit_power(shared):
     p = forecast.prepare(channel(19), *shared)
@@ -32,21 +36,24 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
-    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
-    e = {"nu_line": 1.0, "n(x)": interp1d([0, 0.3, 0.5, 0.7, 1], [1, 0, 0, 1, 1],
-                                         bounds_error=False, fill_value=1e-200)}
+    c = {"r": 2 * np.pi, "rnu": 3.0, "z": 0.0}
+    e = {
+        "nu_line": 1.0,
+        "n(x)": interp1d([0, 0.3, 0.5, 0.7, 1], [1, 0, 0, 1, 1], bounds_error=False, fill_value=1e-200),
+    }
     # Separate numerical integrals over the two supported transverse intervals.
-    integral = sum(quad(lambda q: q*(np.sqrt(1-q*q)-0.2), lo, hi)[0]
-                   for lo, hi in [(0.0, 0.3), (0.5, np.sqrt(0.96))])
-    expected = c["r"]**2*c["rnu"]*integral/(2*np.pi**2)
+    integral = sum(
+        quad(lambda q: q * (np.sqrt(1 - q * q) - 0.2), lo, hi)[0] for lo, hi in [(0.0, 0.3), (0.5, np.sqrt(0.96))]
+    )
+    expected = c["r"] ** 2 * c["rnu"] * integral / (2 * np.pi**2)
     result = residual.normalization(c, e)
     assert result["mode_volume"] == pytest.approx(expected, rel=1e-11)
-    assert result["power_scale"]*expected == pytest.approx(55000.0**2)
+    assert result["power_scale"] * expected == pytest.approx(55000.0**2)
     # Interpolating the same density more finely must not change its support.
-    old=e["n(x)"]
-    knots=np.sort(np.r_[old.x, 0.1, 0.4, 0.6, 0.8])
-    e["n(x)"]=interp1d(knots,old(knots),bounds_error=False,fill_value=1e-200)
-    assert residual.normalization(c,e)["mode_volume"] == pytest.approx(expected, rel=1e-11)
+    old = e["n(x)"]
+    knots = np.sort(np.r_[old.x, 0.1, 0.4, 0.6, 0.8])
+    e["n(x)"] = interp1d(knots, old(knots), bounds_error=False, fill_value=1e-200)
+    assert residual.normalization(c, e)["mode_volume"] == pytest.approx(expected, rel=1e-11)
 
 
 def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
@@ -56,9 +63,8 @@ def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.0, 1.0))
-    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
-    e = {"nu_line": 1.0, "n(x)": interp1d([0.2, 0.5], [0.0, 0.0],
-                                         bounds_error=False, fill_value=1e-200)}
+    c = {"r": 2 * np.pi, "rnu": 3.0, "z": 0.0}
+    e = {"nu_line": 1.0, "n(x)": interp1d([0.2, 0.5], [0.0, 0.0], bounds_error=False, fill_value=1e-200)}
     with pytest.raises(ValueError, match="mode volume"):
         residual.normalization(c, e)
 
@@ -80,6 +86,7 @@ def line_of_sight(k, mu, cn, cs):
 
 def test_the_response_is_linear_in_the_template(shared):
     from rfisher.tolerance import tolerance
+
     unit = tolerance(*fisher(shared))
     twice = tolerance(*fisher(shared, template=doubled))
     assert twice["response_dv"] == pytest.approx(2 * unit["response_dv"], rel=1e-12)
@@ -88,6 +95,7 @@ def test_the_response_is_linear_in_the_template(shared):
 
 def test_a_template_changes_the_bias_and_not_the_clean_forecast(shared):
     from rfisher.tolerance import tolerance
+
     flat = tolerance(*fisher(shared))
     radial = tolerance(*fisher(shared, template=line_of_sight))
     assert radial["sigma_dv"] == flat["sigma_dv"]
@@ -119,11 +127,11 @@ def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
-    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
+    c = {"r": 2 * np.pi, "rnu": 3.0, "z": 0.0}
     e = {"nu_line": 1.0, "n(x)": interp1d([0, 1], [1, 1], bounds_error=False, fill_value=1e-200)}
     capped = residual.normalization(c, e, k_range=(0.0, 0.5))["mode_volume"]
     # k_par > kfg = 0.2 and |k| < 0.5 (not knl = 1): int q (sqrt(0.5^2 - q^2) - 0.2) dq over 0 < q < sqrt(0.5^2 - 0.2^2)
-    expected = c["r"]**2*c["rnu"]*((0.5**3 - 0.2**3)/3 - 0.2*(0.5**2 - 0.2**2)/2)/(2*np.pi**2)
+    expected = c["r"] ** 2 * c["rnu"] * ((0.5**3 - 0.2**3) / 3 - 0.2 * (0.5**2 - 0.2**2) / 2) / (2 * np.pi**2)
     assert capped == pytest.approx(expected, rel=1e-12)
     assert residual.normalization(c, e, k_range=(0.0, 2.0)) == residual.normalization(c, e)
     with pytest.raises(ValueError, match="foreground cut"):
@@ -151,7 +159,7 @@ def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
     for name, q in (("missed", p_missed), ("declared", p)):
         volume[name] = 0.0
         for k, mu, w in forecast.quadrature_segments(q, *orders):
-            assert mu.min() >= 0 and mu.max() <= 1   # the template only ever sees |mu|
+            assert mu.min() >= 0 and mu.max() <= 1  # the template only ever sees |mu|
             volume[name] += np.dot(w, q["expt"]["P_res"](k, mu, 0, 0))
     # 2 int k^2 dk over the shell, the full mu range doubled: exact for a polynomial with the edges as breakpoints
     assert volume["declared"] == pytest.approx(2 * (0.19952**3 - 0.19945**3) / 3, rel=1e-12)
@@ -161,8 +169,9 @@ def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
 def test_a_narrow_shell_with_breakpoints_has_a_tolerance():
     # without them every node misses the shell (test above), the response is zero and the row unbounded
     from rfisher import table
+
     r = table.row(channel(29), template=declared_shell, damping="local")
-    assert r["a_tol"] == pytest.approx(1.67607e-7, rel=1e-5)   # both edges inserted, RFIsher 3.0.0
+    assert r["a_tol"] == pytest.approx(1.67607e-7, rel=1e-5)  # both edges inserted, RFIsher 3.0.0
     assert r["residual"]["model"] == declared_shell.model
     assert r["declaration"]["support"]["k_breaks"] == [0.19945, 0.19952]
 
@@ -171,7 +180,9 @@ def test_a_template_that_cannot_be_named_is_refused():
     with pytest.raises(ValueError, match="cannot name"):
         residual.template_name(lambda k, mu, cn, cs: residual.unit_power(k, mu, cn, cs))
     with pytest.raises(ValueError, match="k_breaks"):
+
         def bad(k, mu, cn, cs):
             return residual.unit_power(k, mu, cn, cs)
+
         bad.k_breaks = (float("nan"),)
         forecast.prepare(channel(19), template=bad)

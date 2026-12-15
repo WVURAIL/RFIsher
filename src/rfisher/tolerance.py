@@ -28,6 +28,7 @@ Both take damping_information, a Gaussian prior on s_NL (Mpc^-4) that stands
 for the rest of the survey, which shares s_NL with the channel (damping.py).
 Zero fits s_NL on the channel alone.
 """
+
 import numpy as np
 
 from .results import summarize_fisher
@@ -36,8 +37,7 @@ FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DILATIONS = ("aperp", "apar")
 DV_WEIGHTS = np.array([2 / 3, 1 / 3])
 RESIDUAL = "_Pres"
-TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0},
-           "apar": {"apar": 1.0}, "fs8": {"fs8": 1.0}}
+TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0}, "apar": {"apar": 1.0}, "fs8": {"fs8": 1.0}}
 
 
 def real_array(values, label: str) -> np.ndarray:
@@ -89,8 +89,16 @@ def with_damping_prior(F: np.ndarray, names, information: float) -> np.ndarray:
     return out
 
 
-def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
-                     residual=RESIDUAL, bias_projection=None, damping_information: float = 0.0) -> dict:
+def target_tolerance(
+    F: np.ndarray,
+    names: list,
+    weights,
+    fitted=FITTED,
+    *,
+    residual=RESIDUAL,
+    bias_projection=None,
+    damping_information: float = 0.0,
+) -> dict:
     """Clean error, bias, response and tolerance of sum(weights[p] * p) over fitted parameters.
 
     weights is a name in TARGETS or a mapping of fitted parameter to
@@ -122,10 +130,14 @@ def target_tolerance(F: np.ndarray, names: list, weights, fitted=FITTED, *,
     target = result.project(vector * scale, ("target",))
     sigma, bias = float(target.sigma[0]) / scale, float(target.bias[0]) / scale
     response = bias / sigma
-    return {"weights": {p: float(w) for p, w in weights.items()}, "sigma": sigma,
-            "bias_per_unit_a": bias, "response": response,
-            "a_tol": float(1 / abs(response)) if response else float("inf"),
-            "condition": result.condition}
+    return {
+        "weights": {p: float(w) for p, w in weights.items()},
+        "sigma": sigma,
+        "bias_per_unit_a": bias,
+        "response": response,
+        "a_tol": float(1 / abs(response)) if response else float("inf"),
+        "condition": result.condition,
+    }
 
 
 def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> dict:
@@ -141,10 +153,17 @@ def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> d
     sigma_dv = float(distance.sigma[0])
     bias_ln_alpha_v = float(distance.bias[0])
     response_dv = bias_ln_alpha_v / sigma_dv
-    return {"sigma_dv": sigma_dv, "bias_dv_per_unit_a": bias_ln_alpha_v, "response_dv": response_dv,
-            "a_tol": float(1 / abs(response_dv)) if response_dv else float("inf"),
-            "dilations": {"sigma": dilations.sigma.tolist(), "bias_per_unit_a": dilations.bias.tolist(),
-                          "response": (dilations.bias / dilations.sigma).tolist(),
-                          "covariance": dilations.covariance.tolist(),
-                          "correlation": float(dilations.covariance[0, 1] / np.prod(dilations.sigma))},
-            "condition": result.condition}
+    return {
+        "sigma_dv": sigma_dv,
+        "bias_dv_per_unit_a": bias_ln_alpha_v,
+        "response_dv": response_dv,
+        "a_tol": float(1 / abs(response_dv)) if response_dv else float("inf"),
+        "dilations": {
+            "sigma": dilations.sigma.tolist(),
+            "bias_per_unit_a": dilations.bias.tolist(),
+            "response": (dilations.bias / dilations.sigma).tolist(),
+            "covariance": dilations.covariance.tolist(),
+            "correlation": float(dilations.covariance[0, 1] / np.prod(dilations.sigma)),
+        },
+        "condition": result.condition,
+    }

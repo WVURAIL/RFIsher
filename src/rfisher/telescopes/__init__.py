@@ -11,6 +11,7 @@ TELESCOPES names each one and EXPERIMENTS holds it; another telescope is one
 more module here and one more entry in both. A telescope with survey bins
 lists them in SURVEY_Z_EDGES (the survey prior on the damping uses them).
 """
+
 import copy
 import math
 
@@ -31,13 +32,16 @@ SURVEY = {
 BASELINES = ("inter-cylinder", "all")
 DEFAULT_BASELINES = "inter-cylinder"
 TELESCOPES = {"chime": "CHIME (CHIME Overview)"}
+# fmt: off
 EXPERIMENTS = {"chime": {**chime.CHIME, **SURVEY}}   # the telescope descriptions, before the retained hours are set
 SURVEY_Z_EDGES = {"chime": chime.SURVEY_Z_EDGES}      # each telescope's survey bins, where it has them
+# fmt: on
 DEFAULT_TELESCOPE = "chime"
 
 
-def experiment(hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES,
-               telescope: str = DEFAULT_TELESCOPE) -> dict:
+def experiment(
+    hours: float = RETAINED_HOURS, baselines: str = DEFAULT_BASELINES, telescope: str = DEFAULT_TELESCOPE
+) -> dict:
     """The telescope, by default CHIME as in the CHIME Overview, observing for ``hours`` of retained data.
 
     ``baselines`` is "inter-cylinder" (the default, since CHIME's analyses drop the

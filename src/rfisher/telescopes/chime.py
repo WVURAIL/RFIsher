@@ -27,6 +27,7 @@ Survey bins. SURVEY_Z_EDGES are the Overview's 15 redshift bins (Table 2):
 the bins of the Overview reproduction (rfisher.overview) and of the survey
 prior on the damping (rfisher.damping).
 """
+
 from importlib import resources
 from pathlib import Path
 
@@ -38,15 +39,21 @@ from . import baselines
 
 CYLINDERS, CYLINDER_SPACING_M = 4, 22.0
 FEEDS, FEED_SPACING_M = 256, 0.3048
-LAYOUT = {"rows": CYLINDERS, "columns": FEEDS, "row_spacing_m": CYLINDER_SPACING_M,
-          "column_spacing_m": FEED_SPACING_M}   # one row per cylinder (baselines.grid_density)
-BINS, BIN_WIDTH_M = 289, 0.3529521579332808   # RadioFisher's bins in meters (above)
+LAYOUT = {
+    "rows": CYLINDERS,  # one row per cylinder (baselines.grid_density)
+    "columns": FEEDS,
+    "row_spacing_m": CYLINDER_SPACING_M,
+    "column_spacing_m": FEED_SPACING_M,
+}
+BINS, BIN_WIDTH_M = 289, 0.3529521579332808  # RadioFisher's bins in meters (above)
+# fmt: off
 INTER_FILE = "nd_CHIME_inter.dat"   # the inter-cylinder pairs, the channel table's default
 ALL_FILE = "nd_CHIME_all.dat"       # every pair, as the Overview's forecast uses
+# fmt: on
 
 T_SYS_K = 55  # system temperature [K]
-BAND_LOW_MHZ, BAND_HIGH_MHZ = 400.0, 800.0   # CHIME's band
-CHANNELS = 1024   # frequency channels across the band
+BAND_LOW_MHZ, BAND_HIGH_MHZ = 400.0, 800.0  # CHIME's band
+CHANNELS = 1024  # frequency channels across the band
 CYLINDER_WIDTH_M = 20.0
 
 # The Overview's redshift bins (CHIME Collaboration 2022, Table 2)
@@ -81,8 +88,10 @@ def build(inter_path=None, all_path=None) -> tuple[Path, Path]:
     inter_path = Path(inter_path) if inter_path is not None else inter_file()
     all_path = Path(all_path) if all_path is not None else all_file()
     d = bin_centers_m()
-    return (baselines.build(inter_path, d, LAYOUT, inter_row_only=True),
-            baselines.build(all_path, d, LAYOUT, inter_row_only=False))
+    return (
+        baselines.build(inter_path, d, LAYOUT, inter_row_only=True),
+        baselines.build(all_path, d, LAYOUT, inter_row_only=False),
+    )
 
 
 # The telescope as the forecast reads it (radiofisher.prepare_bin); telescopes.SURVEY completes it
@@ -97,7 +106,7 @@ CHIME = {
     "survey_dnutot": BAND_HIGH_MHZ - BAND_LOW_MHZ,  # bandwidth of the whole survey [MHz]
     "survey_numax": BAND_HIGH_MHZ,  # top of the survey band [MHz]
     "dnu": (BAND_HIGH_MHZ - BAND_LOW_MHZ) / CHANNELS,  # channel width, 0.390625 MHz
-    "Sarea": 31e3 * np.radians(1.0)**2,  # survey area [rad^2]
+    "Sarea": 31e3 * np.radians(1.0) ** 2,  # survey area [rad^2]
     "n(d)": str(all_file()),
 }
 

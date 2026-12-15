@@ -1,4 +1,5 @@
 """The telescope registry: experiment() is a copy of a telescope's plain description with the retained hours set."""
+
 import pytest
 from scipy.constants import Julian_year, hour, mega
 
@@ -29,15 +30,16 @@ def test_an_unknown_telescope_is_refused():
         telescopes.describe("nope")
     assert telescopes.describe("chime", "all") == "CHIME (CHIME Overview), all baselines"
     assert telescopes.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * hour * mega)
-    with pytest.raises(ValueError, match="telescope"):   # the nominal arrays are not part of RFIsher
+    with pytest.raises(ValueError, match="telescope"):  # the nominal arrays are not part of RFIsher
         telescopes.experiment(telescope="chord")
 
 
 def test_a_telescope_is_plain_data():
     """experiment() is a copy of the telescope's dict with the retained hours set; the dict is untouched."""
     expt = telescopes.experiment(baselines="all")
-    assert {k: v for k, v in expt.items() if k != "ttot"} == {k: v for k, v in telescopes.EXPERIMENTS["chime"].items()
-                                                               if k != "ttot"}
+    assert {k: v for k, v in expt.items() if k != "ttot"} == {
+        k: v for k, v in telescopes.EXPERIMENTS["chime"].items() if k != "ttot"
+    }
     assert expt is not telescopes.EXPERIMENTS["chime"]
     assert telescopes.EXPERIMENTS["chime"] == {**chime.CHIME, **telescopes.SURVEY}
     assert set(telescopes.EXPERIMENTS) == set(telescopes.TELESCOPES)

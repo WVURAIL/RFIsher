@@ -31,13 +31,16 @@ def test_a_band_file_replaces_the_dtv_channels(tmp_path):
     assert channel(2, path).z_max == pytest.approx(NU21_MHZ / 700.0 - 1)
 
 
-@pytest.mark.parametrize("text, message", [
-    ("channel,low_mhz\n1,600\n", "lacks the columns"),
-    ("channel,low_mhz,high_mhz\n", "no channels"),
-    ("channel,low_mhz,high_mhz\n1,600,606\n1,606,612\n", "repeats"),
-    ("channel,low_mhz,high_mhz\n1,606,600\n", "low_mhz < high_mhz"),
-    ("channel,low_mhz,high_mhz\n1,1420,1430\n", "low_mhz < high_mhz"),
-])
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        ("channel,low_mhz\n1,600\n", "lacks the columns"),
+        ("channel,low_mhz,high_mhz\n", "no channels"),
+        ("channel,low_mhz,high_mhz\n1,600,606\n1,606,612\n", "repeats"),
+        ("channel,low_mhz,high_mhz\n1,606,600\n", "low_mhz < high_mhz"),
+        ("channel,low_mhz,high_mhz\n1,1420,1430\n", "low_mhz < high_mhz"),
+    ],
+)
 def test_a_bad_band_file_is_refused(tmp_path, text, message):
     path = tmp_path / "bands.csv"
     path.write_text(text)

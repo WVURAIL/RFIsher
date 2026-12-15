@@ -25,6 +25,7 @@ vary per bin and which are shared, and the combination into
 sigma(D_V)/D_V. Another telescope with survey bins, or another cosmology,
 is a different name.
 """
+
 import itertools
 import os
 from concurrent.futures import ProcessPoolExecutor
@@ -37,9 +38,9 @@ from .bands import RedshiftBin, channels
 from .results import summarize_fisher
 from .tolerance import DV_WEIGHTS
 
-OVERVIEW_COSMOLOGY = "planck2018"   # the Overview's fiducial, so the reproduction can be checked
+OVERVIEW_COSMOLOGY = "planck2018"  # the Overview's fiducial, so the reproduction can be checked
 OVERVIEW_TELESCOPE = "chime"
-OVERVIEW_BASELINES = "all"          # every baseline of the as-built array, as the Overview's forecast uses
+OVERVIEW_BASELINES = "all"  # every baseline of the as-built array, as the Overview's forecast uses
 PER_BIN = ("A", "bs8", "fs8", "aperp", "apar")
 SHARED = ("s_NL",)
 
@@ -56,8 +57,9 @@ def channel_bins() -> list:
 def bin_fisher(task):
     """The clean Fisher matrix of one bin: task = ((z_min, z_max), cosmology, telescope)."""
     (zmin, zmax), cosmology, telescope = task
-    F, names, _ = rfisher_forecast.band_fisher(RedshiftBin(zmin, zmax), telescope=telescope, cosmology=cosmology,
-                                               baselines=OVERVIEW_BASELINES, template=None)
+    F, names, _ = rfisher_forecast.band_fisher(
+        RedshiftBin(zmin, zmax), telescope=telescope, cosmology=cosmology, baselines=OVERVIEW_BASELINES, template=None
+    )
     return F, list(names)
 
 
@@ -91,8 +93,9 @@ def combine(matrices: list, names: list) -> dict:
     return {"sigma_dv": distances.sigma.tolist(), "sigma_fs8": result.sigma[growth].tolist()}
 
 
-def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY,
-             telescope: str = OVERVIEW_TELESCOPE) -> dict:
+def forecast(
+    bins: list, workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY, telescope: str = OVERVIEW_TELESCOPE
+) -> dict:
     """The Overview forecast over ``bins`` (a list of (z_min, z_max)) with the named cosmology and telescope."""
     bins = list(bins)
     if not bins:
@@ -111,17 +114,24 @@ def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_C
         raise ValueError("the bins' matrices name different parameters")
     out = combine([F for F, _ in results], names)
     out["cosmology"] = cosmology
-    out["bins"] = [{"z_min": b.z_min, "z_max": b.z_max, "z_center": b.z_center, "nu_low_mhz": b.low_mhz,
-                    "nu_high_mhz": b.high_mhz} for b in (RedshiftBin(lo, hi) for lo, hi in bins)]
+    out["bins"] = [
+        {"z_min": b.z_min, "z_max": b.z_max, "z_center": b.z_center, "nu_low_mhz": b.low_mhz, "nu_high_mhz": b.high_mhz}
+        for b in (RedshiftBin(lo, hi) for lo, hi in bins)
+    ]
     return out
 
 
-def reference(workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY,
-              telescope: str = OVERVIEW_TELESCOPE) -> dict:
+def reference(
+    workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY, telescope: str = OVERVIEW_TELESCOPE
+) -> dict:
     """Both binnings with one cosmology and telescope: the survey bins (the Overview's 15) and the 6 MHz channels."""
     bands = channels()
     dtv = forecast(channel_bins(), workers, cosmology, telescope)
     for row, b in zip(dtv["bins"], bands, strict=True):
         row["channel"] = b.channel
-    return {"cosmology": cosmology, "overview_bins": forecast(overview_bins(telescope), workers, cosmology, telescope),
-            "channels": dtv, "method": __doc__.split("\n\n")[1].replace("\n", " ")}
+    return {
+        "cosmology": cosmology,
+        "overview_bins": forecast(overview_bins(telescope), workers, cosmology, telescope),
+        "channels": dtv,
+        "method": __doc__.split("\n\n")[1].replace("\n", " "),
+    }
