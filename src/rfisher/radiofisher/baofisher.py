@@ -54,7 +54,9 @@ from .instrument import (
 # et al. (1970), IEEE Trans. Instrum. Meas. IM-19, 200. scipy.constants has no value for it.
 NU21_MHZ = 1420.405751768
 # Its spontaneous emission rate [s^-1]: Gould (1994), ApJ 423, 522 (accurate to 1 ppm), as tabulated by Wiese &
-# Fuhr (2009), J. Phys. Chem. Ref. Data 38, 565, Table 11.
+# Fuhr (2009), J. Phys. Chem. Ref. Data 38, 565, Table 11 (p. 593). It includes the first-order radiative
+# correction to the electron's moment and the photon's coupling to the proton's moment, which the zeroth-order
+# formula behind the often-quoted 2.869e-15 (2.85e-15 in older texts) leaves out; the difference is 0.5%.
 A10_PER_S = 2.8843e-15
 
 
