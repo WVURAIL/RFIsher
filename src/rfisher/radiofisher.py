@@ -306,14 +306,25 @@ def _hubble_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
     return 100*cosmo["h"] * hubble_ratio(cosmo, z)
 
 
+def _comoving_distance(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """r(z) = (c / H0) times the integral of dz' / E(z') from 0 to z [Mpc], by adaptive Gauss-Kronrod quadrature
+    (scipy.integrate.quad) to a relative error of 1e-13."""
+    def integral(z_one: float) -> float:
+        return scipy.integrate.quad(lambda x: 1 / hubble_ratio(cosmo, x), 0, z_one, epsabs=0, epsrel=1e-13)[0]
+    hubble_distance = light_speed_km_s(cosmo) / (100*cosmo["h"])
+    return hubble_distance * np.vectorize(integral, otypes=[float])(z)
+
+
 def background(cosmo: dict) -> Background:
     """The forecast's background as functions of redshift: (H, r, D, f) as a Background.
 
-    H(z) [km/s/Mpc] is the closed form 100 h E(z) (hubble_ratio). The comoving distance r(z), the growth
-    factor D(z) and the growth rate f(z) are those of background_evolution_splines. The cosmology must be
-    flat LambdaCDM (check_flat_lcdm).
+    H(z) [km/s/Mpc] is the closed form 100 h E(z) (hubble_ratio), and the comoving distance r(z) [Mpc] is the
+    integral of c / H by quadrature. The growth factor D(z) and the growth rate f(z) are those of
+    background_evolution_splines. The speed of light is light_speed_km_s(cosmo). The cosmology must be flat
+    LambdaCDM (check_flat_lcdm).
     """
-    return background_evolution_splines(cosmo)._replace(hubble=functools.partial(_hubble_rate, cosmo))
+    return background_evolution_splines(cosmo)._replace(hubble=functools.partial(_hubble_rate, cosmo),
+                                                        distance=functools.partial(_comoving_distance, cosmo))
 
 
 ################################################################################
