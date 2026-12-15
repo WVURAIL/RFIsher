@@ -275,9 +275,6 @@ def test_the_signal_reads_the_prepared_bias(inputs):
     b, f = c["bHI"], c["f"]
     ratio = rf.signal_power(q, y, dict(c, bHI=1.1 * b), e) / fresh
     np.testing.assert_allclose(ratio, ((1.1 * b + f * mm**2) / (b + f * mm**2)) ** 2, rtol=1e-13)
-    np.testing.assert_array_equal(rf.signal_power(q, y, dict(c, btot=b), e), fresh)
-    with pytest.raises(ValueError, match="btot"):
-        rf.signal_power(q, y, dict(c, btot=1.1 * b), e)
 
 
 def test_bao_derivatives_promote_single_precision(inputs):

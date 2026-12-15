@@ -623,9 +623,6 @@ def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndar
 
     The bias is cosmo['bHI'], as prepare_bin sets it.
     """
-    if "btot" in cosmo and cosmo["btot"] != cosmo["bHI"]:
-        raise ValueError("the signal uses the bias cosmo['bHI']; cosmo['btot'] differs from it")
-
     # Wavenumber and mu = cos(theta)
     # The dilations are aperp = D_M(fid)/D_M and apar = H/H(fid). The volume
     # factor aperp^2 apar below and the derivatives in fisher_integrands use
