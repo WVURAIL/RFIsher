@@ -82,7 +82,7 @@ def prepared(case):
 
     cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(cosmologies.pk_table_path("planck2018")))
     expt = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), P_res=shelf)
-    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
+    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background(cosmo), 1.0,
                                        bao_step=forecast.STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x),
             "k_breaks": np.array([0.2]), "mu_breaks": np.array([])}

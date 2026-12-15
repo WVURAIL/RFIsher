@@ -5,12 +5,12 @@ No forecast reaches this module; the tests and tools/ import it.
 Published inputs. RadioFisher at commit ae723f7 and the published CHIME
 pipeline (S. Foreman's chime-update branch at 99a80dd) used other inputs than
 RFIsher: c = 300000 km/s, the 21 cm frequency 1420.406 MHz, a brightness
-prefactor of 188 mK, a channel width of 0.390 MHz, a year of 365 days and
+prefactor of 188 mK, a channel width of 0.390 MHz, a year of 365 days,
 RadioFisher's CHIME baseline table in x (data/nx_CHIME_800.dat, made with
-that c). published() applies them to a cosmology and an experiment, and
-published_overview() repeats the CHIME Overview reproduction with them on the
-published code's Simpson grid (the last section of radiofisher.py), the
-like-for-like comparison with the published pipeline. These values appear
+that c) and the growth index 0.55 of their growth rate. published() applies them to a cosmology and an experiment, and
+published_overview() repeats the CHIME Overview reproduction with them, the
+published code's background and its Simpson grid (both in the last section of
+radiofisher.py), the like-for-like comparison with the published pipeline. These values appear
 nowhere else in RFIsher.
 
 Adaptive integral. adaptive_fisher() checks the segmented Gauss-Legendre
@@ -40,19 +40,23 @@ PUBLISHED_NU21_MHZ = 1420.406
 PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
 PUBLISHED_CHANNEL_WIDTH_MHZ = 0.390
 PUBLISHED_YEAR_HOURS = 8760.0
+# The growth index of the published codes' growth rate f = Omega_m(z)^gamma (Linder 2005), as in S. Foreman's CHIME
+# configuration
+PUBLISHED_GROWTH_INDEX = 0.55
 PUBLISHED_DENSITY = Path(str(resources.files("rfisher.data").joinpath("nx_CHIME_800.dat")))
 
 
 def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
     """Copies of a cosmology and an experiment with the published codes' inputs (above): one year of 365 days.
 
-    Build the background from the returned cosmology (background_evolution_splines reads its speed of light).
+    Build the published background from the returned cosmology (radiofisher.background_evolution_splines reads
+    its speed of light).
     """
     expt = {key: value for key, value in expt.items() if key not in ("n(d)", "n(x)")}
     expt.update({"nu_line": PUBLISHED_NU21_MHZ, "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ, "n(x)": str(PUBLISHED_DENSITY),
                  "ttot": PUBLISHED_YEAR_HOURS * hour * mega})
     cosmo = dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
-                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK)
+                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK, gamma=PUBLISHED_GROWTH_INDEX)
     return cosmo, expt
 
 
@@ -67,7 +71,7 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
     """
     bins = overview.overview_bins() if bins is None else list(bins)
     cosmo, expt = published(cosmologies.cosmology(cosmology), telescopes.experiment(baselines="all"))
-    background = cosmologies.background(cosmo)
+    background = rf.background_evolution_splines(cosmo)
     results = [rf.simpson_fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
     return overview.combine([F for F, _ in results], results[0][1])
 

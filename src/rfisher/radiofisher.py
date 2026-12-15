@@ -27,13 +27,14 @@ its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F
 is inverted.
 
-The last section keeps the Simpson integration grid of the published code
-for validation only; no forecast calls it.
+The last section keeps the background and the Simpson integration grid of
+the published code for validation only; no forecast calls them.
 
 Units: k in Mpc^-1, distances in Mpc, frequencies in MHz, temperatures and
 the square roots of the covariances in mK.
 """
 import copy
+import functools
 import io
 import itertools
 import os
@@ -47,8 +48,9 @@ import scipy.interpolate
 from numpy.typing import ArrayLike
 from scipy import constants
 
-# The public names; the last section of the module (NSAMP_K, NSAMP_U, fbao_derivative, simpson_fisher,
-# simpson_grids, integrate_fisher_elements, integrate_grid) is for validation only.
+# The public names; the last section of the module (growth_index_rate, background_evolution_splines,
+# NSAMP_K, NSAMP_U, fbao_derivative, simpson_fisher, simpson_grids, integrate_fisher_elements, integrate_grid)
+# is for validation only.
 __all__ = [
     "A10_PER_S",
     "BRIGHTNESS_PREFACTOR_MK",
@@ -66,6 +68,7 @@ __all__ = [
     "Background",
     "DirectBAODerivative",
     "PreparedBin",
+    "background",
     "background_evolution_splines",
     "beam_width",
     "brightness_prefactor_mk",
@@ -74,6 +77,8 @@ __all__ = [
     "collecting_area_m2",
     "fbao_derivative",
     "fisher_integrands",
+    "growth_factor",
+    "growth_index_rate",
     "growth_rate",
     "hi_bias",
     "hi_density",
@@ -124,9 +129,9 @@ def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_P
 
 
 BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
-# The BAO model's fiducials, as in S. Foreman's CHIME configuration (chime2021/experiments_CHIME.py): the growth
-# index (f = Omega_m(z)^gamma), the dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
-FIDUCIAL_MODEL = {"gamma": 0.55, "aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
+# The BAO model's fiducials, as in S. Foreman's CHIME configuration (chime2021/experiments_CHIME.py): the
+# dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
+FIDUCIAL_MODEL = {"aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
 LIGHT_SPEED_KM_S = constants.c / constants.kilo   # speed of light [km/s], exact in the SI
 # The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
 SOURCE = {"url": "https://github.com/WVURAIL/RadioFisher", "version": "1.2.0",
@@ -266,12 +271,6 @@ def spline_pk_nobao(k_in: ArrayLike, pk_in: ArrayLike, kref: tuple[float, float]
 # Background cosmology
 ################################################################################
 
-def growth_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
-    """Linear growth rate f(z) = Omega_m(z)^gamma (dimensionless)."""
-    omega_m_z = cosmo["omega_M_0"] * (1+z)**3 / hubble_ratio(cosmo, z)**2
-    return omega_m_z**cosmo["gamma"]
-
-
 def check_flat_lcdm(cosmo: dict) -> None:
     """Refuse a cosmology that is not flat LambdaCDM: the background and T_b have no curvature or w0-wa terms."""
     if float(cosmo.get("w0", -1.0)) != -1.0 or float(cosmo.get("wa", 0.0)) != 0.0:
@@ -287,52 +286,91 @@ def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
 
 
 class Background(NamedTuple):
-    """Interpolators of the background in redshift, as background_evolution_splines returns them.
+    """The background as functions of redshift, as background() and background_evolution_splines return it.
 
     It unpacks as the tuple (H, r, D, f) that prepare_bin takes.
     """
 
-    hubble: scipy.interpolate.interp1d           # H(z) [km/s/Mpc]
-    distance: scipy.interpolate.interp1d         # comoving (transverse) distance r(z) [Mpc]
-    growth_factor: scipy.interpolate.interp1d    # linear growth factor D(z), D(0) = 1
-    growth_rate: scipy.interpolate.interp1d      # linear growth rate f(z)
+    hubble: Callable[[ArrayLike], np.ndarray]          # H(z) [km/s/Mpc]
+    distance: Callable[[ArrayLike], np.ndarray]        # comoving (transverse) distance r(z) [Mpc]
+    growth_factor: Callable[[ArrayLike], np.ndarray]   # linear growth factor D(z), D(0) = 1
+    growth_rate: Callable[[ArrayLike], np.ndarray]     # linear growth rate f(z)
 
 
-def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
-    """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
+def _hubble_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """H(z) = 100 h E(z) [km/s/Mpc]."""
+    return 100*cosmo["h"] * hubble_ratio(cosmo, z)
 
-    Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
-    comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
-    normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
-    between ``nsamples`` equally spaced redshifts and NaN outside them. The
-    speed of light is light_speed_km_s(cosmo). The cosmology must be flat
-    LambdaCDM (check_flat_lcdm).
+
+def _comoving_distance(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """r(z) = (c / H0) times the integral of dz' / E(z') from 0 to z [Mpc], by adaptive Gauss-Kronrod quadrature
+    (scipy.integrate.quad) to a relative error of 1e-13."""
+    def integral(z_one: float) -> float:
+        return scipy.integrate.quad(lambda x: 1 / hubble_ratio(cosmo, x), 0, z_one, epsabs=0, epsrel=1e-13)[0]
+    hubble_distance = light_speed_km_s(cosmo) / (100*cosmo["h"])
+    return hubble_distance * np.vectorize(integral, otypes=[float])(z)
+
+
+def _growth_integral(cosmo: dict, a: float) -> float:
+    """I(a) = integral from 0 to a of da' / (a' E(a'))^3, by adaptive Gauss-Kronrod quadrature
+    (scipy.integrate.quad) to a relative error of 1e-13."""
+    om, ol = cosmo["omega_M_0"], cosmo["omega_lambda_0"]
+    # 1 / (a E)^3 = (a / (om + ol a^3))^(3/2), finite at a = 0
+    return scipy.integrate.quad(lambda x: (x / (om + ol*x**3))**1.5, 0, a, epsabs=0, epsrel=1e-13)[0]
+
+
+def _growing_mode(cosmo: dict, z: float) -> float:
+    """D(a) = (5/2) Omega_m E(a) I(a), the growing mode normalized to D = a in matter domination."""
+    a = 1 / (1 + z)
+    return 2.5 * cosmo["omega_M_0"] * np.sqrt(cosmo["omega_M_0"] * a**-3 + cosmo["omega_lambda_0"]) \
+        * _growth_integral(cosmo, a)
+
+
+def growth_factor(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """Linear growth factor D(z) of flat LambdaCDM, normalized to D(0) = 1.
+
+    The growing mode of pressureless matter with a cosmological constant is exact in integral form (Heath 1977,
+    MNRAS 179, 351; Hamilton 2001, MNRAS 322, 419):
+
+        D(a) = (5/2) Omega_m E(a) integral from 0 to a of da' / (a' E(a'))^3,
+
+    with E(a) = H / H0 = sqrt(Omega_m a^-3 + Omega_Lambda). The integral is evaluated by quadrature
+    (_growth_integral).
+    """
+    present = _growing_mode(cosmo, 0.0)
+    return np.vectorize(lambda z_one: _growing_mode(cosmo, z_one) / present, otypes=[float])(z)
+
+
+def growth_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """Linear growth rate f(z) = d ln D / d ln a of flat LambdaCDM (dimensionless).
+
+    The derivative of the integral form of growth_factor (Heath 1977; Hamilton 2001):
+
+        f(a) = -(3/2) Omega_m / (Omega_m + Omega_Lambda a^3) + a^(5/2) / ((Omega_m + Omega_Lambda a^3)^(3/2) I(a)),
+
+    where the first term is d ln E / d ln a and I(a) is the integral of growth_factor. It is 1 in matter
+    domination.
+    """
+    om, ol = cosmo["omega_M_0"], cosmo["omega_lambda_0"]
+
+    def rate(z_one: float) -> float:
+        a = 1 / (1 + z_one)
+        matter = om + ol*a**3
+        return -1.5*om/matter + a**2.5 / (matter**1.5 * _growth_integral(cosmo, a))
+    return np.vectorize(rate, otypes=[float])(z)
+
+
+def background(cosmo: dict) -> Background:
+    """The forecast's background as functions of redshift: (H, r, D, f) as a Background.
+
+    H(z) [km/s/Mpc] is the closed form 100 h E(z) (hubble_ratio), and the comoving distance r(z) [Mpc] is the
+    integral of c / H by quadrature. The growth factor D(z), with D(0) = 1, and the growth rate f(z) are the
+    exact linear growth of flat LambdaCDM (growth_factor, growth_rate). The speed of light is
+    light_speed_km_s(cosmo). The cosmology must be flat LambdaCDM (check_flat_lcdm).
     """
     check_flat_lcdm(cosmo)
-    light_speed = light_speed_km_s(cosmo)
-    z = np.linspace(0, zmax, nsamples)
-    hubble_0 = 100*cosmo["h"]
-
-    # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
-    e_z = hubble_ratio(cosmo, z)
-    hubble = hubble_0 * e_z
-
-    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
-    distance = (light_speed/hubble_0) * r_c
-
-    # Integrate linear growth rate to find linear growth factor, D(z)
-    # (ln D is integrated from z = 0, so D(z=0) = 1)
-    a = 1 / (1 + z)
-    rate = growth_rate(cosmo, z)
-    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(rate, x=np.log(a))))
-    growth_factor = np.exp(ln_growth)
-
-    # Construct interpolating functions and return
-    distance_fn = scipy.interpolate.interp1d(z, distance, kind="linear", bounds_error=False)
-    hubble_fn = scipy.interpolate.interp1d(z, hubble, kind="linear", bounds_error=False)
-    growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind="linear", bounds_error=False)
-    growth_rate_fn = scipy.interpolate.interp1d(z, rate, kind="linear", bounds_error=False)
-    return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
+    return Background(functools.partial(_hubble_rate, cosmo), functools.partial(_comoving_distance, cosmo),
+                      functools.partial(growth_factor, cosmo), functools.partial(growth_rate, cosmo))
 
 
 ################################################################################
@@ -789,7 +827,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     parameters (see chime.py) and one baseline-density table, ``'n(d)'`` in
     meters (load_baseline_density) or ``'n(x)'`` in x (load_interferom_file),
     which becomes the interpolant n(x). ``cosmo_fns`` is (H, r, D, f) from
-    background_evolution_splines. ``cosmo`` and ``expt`` are copied and filled
+    background() (background_evolution_splines on the published path). ``cosmo`` and ``expt`` are copied and filled
     in at the bin center; the BAO derivative is the direct central difference
     of step ``bao_step`` [Mpc^-1] (DirectBAODerivative). ``kmax`` [Mpc^-1] is
     the largest wavenumber of the integration. Vfac [Mpc^3] is the volume
@@ -863,8 +901,59 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
 
 
 ################################################################################
-# The published code's integration grid (validation only; no forecast calls it)
+# The published code's background and integration grid (validation only; no forecast calls them)
 ################################################################################
+
+# The background of RadioFisher at commit ae723f7 and of the published CHIME pipeline: H(z) and r(z) sampled at
+# 500 redshifts from 0 to 10 and interpolated linearly, r(z) by the trapezoid rule on those samples, and the
+# growth rate f = Omega_m(z)^gamma with the growth index cosmo['gamma'] (0.55 in validation.published()), its
+# growth factor integrated by the trapezoid rule on the same samples. The forecast's background is
+# background(); this one reproduces numbers those codes produced, with the inputs of
+# rfisher.validation.published().
+
+def growth_index_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
+    """Linear growth rate f(z) = Omega_m(z)^gamma with the growth index cosmo['gamma'] (dimensionless)."""
+    omega_m_z = cosmo["omega_M_0"] * (1+z)**3 / hubble_ratio(cosmo, z)**2
+    return omega_m_z**cosmo["gamma"]
+
+
+def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int = 500) -> Background:
+    """Interpolators of the background as functions of redshift, from 0 to ``zmax``.
+
+    Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
+    comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
+    normalized to D(0) = 1, and the linear growth rate f(z) = Omega_m(z)^gamma
+    (growth_index_rate). Each is linear between ``nsamples`` equally spaced redshifts and NaN outside them. The
+    speed of light is light_speed_km_s(cosmo). The cosmology must be flat
+    LambdaCDM (check_flat_lcdm).
+    """
+    check_flat_lcdm(cosmo)
+    light_speed = light_speed_km_s(cosmo)
+    z = np.linspace(0, zmax, nsamples)
+    hubble_0 = 100*cosmo["h"]
+
+    # Sample Hubble rate H(z) and comoving dist. r(z) at discrete points
+    e_z = hubble_ratio(cosmo, z)
+    hubble = hubble_0 * e_z
+
+    r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
+    distance = (light_speed/hubble_0) * r_c
+
+    # Integrate linear growth rate to find linear growth factor, D(z)
+    # (ln D is integrated from z = 0, so D(z=0) = 1)
+    a = 1 / (1 + z)
+    rate = growth_index_rate(cosmo, z)
+    ln_growth = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(rate, x=np.log(a))))
+    growth_factor = np.exp(ln_growth)
+
+    # Construct interpolating functions and return
+    distance_fn = scipy.interpolate.interp1d(z, distance, kind="linear", bounds_error=False)
+    hubble_fn = scipy.interpolate.interp1d(z, hubble, kind="linear", bounds_error=False)
+    growth_factor_fn = scipy.interpolate.interp1d(z, growth_factor, kind="linear", bounds_error=False)
+    growth_rate_fn = scipy.interpolate.interp1d(z, rate, kind="linear", bounds_error=False)
+    return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
+
+
 
 # The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
 # at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.

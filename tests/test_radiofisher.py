@@ -191,6 +191,8 @@ def test_a_cosmology_other_than_flat_lambda_cdm_is_refused(change, message):
     with pytest.raises(ValueError, match=message):
         rf.background_evolution_splines(cosmo)
     with pytest.raises(ValueError, match=message):
+        rf.background(cosmo)
+    with pytest.raises(ValueError, match=message):
         rf.brightness_temperature(1.0, cosmo)
 
 

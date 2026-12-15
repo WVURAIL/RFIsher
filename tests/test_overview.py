@@ -10,12 +10,13 @@ NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "f
 
 # Per-bin sigma(D_V)/D_V (percent, four places), one clean year, Planck 2018: the joint calculation, all 15 bins
 # fitted together with s_NL shared (overview.forecast(overview_bins())), on the segmented quadrature with RFIsher's
-# constants, RFIsher 3.0.0 (2026-12-15). The comparator is this package's own result, not the published figure or
-# the published pipeline: the test guards the reproduction, it does not reconstruct the published numbers
-# independently. With the published inputs (validation.published()) the same bins give 1.4% to 2.3% larger
-# values on the quadrature (RFIsher 2.1.0) and 1.6% to 3.3% larger on the published code's Simpson grid (2.0.0).
-OVERVIEW_PERCENT = [0.4548, 0.4698, 0.4848, 0.5033, 0.5307, 0.5692, 0.6016, 0.6443, 0.6945, 0.7426,
-                    0.8291, 0.7625, 0.7668, 0.9139, 1.0118]
+# constants and background, RFIsher 3.0.0 (2026-12-15). The comparator is this package's own result, not the
+# published figure or the published pipeline: the test guards the reproduction, it does not reconstruct the
+# published numbers independently. With the published inputs (validation.published()) the same bins give 1.4%
+# to 2.3% larger values on the quadrature (RFIsher 2.1.0) and 1.6% to 3.3% larger on the published code's
+# Simpson grid (2.0.0).
+OVERVIEW_PERCENT = [0.4546, 0.4697, 0.4847, 0.5032, 0.5306, 0.5691, 0.6015, 0.6442, 0.6944, 0.7425,
+                    0.8290, 0.7625, 0.7668, 0.9139, 1.0118]
 
 
 def diagonal(sig_perp, sig_par, coupling=0.0):
@@ -79,12 +80,12 @@ def test_reproduces_the_overview_forecast(joint):
 def test_the_one_bin_and_joint_values_of_the_central_bin_are_different_calculations(joint):
     """Each long value belongs to its own calculation (the bin z = 1.2 to 1.3 alone with s_NL fitted in it, and the
     joint fit). The forecast agrees with itself across numpy and scipy builds to 1e-8, so each is checked to that;
-    the two differ by 4.3e-6 of the value, and both round to 0.5307%."""
+    the two differ by 4.3e-6 of the value, and both round to 0.5306%."""
     one_bin = overview.forecast([(1.2, 1.3)], workers=1)["sigma_dv"][0]
     assert joint["bins"][4]["z_min"] == 1.2 and joint["bins"][4]["z_max"] == 1.3
-    assert one_bin == pytest.approx(0.005307001835129, rel=1e-8, abs=0)
-    assert joint["sigma_dv"][4] == pytest.approx(0.005306978818943, rel=1e-8, abs=0)
-    assert round(100 * one_bin, 4) == round(100 * joint["sigma_dv"][4], 4) == 0.5307
+    assert one_bin == pytest.approx(0.005306079559749, rel=1e-8, abs=0)
+    assert joint["sigma_dv"][4] == pytest.approx(0.005306056531093, rel=1e-8, abs=0)
+    assert round(100 * one_bin, 4) == round(100 * joint["sigma_dv"][4], 4) == 0.5306
 
 
 def test_the_published_grid_gives_the_value_the_published_code_gives():
@@ -93,7 +94,7 @@ def test_the_published_grid_gives_the_value_the_published_code_gives():
     and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison
     regenerable."""
     cosmo, expt = validation.published(cosmologies.cosmology(overview.OVERVIEW_COSMOLOGY), telescopes.experiment())
-    F, names = rf.simpson_fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
+    F, names = rf.simpson_fisher(1.2, 1.3, cosmo, expt, rf.background_evolution_splines(cosmo))
     assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
 
 
