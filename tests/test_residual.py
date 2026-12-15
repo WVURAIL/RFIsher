@@ -7,14 +7,14 @@ from rfisher.radiofisher.quadrature import quadrature_segments
 
 
 def test_unit_power_is_additive_and_noise_independent():
-    k, mu = np.array([.01, .1, .5]), np.array([0, .5, 1])
+    k, mu = np.array([0.01, 0.1, 0.5]), np.array([0, 0.5, 1])
     np.testing.assert_array_equal(residual.unit_power(k, mu, [1, 10, 100], [2, 3, 4]), np.ones(3))
 
 def test_unit_power_does_not_depend_on_grid_density():
     integrals = []
     for order in (2, 4, 8):
         total = sum(np.dot(w, residual.unit_power(k, mu, 0, 0))
-                    for k, mu, w in quadrature_segments([0, .25, 1], lambda k: [0, 1], order, order))
+                    for k, mu, w in quadrature_segments([0, 0.25, 1], lambda k: [0, 1], order, order))
         integrals.append(total)
     np.testing.assert_allclose(integrals, 2 / 3, rtol=1e-14)
 
@@ -31,21 +31,21 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
     from rfisher.radiofisher import baofisher as rf
     from rfisher.radiofisher import instrument
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
-    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (.2, 1.))
-    c = {"r": 2*np.pi, "rnu": 3., "z": 0.}
-    e = {"nu_line": 1., "n(x)": interp1d([0, .3, .5, .7, 1], [1, 0, 0, 1, 1],
+    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (0.2, 1.0))
+    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
+    e = {"nu_line": 1.0, "n(x)": interp1d([0, 0.3, 0.5, 0.7, 1], [1, 0, 0, 1, 1],
                                          bounds_error=False, fill_value=1e-200)}
     # Separate numerical integrals over the two supported transverse intervals.
-    integral = sum(quad(lambda q: q*(np.sqrt(1-q*q)-.2), lo, hi)[0]
-                   for lo, hi in [(0., .3), (.5, np.sqrt(.96))])
+    integral = sum(quad(lambda q: q*(np.sqrt(1-q*q)-0.2), lo, hi)[0]
+                   for lo, hi in [(0.0, 0.3), (0.5, np.sqrt(0.96))])
     expected = c["r"]**2*c["rnu"]*integral/(2*np.pi**2)
     result = residual.normalization(c, e)
     assert result["mode_volume"] == pytest.approx(expected, rel=1e-11)
-    assert result["power_scale"]*expected == pytest.approx(55000.**2)
+    assert result["power_scale"]*expected == pytest.approx(55000.0**2)
     # Interpolating the same density more finely must not change its support.
     old=e["n(x)"]
-    knots=np.sort(np.r_[old.x, .1, .4, .6, .8])
+    knots=np.sort(np.r_[old.x, 0.1, 0.4, 0.6, 0.8])
     e["n(x)"]=interp1d(knots,old(knots),bounds_error=False,fill_value=1e-200)
     assert residual.normalization(c,e)["mode_volume"] == pytest.approx(expected, rel=1e-11)
 
@@ -56,10 +56,10 @@ def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
     from rfisher.radiofisher import baofisher as rf
     from rfisher.radiofisher import instrument
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
-    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (0., 1.))
-    c = {"r": 2*np.pi, "rnu": 3., "z": 0.}
-    e = {"nu_line": 1., "n(x)": interp1d([.2, .5], [0., 0.],
+    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (0.0, 1.0))
+    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
+    e = {"nu_line": 1.0, "n(x)": interp1d([0.2, 0.5], [0.0, 0.0],
                                          bounds_error=False, fill_value=1e-200)}
     with pytest.raises(ValueError, match="mode volume"):
         residual.normalization(c, e)
@@ -120,10 +120,10 @@ def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch
     from rfisher.radiofisher import baofisher as rf
     from rfisher.radiofisher import instrument
 
-    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.)
-    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (.2, 1.))
-    c = {"r": 2*np.pi, "rnu": 3., "z": 0.}
-    e = {"nu_line": 1., "n(x)": interp1d([0, 1], [1, 1], bounds_error=False, fill_value=1e-200)}
+    monkeypatch.setattr(rf, "Tsys_tot", lambda z, e: 55000.0)
+    monkeypatch.setattr(instrument, "mode_limits", lambda c, e: (0.2, 1.0))
+    c = {"r": 2*np.pi, "rnu": 3.0, "z": 0.0}
+    e = {"nu_line": 1.0, "n(x)": interp1d([0, 1], [1, 1], bounds_error=False, fill_value=1e-200)}
     capped = residual.normalization(c, e, k_range=(0.0, 0.5))["mode_volume"]
     # k_par > kfg = 0.2 and |k| < 0.5 (not knl = 1): int q (sqrt(0.5^2 - q^2) - 0.2) dq over 0 < q < sqrt(0.5^2 - 0.2^2)
     expected = c["r"]**2*c["rnu"]*((0.5**3 - 0.2**3)/3 - 0.2*(0.5**2 - 0.2**2)/2)/(2*np.pi**2)

@@ -122,7 +122,7 @@ class FiniteBAOModel:
         self.covariance = result.covariance
         self.scale = result.sigma
         self.linear_shift = result.bias
-        distance = result.project(np.r_[0., 0., DV_WEIGHTS, 0., 0.], ("ln_alpha_V",))
+        distance = result.project(np.r_[0.0, 0.0, DV_WEIGHTS, 0.0, 0.0], ("ln_alpha_V",))
         self.sigma_dv = float(distance.sigma[0])
         self.a_tol = self.sigma_dv / abs((2 * self.linear_shift[2] + self.linear_shift[3]) / 3)
 
