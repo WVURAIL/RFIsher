@@ -115,6 +115,7 @@ projection B in the order of names.
 | `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
 | `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
+| `frb.py` | a rough forecast of FRB dispersion measures, separate from the 21 cm forecast |
 | `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
 | `cosmologies.py` | the fiducial cosmologies (Planck 2018, cmbspa2026) and their P(k) tables |
 | `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
@@ -215,6 +216,21 @@ published = validation.published_overview()  # Planck 2018, all baselines, clean
 published["sigma_dv"]  # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
 published["sigma_fs8"]  # sigma(f sigma_8) per bin
 ```
+
+## Fast radio bursts: a rough forecast
+
+`rfisher.frb` is a starting point for an FRB expert to tune. It forecasts the angular power spectrum of burst dispersion
+measures (DM) and asks what interference costs it. Nothing in the 21 cm forecast uses it, and it has not been
+reviewed by an FRB expert.
+
+    python -m rfisher.frb
+
+Interference enters in two places: masked channels lose bursts, and interference left in the data adds scatter to
+the DMs. The assumptions are the fields of `frb.Model` and `frb.SURVEYS` (CHIME, CHORD and the published case), and the
+module's docstring lists what to check first. With the noise levels that Sharma et al. (arXiv:2509.05866) print, it
+gives their signal-to-noise ratio within 3% (17.6 against 18.07 for 10^4 bursts, 80.4 against 79.87 for 10^5). With its
+own CHIME values it falls well short of the detection reported from CHIME/FRB Catalog 2 (arXiv:2607.04106), which is
+an open question.
 
 ## What is not here, and where to find it
 
