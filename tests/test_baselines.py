@@ -36,4 +36,5 @@ def test_the_sequential_map_runs_white_to_blue():
     cmap = wvu.sequential_cmap()
     lightness = [sum(cmap(x)[:3]) for x in (0.0, 0.5, 1.0)]
     assert lightness[0] > lightness[1] > lightness[2]
-    assert cmap(0.0)[:3] == pytest.approx(to_rgb(wvu.NOT_QUITE_WHITE)) and cmap(1.0)[:3] == pytest.approx(to_rgb(wvu.BLUE))
+    assert cmap(0.0)[:3] == pytest.approx(to_rgb(wvu.NOT_QUITE_WHITE))
+    assert cmap(1.0)[:3] == pytest.approx(to_rgb(wvu.BLUE))

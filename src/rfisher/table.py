@@ -232,7 +232,8 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
     if telescope != inputs.DEFAULT_TELESCOPE:
         table["inputs"]["telescope"] = telescope
     if backend != forecast.DEFAULT_BACKEND:
-        table["inputs"]["backend"] = backend if isinstance(backend, str) else f"{backend.__module__}:{backend.__qualname__}"
+        name = backend if isinstance(backend, str) else f"{backend.__module__}:{backend.__qualname__}"
+        table["inputs"]["backend"] = name
     return table
 
 

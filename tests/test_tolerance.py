@@ -146,7 +146,8 @@ def test_a_target_does_not_depend_on_the_size_of_its_weights(scale):
 def test_the_distance_target_is_projected_unscaled():
     # the power-of-two scaling is exact: the dv target equals the D_V tolerance bit for bit
     F = synthetic({"aperp": 5e4, "apar": 2.5e4, "fs8": 3.0})
-    assert target_tolerance(F, NAMES, {"aperp": 1.0})["response"] == target_tolerance(F, NAMES, {"aperp": 4.0})["response"]
+    one, four = (target_tolerance(F, NAMES, {"aperp": scale})["response"] for scale in (1.0, 4.0))
+    assert one == four
     assert target_tolerance(F, NAMES, "dv")["response"] == tolerance(F, NAMES)["response_dv"]
 
 

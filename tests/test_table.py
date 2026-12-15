@@ -55,7 +55,7 @@ def test_a_channel_rebuilds_to_the_shipped_row(fresh19):
     # the largest change measured across builds is 3.2e-5 of a tolerance (channel 16, review of 2026-12-13,
     # RFI-05). Each response is compared to 1e-4 of the larger dilation response, three times that.
     scale = max(abs(v) for v in shipped["dilations"]["response"])
-    for fr, sh in zip(fresh["dilations"]["response"], shipped["dilations"]["response"]):
+    for fr, sh in zip(fresh["dilations"]["response"], shipped["dilations"]["response"], strict=True):
         assert abs(fr - sh) <= 1e-4 * scale
     assert abs(fresh["response_dv"] - shipped["response_dv"]) <= 1e-4 * scale
 

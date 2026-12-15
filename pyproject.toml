@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rfisher"
-version = "2.0.0"
+version = "2.1.0"
 description = "How much residual DTV power each 6 MHz channel tolerates in a 21 cm BAO forecast."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -44,3 +44,15 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+# pyflakes and pycodestyle errors (ruff's defaults), plus pycodestyle warnings and line length, isort,
+# pyupgrade, bugbear and double quotes
+extend-select = ["E", "W", "I", "UP", "B", "Q"]
+
+[tool.ruff.lint.per-file-ignores]
+# the tools pin the BLAS thread count before numpy is imported
+"tools/*.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rfisher"]

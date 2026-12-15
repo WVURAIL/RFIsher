@@ -10,12 +10,12 @@ sigma(D_V)/D_V.
 This reproduction uses every baseline in RadioFisher's as-built density,
 as the Overview forecast does. The tolerance table uses only the
 inter-cylinder baselines. On the Overview's 15 redshift bins, this
-calculation reproduces the published forecast. On 6 MHz channels, it
-provides the clean reference for the tolerance calculation.
+calculation reproduces the published forecast. On 6 MHz channels, it gives
+the clean forecast that the Overview figure draws beside it; the tolerance
+table computes its own clean error from each channel's Fisher matrix.
 
-The bins are integrated on RadioFisher's historical Simpson grid
-(radiofisher/simpson.py), on which the reproduction was recorded; the
-tolerance table uses the segmented quadrature, the standard route.
+Each bin is integrated with the segmented quadrature of the channel
+forecast (forecast.integrate), at the same orders.
 """
 import itertools
 import os
@@ -25,7 +25,8 @@ import numpy as np
 
 from . import inputs
 from .bands import NU21_MHZ, channels
-from .radiofisher import simpson
+from .forecast import K_RANGE, STEP, integrate
+from .radiofisher import baofisher
 from .radiofisher.results import summarize_fisher
 from .tolerance import DV_WEIGHTS
 
@@ -44,12 +45,19 @@ def channel_bins() -> list:
     return [(b.z_min, b.z_max) for b in channels()]
 
 
+def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
+    """One Overview bin set up for the segmented quadrature: all baselines, the clean forecast."""
+    cosmo = inputs.cosmology(cosmology)
+    expt = inputs.experiment(baselines="all")
+    c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
+                                       bao_step=STEP)
+    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]}
+
+
 def bin_fisher(task):
     """RadioFisher's clean Fisher matrix for one bin ((z_min, z_max), cosmology), as the Overview computed it."""
     (zmin, zmax), name = task
-    cosmo = inputs.cosmology(name)
-    expt = inputs.experiment(baselines="all")
-    F, names = simpson.fisher(zmin, zmax, cosmo, expt, inputs.background(cosmo))
+    F, names = integrate(prepared_bin(zmin, zmax, name))
     return F, list(names)
 
 
@@ -111,7 +119,7 @@ def reference(workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY) -
     """Both binnings in one cosmology: the Overview's 15 bins and the 6 MHz channels."""
     bands = channels()
     dtv = forecast(channel_bins(), workers, cosmology)
-    for row, b in zip(dtv["bins"], bands):
+    for row, b in zip(dtv["bins"], bands, strict=True):
         row["channel"] = b.channel
     return {"cosmology": cosmology, "overview_bins": forecast(overview_bins(), workers, cosmology),
             "channels": dtv, "method": __doc__.split("\n\n")[1].replace("\n", " ")}

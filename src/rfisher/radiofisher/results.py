@@ -1,12 +1,14 @@
 # Part of rfisher.radiofisher, derived from RadioFisher (P. Bull and P. G. Ferreira, 2013-2014) and modified
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
 """Named clean covariance and first-order bias from a Fisher matrix."""
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 
-def _names(values, label):
+def _names(values: Iterable[str], label: str) -> tuple[str, ...]:
     if isinstance(values, str):
         raise TypeError(f"{label} must be a sequence of names")
     values = tuple(values)
@@ -35,19 +37,21 @@ def _real_array(values, label):
     return array
 
 
-@dataclass
+@dataclass(frozen=True)
 class ProjectedResult:
     """Bias and covariance of derived quantities in the supplied order."""
+
     names: tuple[str, ...]
     covariance: np.ndarray
     bias: np.ndarray | None
 
     @property
-    def sigma(self):
+    def sigma(self) -> np.ndarray:
+        """Marginal standard deviation of each quantity, in the units of its parameter."""
         return np.sqrt(np.diag(self.covariance))
 
 
-@dataclass
+@dataclass(frozen=True)
 class FisherResult:
     """A fitted block, its clean covariance, and its first-order residual bias.
 
@@ -55,6 +59,7 @@ class FisherResult:
     when no residual was supplied. sigma describes statistical uncertainty,
     not uncertainty on the residual model.
     """
+
     names: tuple[str, ...]
     fisher: np.ndarray
     covariance: np.ndarray
@@ -63,10 +68,11 @@ class FisherResult:
     condition: float
 
     @property
-    def sigma(self):
+    def sigma(self) -> np.ndarray:
+        """Marginal standard deviation of each quantity, in the units of its parameter."""
         return np.sqrt(np.diag(self.covariance))
 
-    def project(self, jacobian, names):
+    def project(self, jacobian: ArrayLike, names: Iterable[str]) -> ProjectedResult:
         """Propagate covariance and bias through a caller-supplied Jacobian.
 
         Columns follow self.names; rows follow the output names. A 1-D
@@ -85,7 +91,8 @@ class FisherResult:
         return ProjectedResult(names, covariance, bias)
 
 
-def summarize_fisher(F, names, parameters, *, residual="_Pres", bias_projection=None, max_condition=1e8):
+def summarize_fisher(F: ArrayLike, names: Iterable[str], parameters: Iterable[str], *, residual: str | None = "_Pres",
+                     bias_projection: ArrayLike | None = None, max_condition: float = 1e8) -> FisherResult:
     """Return clean covariance and first-order bias for selected parameters.
 
     Omitted parameters are held fixed. Included nuisance parameters are
