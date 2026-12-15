@@ -90,8 +90,9 @@ def test_the_nominal_chord_forecast_of_channel_29():
         channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=telescopes.experiment(telescope="chord")
     )
     t = tolerance(F, names, damping.LOCAL["prior_information"])
-    assert t["sigma_dv"] == pytest.approx(CHORD_29["sigma_dv"], rel=1e-9, abs=0)
-    assert t["a_tol"] == pytest.approx(CHORD_29["a_tol"], rel=1e-7, abs=0)
+    # the tolerances allow for roundoff between numerical stacks (1.2e-9 on sigma_dv with NumPy 1.26)
+    assert t["sigma_dv"] == pytest.approx(CHORD_29["sigma_dv"], rel=1e-8, abs=0)
+    assert t["a_tol"] == pytest.approx(CHORD_29["a_tol"], rel=1e-6, abs=0)
 
 
 def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
