@@ -12,7 +12,10 @@ from rfisher.radiofisher import baofisher as rf
 
 @pytest.fixture(scope="module")
 def model():
-    p = forecast.prepare(bands.channel(14))
+    # Channel 29, the worked example. On this coarse grid channel 14's distance response is a 5:4 cancellation of the
+    # two dilations' (from 3.0.0's constants), so a_tol is large, 1e-4 of it already moves s_NL by 0.8, and 1e-2 of
+    # it drives s_NL to its bound, where the unconstrained Newton step of the last test does not apply.
+    p = forecast.prepare(bands.channel(29))
     c, e = p["cosmo"], p["expt"]
     theta = check_conventions(p)
     kval = np.linspace(0.0351, 0.2493, 39)
