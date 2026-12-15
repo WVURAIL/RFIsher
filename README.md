@@ -295,6 +295,7 @@ are folded into it).
 Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
 and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;
 `--telescope chord` adds the nominal CHORD and the dish interferometer mode.
+Dish forecasts count no baseline shorter than one dish, as in RadioFisher.
 
 The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
 CI runs `ruff format --check`); aligned tables and inline data keep their

@@ -24,6 +24,8 @@ zero to two empty bins beyond the longest baseline. It holds the fork's
 nx_CHORD.dat in meters (n(d) = n(x) / (300 m)^2) except for the baselines of
 exactly 102 m and 126 m, which lie on bin edges: rounding puts them in the
 lower bin here and in the upper bin in the fork's table (4 of 671 bins).
+The forecast starts the table at one dish diameter (radiofisher.prepare_bin),
+as RadioFisher does for dishes and the fork's release 1.2.0 does not.
 """
 
 import math

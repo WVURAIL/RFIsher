@@ -174,6 +174,22 @@ def _density_interpolant(x: np.ndarray, nx: np.ndarray, fname) -> scipy.interpol
     return scipy.interpolate.interp1d(x, nx, kind="linear", bounds_error=False, fill_value=1 / INF_NOISE)
 
 
+def _cut_below(density: scipy.interpolate.interp1d, shortest: float) -> scipy.interpolate.interp1d:
+    """The interpolant n(x) without its part below x = ``shortest``, the dish diameter in x.
+
+    Two dishes cannot be closer than one diameter, so RadioFisher sets n(u) to zero below u = D / lambda for
+    dishes. Interpolating a binned table would otherwise spread its first baselines below that. The cut is a
+    knot, so the quadrature breaks there.
+    """
+    x, nx = density.x, density.y
+    if shortest <= x[0]:
+        return density
+    if shortest >= x[-1]:
+        raise ValueError("the baseline-density table has no baseline longer than the dish diameter")
+    keep = x > shortest
+    return _density_interpolant(np.r_[shortest, x[keep]], np.r_[density(shortest), nx[keep]], "the cut table")
+
+
 def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d:
     """Load a baseline-density table in x, RadioFisher's format, and return n(x)'s linear interpolant.
 
@@ -956,6 +972,8 @@ def prepare_bin(
         expt["n(x)"] = load_baseline_density(expt["n(d)"], light_speed_km_s(cosmo))
     else:
         expt["n(x)"] = load_interferom_file(expt["n(x)"])
+    if expt.get("mode") == "idish":
+        expt["n(x)"] = _cut_below(expt["n(x)"], expt["Ddish"] / meters_per_x(light_speed_km_s(cosmo)))
 
     # Bin-center values
     cosmo["bHI"] = hi_bias(z)
