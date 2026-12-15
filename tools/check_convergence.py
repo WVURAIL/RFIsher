@@ -45,6 +45,7 @@ import scipy.integrate
 
 from rfisher import bands, cosmologies, forecast, overview, read_table, telescopes
 from rfisher import radiofisher as rf
+from rfisher.bands import RedshiftBin
 from rfisher.tolerance import tolerance
 
 CHANNELS = (14, 21, 29, 36, 37)
@@ -76,7 +77,9 @@ def tasks():
 def prepared(case):
     kind, label = case
     if kind == "overview":
-        return overview.prepared_bin(*overview.overview_bins()[label])
+        return forecast.prepare_named(RedshiftBin(*overview.overview_bins()[label]),
+                                      cosmology=overview.OVERVIEW_COSMOLOGY, baselines=overview.OVERVIEW_BASELINES,
+                                      template=None)
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
 

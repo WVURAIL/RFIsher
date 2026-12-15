@@ -14,7 +14,8 @@ def test_the_power_spectrum_tables_belong_to_their_cosmologies():
 
 
 def test_a_different_cosmology_is_refused(monkeypatch):
-    monkeypatch.setattr(cosmologies, "CMBSPA2026", dict(cosmologies.CMBSPA2026, h=0.70))
+    changed = cosmologies._from_physical(dict(cosmologies.CMBSPA2026, h=0.70))
+    monkeypatch.setitem(cosmologies.FIDUCIALS, "cmbspa2026", changed)
     with pytest.raises(ValueError, match="not built for this cosmology"):
         cosmologies.cosmology()
 

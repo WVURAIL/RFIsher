@@ -6,7 +6,7 @@ from rfisher import figures, forecast, overview, table
 from rfisher.cli import main
 
 
-def fake_forecast(bins, workers=None, cosmology=overview.OVERVIEW_COSMOLOGY):
+def fake_forecast(bins, workers=None, cosmology=overview.OVERVIEW_COSMOLOGY, telescope=overview.OVERVIEW_TELESCOPE):
     """overview.forecast's output shape, without the forecast."""
     return {"sigma_dv": [0.01] * len(bins), "sigma_fs8": [0.02] * len(bins), "cosmology": cosmology,
             "bins": [{"z_min": lo, "z_max": hi, "z_center": 0.5 * (lo + hi)} for lo, hi in bins]}

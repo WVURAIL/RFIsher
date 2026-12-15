@@ -280,7 +280,13 @@ def check_flat_lcdm(cosmo: dict) -> None:
 
 
 def hubble_ratio(cosmo: dict, z: ArrayLike) -> np.ndarray:
-    """Dimensionless Hubble rate E(z) = H(z) / H0 of flat LambdaCDM."""
+    """Dimensionless Hubble rate E(z) = H(z) / H0 of flat LambdaCDM: matter and Lambda only.
+
+    Radiation is left out, as in RadioFisher and the CHIME Overview forecast. With Omega_r h^2 = 4.18e-5
+    (photons at T_CMB = 2.7255 K, Fixsen 2009, plus N_eff = 3.046 massless neutrinos, Omega_r = Omega_gamma
+    (1 + 0.2271 N_eff), Komatsu et al. 2011, ApJS 192, 18), E(z) would be higher by about 1.9e-4 at 800 MHz and
+    5.0e-4 at 400 MHz (tests/test_background.py).
+    """
     a = 1 / (1 + z)
     return np.sqrt(cosmo["omega_M_0"] * a**(-3) + cosmo["omega_lambda_0"])
 
@@ -366,7 +372,9 @@ def background(cosmo: dict) -> Background:
     H(z) [km/s/Mpc] is the closed form 100 h E(z) (hubble_ratio), and the comoving distance r(z) [Mpc] is the
     integral of c / H by quadrature. The growth factor D(z), with D(0) = 1, and the growth rate f(z) are the
     exact linear growth of flat LambdaCDM (growth_factor, growth_rate). The speed of light is
-    light_speed_km_s(cosmo). The cosmology must be flat LambdaCDM (check_flat_lcdm).
+    light_speed_km_s(cosmo). The cosmology must be flat LambdaCDM (check_flat_lcdm). The background holds matter
+    and Lambda only: radiation is left out, as in RadioFisher and the CHIME Overview forecast, which leaves E(z)
+    low by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz (hubble_ratio).
     """
     check_flat_lcdm(cosmo)
     return Background(functools.partial(_hubble_rate, cosmo), functools.partial(_comoving_distance, cosmo),

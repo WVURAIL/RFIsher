@@ -1,6 +1,7 @@
 """The forecast's background (radiofisher.background) against independent solutions."""
 import numpy as np
 import pytest
+from scipy import constants
 from scipy.integrate import solve_ivp
 from scipy.special import hyp2f1
 
@@ -52,3 +53,19 @@ def test_the_growth_solves_the_growth_equation(cosmo):
 def test_only_the_published_inputs_carry_a_growth_index(cosmo):
     assert "gamma" not in cosmo
     assert validation.published(cosmo, {})[0]["gamma"] == validation.PUBLISHED_GROWTH_INDEX == 0.55
+
+
+def test_leaving_out_radiation_moves_e_by_less_than_6e_4_across_the_band(cosmo):
+    # Omega_r h^2: blackbody photons at T_CMB = 2.7255 K (Fixsen 2009) and N_eff = 3.046 massless neutrinos,
+    # Omega_r = Omega_gamma (1 + 7/8 (4/11)^(4/3) N_eff) (Komatsu et al. 2011, ApJS 192, 18)
+    photon_energy = np.pi**2 / 15 * (constants.k * 2.7255) ** 4 / (constants.hbar * constants.c) ** 3
+    hubble_100 = 100 * constants.kilo / (constants.parsec * constants.mega)
+    omega_gamma_h2 = photon_energy / constants.c**2 / (3 * hubble_100**2 / (8 * np.pi * constants.G))
+    omega_r_h2 = omega_gamma_h2 * (1 + 7 / 8 * (4 / 11) ** (4 / 3) * 3.046)
+    assert omega_r_h2 == pytest.approx(4.18e-5, rel=1e-3)
+    z = rf.NU21_MHZ / np.linspace(400.0, 800.0, 401) - 1
+    e_z = rf.hubble_ratio(cosmo, z)
+    shift = np.sqrt(e_z**2 + omega_r_h2 / cosmo["h"] ** 2 * (1 + z) ** 4) / e_z - 1
+    assert shift.max() < 6e-4
+    assert shift[-1] == pytest.approx(1.9e-4, abs=0.05e-4)   # 800 MHz
+    assert shift[0] == pytest.approx(5.0e-4, abs=0.1e-4)     # 400 MHz
