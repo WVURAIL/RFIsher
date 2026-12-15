@@ -940,7 +940,7 @@ def simpson_fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns:
            kmax: float = 1.0) -> tuple[np.ndarray, list[str]]:
     """Fisher matrix for one redshift bin [zmin, zmax] on the Simpson grid.
 
-    The arguments are those of baofisher.prepare_bin, with the k range of the
+    The arguments are those of prepare_bin, with the k range of the
     grid [Mpc^-1].
 
     Returns (F, paramnames).

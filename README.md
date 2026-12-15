@@ -40,7 +40,7 @@ The last printed digits of the table depend on the smooth and oscillatory parts 
 P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
 the near-cancelling channels 16 and 21. The fitted parts of record are shipped
 (`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
-`inputs.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
+`cosmologies.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
 so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
 moved to CODATA 2022); the table's provenance records the SciPy version. The P(k) tables cover flat LambdaCDM only
 (w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
@@ -108,63 +108,76 @@ name; a lambda or nested function is refused when there is more than one worker.
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
 
-## Telescopes
+## Layout
 
-`--telescope` selects chime, the only telescope shipped. A telescope is plain
-data: a dict of the keys `rfisher/radiofisher/chime.py` lists (geometry,
-T_sys(z), survey band, area, channel width and the baseline-density file,
-`'n(d)'` in meters or `'n(x)'`). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
-another telescope is one more entry in both. Only CHIME has an inter-cylinder
-selection; another telescope uses its baseline-density file as given. The survey damping
-prior uses CHIME's Overview bins, so another telescope needs `--damping local`
-(each channel fits its own s_NL).
+| Module | What it holds |
+|---|---|
+| `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
+| `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
+| `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
+| `telescopes/` | the telescope registry (`EXPERIMENTS`, `experiment()`), `chime.py` (CHIME's values from the Overview) and `baselines.py` (the baseline-density builder) |
+| `cosmologies.py` | the fiducial cosmologies (Planck 2018, cmbspa2026) and their P(k) tables |
+| `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
+| `residual.py`, `tolerance.py`, `damping.py`, `table.py` | the template, the tolerance solve, the shared damping and the channel table |
+| `data/` | every packaged table |
+
+## Adding a telescope, a cosmology or an interferer
+
+- A telescope is plain data: a module in `telescopes/` with a dict of the keys `telescopes/chime.py` lists
+  (geometry, T_sys(z), band, area, channel width and the baseline-density file, `'n(d)'` in meters or
+  `'n(x)'`), its baseline table in `data/` (built with `telescopes.baselines.build`), and one entry in
+  `telescopes.TELESCOPES` and `telescopes.EXPERIMENTS`. `--telescope` selects it; chime is the only one
+  shipped. Only CHIME has an inter-cylinder selection; another telescope uses its baseline-density file as
+  given. The survey damping prior uses CHIME's Overview bins (`telescopes.SURVEY_Z_EDGES`), so another
+  telescope needs `--damping local` (each channel fits its own s_NL).
+- A cosmology is a parameter set in `cosmologies.py` with its P(k) table in `data/`. The model is flat
+  LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
+- An interferer is a template function f(k, mu, cn, cs), added to `residual.TEMPLATES` or given as
+  `--template package.module:function` (see above).
 
 The nonlinear module is a focused local BAO-model validation helper, separate
 from table generation. See docs/PAPER_CODE_MAP.md.
 
-## The forecast backend and its licence
+## Credits and licences
 
-The BAO Fisher forecast is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
+The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
-cut to the CHIME path in the WVURAIL fork (release 1.2.0, be8c93b) and kept
-in the subpackage `src/rfisher/radiofisher` with its tests in
-`tests/radiofisher`. Only the code RFIsher and its studies call was moved; the
-nominal arrays, the dish mode, the plotting helpers and the table writers of
-the fork were left out. Philip Bull and Pedro G. Ferreira wrote RadioFisher
-(2013 to 2014); Simon Foreman wrote the CHIME configuration; E. Castorina
-computed the HI bias table. Cite Bull et al. (2015) if you use the forecast.
+in `src/rfisher/radiofisher.py`. Philip Bull and Pedro G. Ferreira wrote
+RadioFisher (2013 to 2014); Simon Foreman wrote the CHIME configuration of the
+CHIME Overview forecast (CHIME Collaboration 2022); E. Castorina computed the
+HI bias table. Cite Bull et al. (2015) if you use the forecast.
+
+`src/rfisher/radiofisher.py` and `src/rfisher/data/nx_CHIME_800.dat` are under
+the Academic Free License 3.0 (`LICENSE-AFL-3.0`). Everything else in RFIsher
+is under the MIT licence (`LICENSE`). `NOTICE` lists the credits and the
+modifications.
 
 The forecast uses the SI speed of light (`scipy.constants.c`), the measured
 21 cm frequency 1420.405751768 MHz (Hellwig et al. 1970), a brightness
 prefactor computed from constants and the 21 cm emission rate of Gould (1994),
 CHIME's channel width 400 MHz / 1024 and a Julian year. The baseline densities
 are tables in meters (`nd_CHIME_inter.dat`, `nd_CHIME_all.dat`, built from the
-array layout by `rfisher.baselines`), which the forecast converts to
+array layout by `rfisher.telescopes.baselines`), which the forecast converts to
 x = u / nu with its own speed of light.
-
-Licences: `src/rfisher/radiofisher` and `tests/radiofisher` are under the
-Academic Free License 3.0 (`src/rfisher/radiofisher/LICENSE`, with the credits
-and the changes in `src/rfisher/radiofisher/NOTICE`). Everything else in
-RFIsher is under the MIT licence (`LICENSE`).
 
 Every forecast, the CHIME Overview reproduction (`rfisher overview`)
 included, integrates over (k, mu) with the segmented Gauss-Legendre
-quadrature (`radiofisher/quadrature.py`), which puts a segment boundary at
+quadrature (`forecast.py`), which puts a segment boundary at
 every sharp edge of the integrand (mode cuts, baseline knots, BAO template
 knots). The Simpson grid of the published RadioFisher code is kept only as a
-validation reference (`radiofisher/reference_grid.py`, not a forecast route):
+validation reference (the last section of `radiofisher.py`, not a forecast route):
 the tests compare it, and the integrands, with the numbers of the full code at
-commit ae723f7 (`tests/radiofisher/data/reference_ae723f7.json`). No command
+commit ae723f7 (`tests/data/reference_ae723f7.json`). No command
 reaches it. Those codes used other inputs (c = 300000 km/s, 1420.406 MHz,
 188 mK, 0.390 MHz, a 365-day year and RadioFisher's baseline table in x);
-`reference_grid.published()` applies them, and they appear nowhere else. To
+`validation.published()` applies them, and they appear nowhere else. To
 repeat the Overview's 15 bins on the published grid with those inputs, for a
 comparison with the published CHIME pipeline:
 
 ```python
-from rfisher.radiofisher import reference_grid
+from rfisher import validation
 
-published = reference_grid.published_overview()  # Planck 2018, all baselines, clean, published inputs
+published = validation.published_overview()  # Planck 2018, all baselines, clean, published inputs
 published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
 published["sigma_fs8"]   # sigma(f sigma_8) per bin
 ```
@@ -173,14 +186,14 @@ published["sigma_fs8"]   # sigma(f sigma_8) per bin
 
 The backend keeps only what the CHIME forecast uses, plus the options another
 telescope would set in its experiment dict (receiver polarizations `npol`,
-beams `Nbeam`, aperture efficiency `effic`, foreground-cut factor `kfg_fac`,
-curved and w0-wa backgrounds). The rest of the RadioFisher lineage is
-elsewhere:
+beams `Nbeam`, aperture efficiency `effic`, foreground-cut factor `kfg_fac`).
+The rest of the RadioFisher lineage is elsewhere:
 
 - The original RadioFisher, about 33,000 lines of Python: the other
-  experiments, galaxy surveys and CMB priors, the full parameter set, the
-  switches for the RSD, volume and other dilation derivatives (`use`), the
-  foreground residual `epsilon_fg`, and the plotting scripts.
+  experiments, galaxy surveys and CMB priors, the full parameter set, curved
+  and w0-wa backgrounds, the switches for the RSD, volume and other dilation
+  derivatives (`use`), the foreground residual `epsilon_fg`, and the plotting
+  scripts.
   `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
 - The WVURAIL fork this backend was cut from, archived: nominal inputs for
   CHORD, HIRAX and the CHIME/FRB outriggers (`arrays.py`), the dish
@@ -205,10 +218,25 @@ that uses it. The baseline tables are in meters on the same bins as before
 CHIME's all-baseline table), converted to x with the forecast's speed of
 light; experiments give `'n(d)'` (meters) or `'n(x)'` (x). The single-valued
 switches `use` and `epsilon_fg` are removed. The published inputs live only in
-`reference_grid.published()`, and with them the ae723f7 fixture and the
+`validation.published()`, and with them the ae723f7 fixture and the
 published-grid Overview are unchanged bit for bit.
 
-Also in 3.0.0: Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
+Also in 3.0.0, a new layout with every forecast number unchanged bit for bit
+(`tools/compare_backend.py`): the derived model is one AFL-3.0 file,
+`rfisher/radiofisher.py` (the subpackage `rfisher/radiofisher/` is gone), with
+`LICENSE-AFL-3.0` and `NOTICE` at the root; the segmented quadrature is in
+`forecast.py`, the backend seam in `results.py`, the telescopes in
+`rfisher.telescopes`, the cosmologies in `cosmologies.py` (was `inputs.py`)
+and the published inputs and the adaptive check in `validation.py`. All data
+files are in `rfisher/data`. The backend functions have PEP 8 names
+(`noise_power`, `signal_power`, `hubble_ratio`, `brightness_temperature`,
+`system_temperature`, `hi_density`, `hi_bias`, `growth_rate`, `simpson_fisher`,
+`simpson_grids`; `validation.adaptive_fisher`), with no aliases for the old
+ones; dictionary keys are unchanged. The background and T_b are flat LambdaCDM
+only (`check_flat_lcdm` refuses curvature and w0-wa, as the P(k) tables do).
+`damping.with_prior` is removed; use `tolerance.with_damping_prior`.
+
+Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
 are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel
 gives wrong results in five forecast tests on AVX-512 runners (up to 0.33% in
 sigma(D_V)).

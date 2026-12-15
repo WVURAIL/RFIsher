@@ -1,41 +1,45 @@
-This directory (src/rfisher/radiofisher) and the tests in tests/radiofisher are
-derived from RadioFisher and are licensed under the Academic Free License
-version 3.0 (LICENSE in this directory). The rest of RFIsher is under the MIT
-licence (LICENSE at the top of the repository).
+RFIsher is under the MIT licence (LICENSE), except for these two files, which
+are derived from RadioFisher and are under the Academic Free License version
+3.0 (LICENSE-AFL-3.0):
 
-RadioFisher was written by Philip Bull and Pedro G. Ferreira (2013 to 2014).
-Simon Foreman wrote the CHIME configuration for the CHIME Overview (chime.py,
-from his chime-update branch of RadioFisher, chime2021/experiments_CHIME.py).
-The HI bias table in castorina.py was computed by E. Castorina for the
-PUMANoise code. If you use this code, cite Bull, Ferreira, Patel & Santos
-(2015), "Late-time cosmology with 21cm intensity mapping experiments",
-ApJ 803, 21, doi:10.1088/0004-637X/803/1/21.
+  src/rfisher/radiofisher.py      the BAO Fisher model (it carries the line
+                                  SPDX-License-Identifier: AFL-3.0)
+  src/rfisher/data/nx_CHIME_800.dat
+                                  the CHIME baseline density of the published
+                                  CHIME Overview forecast
 
-Modifications: cut to the CHIME forecast path in 2026 in the WVURAIL fork
-(https://github.com/WVURAIL/RadioFisher, release 1.2.0, commit be8c93b), then
-moved into RFIsher by Dylan Gormley in 2026, keeping only the code RFIsher and
-its studies call. The nominal arrays, the plotting and table-writing tools, the
-dish interferometer mode and the grid BAO derivative outside the Simpson route
-were left out; the Simpson-grid forecast moved to simpson.py. In RFIsher 2.1.0
-the Simpson-grid route was removed as a forecast route: the CHIME Overview
-reproduction runs on the segmented quadrature, and the Simpson grid stays only
-as a validation reference (reference_grid.py) for comparisons with the full
-code at ae723f7 and the published CHIME pipeline. Also in 2.1.0 the backend was
-brought to current Python (PEP 8 names and layout, type hints, constants from
-scipy.constants and math), and the unread pivot k_piv and the unread
-shot-noise column of the Castorina bias table were removed, with every output
-unchanged bit for bit. In RFIsher 3.0.0 the forecast took the SI speed of
-light, the measured 21 cm frequency, a brightness prefactor computed from
-constants, CHIME's exact channel width and a Julian year in place of
-RadioFisher's rounded values (which only the validation module keeps); the
-baseline tables were converted to meters; units.py and the single-valued
-switches use and epsilon_fg were removed.
+Every other file, including the tests and the test fixtures, is MIT. A source
+file without an SPDX line is MIT.
+
+Credits. RadioFisher was written by Philip Bull and Pedro G. Ferreira (2013 to
+2014). Simon Foreman wrote the CHIME configuration of the CHIME Overview
+forecast (his chime-update branch of RadioFisher, chime2021/experiments_CHIME.py):
+the system temperature, HI density and HI bias options and the baseline density
+nx_CHIME_800.dat. The HI bias table was computed by E. Castorina for the
+PUMANoise code (Castorina & Villaescusa-Navarro 2017). If you use this code,
+cite Bull, Ferreira, Patel & Santos (2015), "Late-time cosmology with 21cm
+intensity mapping experiments", ApJ 803, 21, doi:10.1088/0004-637X/803/1/21,
+and the CHIME Overview (CHIME Collaboration 2022, ApJS 261, 29), whose inputs
+and survey bins RFIsher uses.
+
+Modifications (Dylan Gormley, 2026). radiofisher.py keeps one path of
+RadioFisher: one redshift bin of a flat LambdaCDM cosmology, the Kaiser
+redshift-space HI signal, the cylinder interferometer noise and the BAO-shift
+dilations, with a direct BAO derivative and a hook (expt['P_res']) for a power
+that is not part of the model. The functions have PEP 8 names and type hints,
+the constants come from scipy.constants, and the model's values are computed
+from them (the SI speed of light, the measured 21 cm frequency, a brightness
+prefactor from constants); the published code's rounded values are kept only
+in rfisher.validation. The Simpson integration grid of the published code is
+the module's last section and serves only as a validation reference. The
+baseline densities are read in meters. The CHIME and Planck 2018 values are
+RFIsher's own (src/rfisher/telescopes/chime.py and src/rfisher/cosmologies.py,
+from the CHIME Overview).
 
 What is not here: the original RadioFisher (philbull/RadioFisher, last commit
-fe25f96 of 2020-11-24, about 33,000 lines: the other experiments, galaxy
-surveys, CMB priors, the full parameter set and the plotting scripts); the
-nominal arrays for CHORD, HIRAX and the CHIME/FRB outriggers, the dish
-interferometer mode and the grid BAO derivative (WVURAIL/RadioFisher, tag
-v1.2.0, archived); and the published CHIME Overview pipeline
-(sjforeman/RadioFisher, branch chime-update, 99a80dd; branch chord-update,
-4a75e22, is an earlier state of it).
+fe25f96 of 2020-11-24: the other experiments, galaxy surveys, CMB priors, the
+full parameter set and the plotting scripts); the nominal arrays for CHORD,
+HIRAX and the CHIME/FRB outriggers, the dish interferometer mode and the grid
+BAO derivative (WVURAIL/RadioFisher, tag v1.2.0, archived); and the published
+CHIME Overview pipeline (sjforeman/RadioFisher, branch chime-update, 99a80dd;
+branch chord-update, 4a75e22, is an earlier state of it).

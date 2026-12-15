@@ -8,9 +8,8 @@ finite-amplitude checks are covered by `tests/test_nonlinear.py`.
 
 `compare_backend.py` computes every forecast output (the 24-channel table, the joint forecast over the
 Overview's 15 bins, the Overview reproduction, the fitted spectra, the direct covariances and the ae723f7
-fixture bins) and compares two runs leaf by leaf with `float.hex`. It was used to show that RFIsher 2.0.0
-reproduces RFIsher 1.2.0 with the separate RadioFisher 1.2.0 package bit for bit; the module text gives the
-commands.
+fixture bins) on one checkout and compares two runs leaf by leaf with `float.hex`, to show that a change
+of structure leaves every number the same bit for bit; the module text gives the commands.
 
 # Integration accuracy
 
