@@ -279,7 +279,11 @@ f = Omega_m(z)^0.55. Against the table with the accurate constants, a_tol moves 
 (channel 16) and sigma(D_V)/D_V by -0.013% to -0.028%; the sign changes of
 the response stay at channels 16.09, 21.15 and 29.44. The published
 background (`radiofisher.background_evolution_splines`, with the growth
-index 0.55 of `validation.published()`) serves the published path only.
+index 0.55 of `validation.published()`) serves the published path only. The
+background holds matter and Lambda only: radiation is left out, as in
+RadioFisher and the CHIME Overview forecast. With Omega_r h^2 = 4.18e-5
+(photons at T_CMB = 2.7255 K plus N_eff = 3.046 massless neutrinos), E(z)
+would be higher by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz.
 
 Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
 are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel
