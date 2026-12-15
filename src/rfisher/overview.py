@@ -20,7 +20,7 @@ Each bin is the forecast a user makes with three choices
 cosmology ("planck2018") and the interferer (none: the clean forecast). It
 is set up and integrated as a channel of the table is, with the segmented
 quadrature at the same orders. What is the Overview's own is here: its bins
-(the telescope's survey bins, telescopes.SURVEY_Z_EDGES), which parameters
+(the telescope's survey bins, telescopes.survey_z_edges), which parameters
 vary per bin and which are shared, and the combination into
 sigma(D_V)/D_V. Another telescope with survey bins, or another cosmology,
 is a different name.
@@ -46,7 +46,7 @@ SHARED = ("s_NL",)
 
 
 def overview_bins(telescope: str = OVERVIEW_TELESCOPE) -> list:
-    """The telescope's survey bins (telescopes.SURVEY_Z_EDGES) as (z_min, z_max); for CHIME the Overview's 15."""
+    """The telescope's survey bins (telescopes.survey_z_edges) as (z_min, z_max); for CHIME the Overview's 15."""
     return list(itertools.pairwise(telescopes.survey_z_edges(telescope)))
 
 

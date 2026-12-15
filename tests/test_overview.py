@@ -142,13 +142,12 @@ def test_a_registered_telescope_and_cosmology_flow_through_the_same_call(monkeyp
     import copy
 
     edges = (1.2, 1.3, 1.4)
-    monkeypatch.setitem(telescopes.TELESCOPES, "dummy", "a copy of CHIME")
-    monkeypatch.setitem(telescopes.EXPERIMENTS, "dummy", copy.deepcopy(telescopes.EXPERIMENTS["chime"]))
-    monkeypatch.setitem(telescopes.SURVEY_Z_EDGES, "dummy", edges)
-    hot = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), **{"Tsys_tot(z)": lambda z: 110e3})
-    monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at twice the system temperature")
-    monkeypatch.setitem(telescopes.EXPERIMENTS, "hot", hot)
-    monkeypatch.setitem(telescopes.SURVEY_Z_EDGES, "hot", edges)
+    original = telescopes.TELESCOPES["chime"]
+    dummy_entry = original._replace(description="a copy of CHIME", survey_z_edges=edges)
+    hot = dict(copy.deepcopy(original.experiment), **{"Tsys_tot(z)": lambda z: 110e3})
+    hot_entry = telescopes.Telescope("CHIME at twice the system temperature", hot, original.baselines, edges)
+    monkeypatch.setitem(telescopes.TELESCOPES, "dummy", dummy_entry)  # each telescope is one entry
+    monkeypatch.setitem(telescopes.TELESCOPES, "hot", hot_entry)
     planck = cosmologies.entry("planck2018")
     entry = cosmologies.Cosmology(
         "a copy of Planck 2018", planck.parameters, str(cosmologies.pk_table_path("planck2018"))
@@ -163,7 +162,8 @@ def test_a_registered_telescope_and_cosmology_flow_through_the_same_call(monkeyp
 
 
 def test_a_telescope_without_survey_bins_is_refused(monkeypatch):
-    monkeypatch.setitem(telescopes.TELESCOPES, "bare", "a telescope without survey bins")
+    bare = telescopes.TELESCOPES["chime"]._replace(description="a telescope without survey bins", survey_z_edges=None)
+    monkeypatch.setitem(telescopes.TELESCOPES, "bare", bare)
     with pytest.raises(ValueError, match="'bare' has no survey bins"):
         overview.overview_bins("bare")
     with pytest.raises(ValueError, match="unknown telescope"):

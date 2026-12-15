@@ -195,7 +195,7 @@ def check_request(
     telescopes.describe(telescope)
     if isinstance(backend, str) and backend not in forecast.BACKENDS:
         raise ValueError(f"unknown backend {backend!r}; choose one of {sorted(forecast.BACKENDS)}")
-    if telescope not in telescopes.SURVEY_Z_EDGES and damping == "survey":
+    if telescopes.entry(telescope).survey_z_edges is None and damping == "survey":
         raise ValueError(f"the survey damping uses CHIME's Overview bins; give damping='local' for {telescope}")
     if backend == forecast.DEFAULT_BACKEND:
         expt = telescopes.experiment(telescope=telescope)

@@ -18,7 +18,7 @@ def main(argv=None):
     t.add_argument("--bands", type=Path, help="band CSV with channel, low_mhz, high_mhz (default: the DTV channels)")
     t.add_argument("--template", help="residual template: flat or package.module:function (default: flat)")
     t.add_argument("--target", help="also give the tolerance on dv, aperp, apar or fs8")
-    t.add_argument("--telescope", default="chime", help="telescope (default: chime)")
+    t.add_argument("--telescope", default="chime", help="telescope: chime or chord (default: chime)")
     t.add_argument("--backend", default="radiofisher", help="Fisher backend (default: radiofisher)")
     t.add_argument(
         "--damping",

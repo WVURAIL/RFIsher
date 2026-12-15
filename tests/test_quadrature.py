@@ -25,7 +25,7 @@ def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual, with the inputs
     of the review's independent values (2026-12-13): the published codes' constants and year
     (validation.published)."""
-    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
+    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.inputs("chime"))
     del expt["n(x)"]
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(pk_table_path("planck2018")))
     expt = dict(expt, P_res=unit_power, **{"n(d)": str(telescopes.chime.inter_file())})

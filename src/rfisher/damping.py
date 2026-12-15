@@ -98,14 +98,14 @@ def survey_information(
 ) -> dict:
     """The survey's information on s_NL, from each bin's marginal information.
 
-    The bins are ``edges``, by default the telescope's survey bins (telescopes.SURVEY_Z_EDGES).
+    The bins are ``edges``, by default the telescope's survey bins (telescopes.survey_z_edges).
     """
-    if telescope not in telescopes.SURVEY_Z_EDGES:
+    if telescopes.entry(telescope).survey_z_edges is None:
         raise ValueError(
             "the survey prior uses CHIME's Overview bins; give damping='local' "
             "or a prior information for another telescope"
         )
-    edges = telescopes.SURVEY_Z_EDGES[telescope] if edges is None else edges
+    edges = telescopes.survey_z_edges(telescope) if edges is None else edges
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
     bins = []
     for band in survey_bands(edges):

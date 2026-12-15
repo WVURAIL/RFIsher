@@ -10,7 +10,7 @@ License version 3.0 (LICENSE-AFL-3.0); NOTICE lists the credits and the
 modifications. This file is the only AFL-3.0 code in RFIsher.
 
 One path of RadioFisher is kept: one redshift bin, the Kaiser redshift-space
-signal, the cylinder interferometer noise, and the BAO-shift dilations. One
+signal, the cylinder or dish interferometer noise, and the BAO-shift dilations. One
 hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
@@ -172,6 +172,22 @@ def _density_interpolant(x: np.ndarray, nx: np.ndarray, fname) -> scipy.interpol
             "increasing knots and finite, nonnegative densities"
         )
     return scipy.interpolate.interp1d(x, nx, kind="linear", bounds_error=False, fill_value=1 / INF_NOISE)
+
+
+def _cut_below(density: scipy.interpolate.interp1d, shortest: float) -> scipy.interpolate.interp1d:
+    """The interpolant n(x) without its part below x = ``shortest``, the dish diameter in x.
+
+    Two dishes cannot be closer than one diameter, so RadioFisher sets n(u) to zero below u = D / lambda for
+    dishes. Interpolating a binned table would otherwise spread its first baselines below that. The cut is a
+    knot, so the quadrature breaks there.
+    """
+    x, nx = density.x, density.y
+    if shortest <= x[0]:
+        return density
+    if shortest >= x[-1]:
+        raise ValueError("the baseline-density table has no baseline longer than the dish diameter")
+    keep = x > shortest
+    return _density_interpolant(np.r_[shortest, x[keep]], np.r_[density(shortest), nx[keep]], "the cut table")
 
 
 def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d:
@@ -611,19 +627,23 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * constants.kilo / constants.mega
 
 
-MODES = ("icyl",)  # the cylinder interferometer (the CHORD pull request adds the dish array)
+MODES = ("icyl", "idish")  # the cylinder and the dish interferometer
 
 
 def collecting_area_m2(expt: dict) -> float:
-    """Effective collecting area per receiver, in square meters."""
+    """Effective collecting area per receiver, in square meters: a share of the cylinders, or one dish."""
+    if expt["mode"] == "idish":
+        return expt.get("effic", 0.7) * 0.25 * np.pi * expt["Ddish"] ** 2
     return expt.get("effic", 0.7) * expt["Ncyl"] * expt["cyl_area"] / expt["Ndish"]
 
 
 def beam_width(wavelength: ArrayLike, expt: dict) -> np.ndarray:
     """Square root of the field of view in steradians.
 
-    A cylinder sees about 90 deg x lambda/D (Bull et al. 2015).
+    A cylinder sees about 90 deg x lambda/D, and a dish about (lambda/D)^2 (Bull et al. 2015).
     """
+    if expt["mode"] == "idish":
+        return wavelength / expt["Ddish"]
     return np.sqrt(0.5 * np.pi * wavelength / expt["Ddish"])
 
 
@@ -673,7 +693,7 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
 
 
 def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
-    """Thermal noise power C_N of a cylinder interferometer [mK^2].
+    """Thermal noise power C_N of a cylinder or dish interferometer [mK^2].
 
     Modes with |k_par| below the foreground cut k_fg or |k| above the
     nonlinear scale k_NL are set to infinite noise (INF_NOISE).
@@ -952,6 +972,8 @@ def prepare_bin(
         expt["n(x)"] = load_baseline_density(expt["n(d)"], light_speed_km_s(cosmo))
     else:
         expt["n(x)"] = load_interferom_file(expt["n(x)"])
+    if expt.get("mode") == "idish":
+        expt["n(x)"] = _cut_below(expt["n(x)"], expt["Ddish"] / meters_per_x(light_speed_km_s(cosmo)))
 
     # Bin-center values
     cosmo["bHI"] = hi_bias(z)

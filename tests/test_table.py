@@ -163,9 +163,8 @@ def test_another_telescope_is_one_more_description(monkeypatch):
     from rfisher.telescopes import chime
 
     # CHIME at twice the system temperature
-    hot = dict(telescopes.EXPERIMENTS["chime"], **{"Tsys_tot(z)": lambda z: 110e3})
-    monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at 110 K")
-    monkeypatch.setitem(telescopes.EXPERIMENTS, "hot", hot)
+    hot = dict(chime.CHIME, **{"Tsys_tot(z)": lambda z: 110e3})
+    monkeypatch.setitem(telescopes.TELESCOPES, "hot", telescopes.Telescope("CHIME at 110 K", hot, {"all": hot["n(d)"]}))
     r = row(channel(19), telescope="hot", damping="local")
     assert r["sigma_dv"] > 0 and math.isfinite(r["a_tol"]) and r["a_tol"] > 0
     assert r["normalization"]["temperature_mK"] == 110e3

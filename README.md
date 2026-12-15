@@ -115,7 +115,7 @@ projection B in the order of names.
 | `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
 | `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
-| `telescopes/` | the telescope registry (`EXPERIMENTS`, `experiment()`), `chime.py` (CHIME's values from the Overview) and `baselines.py` (the baseline-density builder) |
+| `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
 | `cosmologies.py` | the fiducial cosmologies (Planck 2018, cmbspa2026) and their P(k) tables |
 | `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `residual.py`, `tolerance.py`, `damping.py`, `table.py` | the template, the tolerance solve, the shared damping and the channel table |
@@ -123,13 +123,13 @@ projection B in the order of names.
 
 ## Adding a telescope, a cosmology or an interferer
 
-- A telescope is plain data: a module in `telescopes/` with a dict of the keys `telescopes/chime.py` lists
-  (geometry, T_sys(z), band, area, channel width and the baseline-density file, `'n(d)'` in meters or
-  `'n(x)'`), its baseline table in `data/` (built with `telescopes.baselines.build`), and one entry in
-  `telescopes.TELESCOPES` and `telescopes.EXPERIMENTS`. `--telescope` selects it; chime is the only one
-  shipped. Only CHIME has an inter-cylinder selection; another telescope uses its baseline-density file as
-  given. The survey damping prior uses CHIME's Overview bins (`telescopes.SURVEY_Z_EDGES`), so another
-  telescope needs `--damping local` (each channel fits its own s_NL).
+- A telescope is one entry in `telescopes.TELESCOPES`: a `telescopes.Telescope` with its description, a
+  dict of the keys `telescopes/chime.py` and `telescopes/chord.py` list (mode `icyl` or `idish`, geometry,
+  T_sys(z), band, area, channel width), its baseline tables by selection (`'n(d)'` files in meters, built
+  with `telescopes.baselines.build`; the first selection is the default) and its survey bins, if it has
+  them. `--telescope` selects it. chime and chord are shipped; chord is the nominal CHORD of the WVURAIL
+  fork of RadioFisher 1.2.0 (a 22 x 24 grid of 6 m dishes), not a design of record. A telescope without
+  survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
 - A cosmology is one entry in `cosmologies.COSMOLOGIES`: a `cosmologies.Cosmology` with its description,
   its parameters and its P(k) table (a file in `data/` or an absolute path, built with
   `pk_cache.build_pk_cache`, which needs the optional camb). `forecast.band_fisher(..., cosmology=NAME)`
@@ -230,9 +230,8 @@ The rest of the RadioFisher lineage is elsewhere:
   scripts.
   `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
 - The WVURAIL fork this backend was cut from, archived: nominal inputs for
-  CHORD, HIRAX and the CHIME/FRB outriggers (`arrays.py`), the dish
-  interferometer mode, and the grid BAO derivative outside the published
-  grid. `WVURAIL/RadioFisher`, tag v1.2.0.
+  HIRAX and the CHIME/FRB outriggers (`arrays.py`) and the grid BAO derivative
+  outside the published grid. `WVURAIL/RadioFisher`, tag v1.2.0.
 - The published CHIME Overview pipeline: the CHIME configuration, the baseline
   scripts and the forecast and plotting scripts (`chime2021/`).
   `sjforeman/RadioFisher`, branch `chime-update` (99a80dd). The branch
@@ -292,6 +291,11 @@ would be higher by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz.
 Each cosmology is one entry in `cosmologies.COSMOLOGIES`
 (`cosmologies.FIDUCIALS`, `PK_TABLES`, `FIT_TABLES` and `COSMOLOGY_NAMES`
 are folded into it).
+
+Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
+and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;
+`--telescope chord` adds the nominal CHORD and the dish interferometer mode.
+Dish forecasts count no baseline shorter than one dish, as in RadioFisher.
 
 The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
 CI runs `ruff format --check`); aligned tables and inline data keep their
