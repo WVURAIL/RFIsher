@@ -268,7 +268,7 @@ def prepare_named(
     template=residual.unit_power,
 ) -> dict:
     """Prepare one band with the three choices made by name: the telescope (and its baselines) from the registry
-    (telescopes.TELESCOPES), the cosmology (cosmologies.FIDUCIALS) and the interferer, a residual template or None
+    (telescopes.TELESCOPES), the cosmology (cosmologies.COSMOLOGIES) and the interferer, a residual template or None
     for the clean forecast."""
     return prepare(
         band,

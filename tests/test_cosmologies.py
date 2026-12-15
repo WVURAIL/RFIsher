@@ -14,7 +14,7 @@ def test_the_power_spectrum_tables_belong_to_their_cosmologies():
 
 def test_a_different_cosmology_is_refused(monkeypatch):
     changed = cosmologies._from_physical(dict(cosmologies.CMBSPA2026, h=0.70))
-    monkeypatch.setitem(cosmologies.FIDUCIALS, "cmbspa2026", changed)
+    monkeypatch.setitem(cosmologies.COSMOLOGIES, "cmbspa2026", cosmologies.entry()._replace(parameters=changed))
     with pytest.raises(ValueError, match="not built for this cosmology"):
         cosmologies.cosmology()
 
@@ -118,3 +118,10 @@ def test_a_saved_split_that_does_not_match_is_refused(tmp_path):
         pk_cache.read_fit(cosmologies.fit_table_path(), cosmologies.pk_table_path("planck2018"))
     with pytest.raises(ValueError, match="no saved P"):
         cosmologies.cosmology("planck2018", frozen=True)
+
+
+def test_an_unknown_cosmology_and_a_missing_split_are_refused():
+    with pytest.raises(ValueError, match="unknown cosmology 'nowhere'"):
+        cosmologies.parameters("nowhere")
+    with pytest.raises(ValueError, match=r"no saved P\(k\) split for 'planck2018'; one exists for \['cmbspa2026'\]"):
+        cosmologies.fit_table_path("planck2018")

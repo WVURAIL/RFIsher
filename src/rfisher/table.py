@@ -172,7 +172,7 @@ def provenance(telescope: str = telescopes.DEFAULT_TELESCOPE, radiofisher: bool 
             {
                 "radiofisher": _radiofisher_source(),
                 "pk_table": {
-                    "name": cosmologies.PK_TABLES[cosmologies.DEFAULT_COSMOLOGY],
+                    "name": cosmologies.entry().pk_table,
                     "sha256": pk_cache.file_sha256(cosmologies.pk_table_path()),
                 },
                 "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)},
@@ -272,7 +272,7 @@ def build_table(
     if default:
         given.update(
             cosmology=cosmologies.DEFAULT_COSMOLOGY,
-            cosmology_description=cosmologies.COSMOLOGY_NAMES[cosmologies.DEFAULT_COSMOLOGY],
+            cosmology_description=cosmologies.entry().description,
             experiment=experiment,
             baselines=telescopes.baselines_used(telescope),
             retained_hours=telescopes.RETAINED_HOURS,

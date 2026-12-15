@@ -130,9 +130,11 @@ projection B in the order of names.
   shipped. Only CHIME has an inter-cylinder selection; another telescope uses its baseline-density file as
   given. The survey damping prior uses CHIME's Overview bins (`telescopes.SURVEY_Z_EDGES`), so another
   telescope needs `--damping local` (each channel fits its own s_NL).
-- A cosmology is a parameter set in `cosmologies.FIDUCIALS` with its P(k) table in `data/` (named in
-  `cosmologies.PK_TABLES`) and a description in `cosmologies.COSMOLOGY_NAMES`. The model is flat
-  LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
+- A cosmology is one entry in `cosmologies.COSMOLOGIES`: a `cosmologies.Cosmology` with its description,
+  its parameters and its P(k) table (a file in `data/` or an absolute path, built with
+  `pk_cache.build_pk_cache`, which needs the optional camb). `forecast.band_fisher(..., cosmology=NAME)`
+  and `rfisher overview --cosmology NAME` use it; the channel table uses the default cosmology. The model
+  is flat LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
 - An interferer is a template function f(k, mu, cn, cs), added to `residual.TEMPLATES` or given as
   `--template package.module:function` (see above).
 
@@ -286,6 +288,10 @@ background holds matter and Lambda only: radiation is left out, as in
 RadioFisher and the CHIME Overview forecast. With Omega_r h^2 = 4.18e-5
 (photons at T_CMB = 2.7255 K plus N_eff = 3.046 massless neutrinos), E(z)
 would be higher by about 1.9e-4 at 800 MHz and 5.0e-4 at 400 MHz.
+
+Each cosmology is one entry in `cosmologies.COSMOLOGIES`
+(`cosmologies.FIDUCIALS`, `PK_TABLES`, `FIT_TABLES` and `COSMOLOGY_NAMES`
+are folded into it).
 
 The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
 CI runs `ruff format --check`); aligned tables and inline data keep their

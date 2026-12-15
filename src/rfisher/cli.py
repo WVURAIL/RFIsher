@@ -77,11 +77,11 @@ def main(argv=None):
         if args.telescope not in TELESCOPES:
             ap.error(f"unknown telescope {args.telescope!r}; choose one of {', '.join(sorted(TELESCOPES))}")
     if args.command == "overview":
-        from .cosmologies import FIDUCIALS
+        from .cosmologies import COSMOLOGIES
         from .telescopes import survey_z_edges
 
-        if args.cosmology not in FIDUCIALS:
-            ap.error(f"unknown cosmology {args.cosmology!r}; choose one of {', '.join(sorted(FIDUCIALS))}")
+        if args.cosmology not in COSMOLOGIES:
+            ap.error(f"unknown cosmology {args.cosmology!r}; choose one of {', '.join(sorted(COSMOLOGIES))}")
         try:
             survey_z_edges(args.telescope)
         except ValueError as error:
