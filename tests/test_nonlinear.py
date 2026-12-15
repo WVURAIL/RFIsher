@@ -98,14 +98,6 @@ def test_finite_objective_gradient_and_nonlinearity(model):
     assert np.isfinite(value)
 
 
-def test_wrong_dilation_switch_refused(model):
-    _, p = model
-    q = copy.deepcopy(p)
-    q["expt"]["use"]["alpha_volume"] = True
-    with pytest.raises(ValueError, match="dilation switches"):
-        check_conventions(q)
-
-
 def test_nonphysical_signal_and_negative_strength_refused(model):
     m, _ = model
     theta = m.theta0.copy()

@@ -1,7 +1,7 @@
 import copy
 
 import pytest
-from scipy.constants import hour, mega
+from scipy.constants import Julian_year, hour, mega
 
 from rfisher import inputs, pk_cache
 from rfisher import radiofisher as rf
@@ -37,7 +37,7 @@ def test_densities_are_all_or_none():
 
 
 def test_one_retained_year():
-    assert inputs.experiment()["ttot"] == 8760.0 * hour * mega
+    assert inputs.experiment()["ttot"] == Julian_year * mega
     assert inputs.experiment(100.0)["ttot"] == 100.0 * hour * mega
 
 

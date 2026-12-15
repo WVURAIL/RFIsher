@@ -13,8 +13,9 @@ tests/radiofisher/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of
 the published pipeline. It is not exported from rfisher.radiofisher, and no
 command reaches it.
 
-Those codes also used other constants than RFIsher: c = 300000 km/s, the
-21 cm frequency 1420.406 MHz and RadioFisher's CHIME baseline table in x
+Those codes also used other inputs than RFIsher: c = 300000 km/s, the 21 cm
+frequency 1420.406 MHz, a brightness prefactor of 188 mK, a channel width of
+0.390 MHz, a year of 365 days and RadioFisher's CHIME baseline table in x
 (data/nx_CHIME_800.dat, made with that c). published() applies them to a
 cosmology and an experiment; the fixture tests and published_overview() use
 it, and these values appear nowhere else in RFIsher.
@@ -32,12 +33,17 @@ import numpy as np
 import scipy.integrate
 import scipy.interpolate
 from numpy.typing import ArrayLike
+from scipy.constants import hour, mega
 
 from .baofisher import fisher_integrands, prepare_bin
 
-# The published codes' speed of light [km/s], 21 cm rest frequency [MHz] and CHIME baseline table (all pairs, in x).
+# The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
+# width [MHz], year [h] and CHIME baseline table (all pairs, in x).
 PUBLISHED_LIGHT_SPEED_KM_S = 300000.0
 PUBLISHED_NU21_MHZ = 1420.406
+PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
+PUBLISHED_CHANNEL_WIDTH_MHZ = 0.390
+PUBLISHED_YEAR_HOURS = 8760.0
 PUBLISHED_DENSITY = Path(__file__).parent / "data" / "nx_CHIME_800.dat"
 
 # Samples in k and mu for the Simpson integration in fisher(). Both counts are even, and scipy's
@@ -123,13 +129,16 @@ def fisher(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tuple, 
 
 
 def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
-    """Copies of a cosmology and an experiment with the published codes' constants and baseline table.
+    """Copies of a cosmology and an experiment with the published codes' inputs (above): one year of 365 days.
 
     Build the background from the returned cosmology (background_evolution_splines reads its speed of light).
     """
     expt = {key: value for key, value in expt.items() if key not in ("n(d)", "n(x)")}
-    expt.update({"nu_line": PUBLISHED_NU21_MHZ, "n(x)": str(PUBLISHED_DENSITY)})
-    return dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S), expt
+    expt.update({"nu_line": PUBLISHED_NU21_MHZ, "dnu": PUBLISHED_CHANNEL_WIDTH_MHZ, "n(x)": str(PUBLISHED_DENSITY),
+                 "ttot": PUBLISHED_YEAR_HOURS * hour * mega})
+    cosmo = dict(cosmo, light_speed_km_s=PUBLISHED_LIGHT_SPEED_KM_S,
+                 brightness_prefactor_mK=PUBLISHED_BRIGHTNESS_PREFACTOR_MK)
+    return cosmo, expt
 
 
 def published_overview(bins=None, cosmology: str = "planck2018") -> dict:

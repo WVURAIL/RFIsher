@@ -25,7 +25,7 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * kilo / mega
 
 
-MODES = ("icyl",)   # the cylinder interferometer
+MODES = ("icyl",)   # the cylinder interferometer (the CHORD pull request adds the dish array)
 
 
 def collecting_area_m2(expt: dict) -> float:

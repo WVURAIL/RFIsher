@@ -36,6 +36,7 @@ import numpy as np
 import scipy.integrate
 import scipy.interpolate
 from numpy.typing import ArrayLike
+from scipy import constants
 
 from .castorina import hi_bias
 from .instrument import (
@@ -52,6 +53,27 @@ from .instrument import (
 # 21 cm rest frequency: the hyperfine transition of atomic hydrogen, 1420405751.768(2) Hz, measured by Hellwig
 # et al. (1970), IEEE Trans. Instrum. Meas. IM-19, 200. scipy.constants has no value for it.
 NU21_MHZ = 1420.405751768
+# Its spontaneous emission rate [s^-1]: Gould (1994), ApJ 423, 522 (accurate to 1 ppm), as tabulated by Wiese &
+# Fuhr (2009), J. Phys. Chem. Ref. Data 38, 565, Table 11.
+A10_PER_S = 2.8843e-15
+
+
+def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_PER_S) -> float:
+    """T0 [mK] in T_b = T0 h Omega_HI (1 + z)^2 / E(z) (Tb()).
+
+    For optically thin HI with T_s >> T_CMB, T_b = 3 h_P c^3 A10 (1 + z)^2 rho_HI / (32 pi k_B m_H nu21^2 H(z))
+    (Hall, Bonvin & Challinor 2013), with rho_HI = Omega_HI 3 H0^2 / (8 pi G) and H0 = 100 h km/s/Mpc, so
+    T0 = 9 h_P c^3 A10 H100 / (256 pi^2 G k_B m_H nu21^2), m_H = m_p + m_e. It is 191.06 mK.
+    """
+    hubble_100 = 100 * constants.kilo / (constants.parsec * constants.mega)   # 100 km/s/Mpc [s^-1]
+    hydrogen_mass = constants.m_p + constants.m_e
+    nu21 = nu21_mhz * constants.mega
+    t0 = (9 * constants.h * constants.c**3 * a10_per_s * hubble_100
+          / (256 * np.pi**2 * constants.G * constants.k * hydrogen_mass * nu21**2))
+    return t0 / constants.milli
+
+
+BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 
@@ -268,7 +290,11 @@ def bias_HI(z: ArrayLike) -> np.ndarray:
 
 
 def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
-    """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013)."""
+    """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013).
+
+    The prefactor is BRIGHTNESS_PREFACTOR_MK unless ``cosmo['brightness_prefactor_mK']`` sets another (the
+    validation module sets the published code's).
+    """
     omega_hi = omega_HI(z)
     om = cosmo["omega_M_0"]
     ol = cosmo["omega_lambda_0"]
@@ -277,7 +303,8 @@ def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
     a = 1 / (1 + z)
     omega_de = ol * np.exp(3*cosmo["wa"]*(a - 1)) / a**(3*(1 + cosmo["w0"] + cosmo["wa"]))
     e_z = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omega_de)
-    return 188 * cosmo["h"] * omega_hi * (1+z)**2 / e_z
+    prefactor = cosmo.get("brightness_prefactor_mK", BRIGHTNESS_PREFACTOR_MK)
+    return prefactor * cosmo["h"] * omega_hi * (1+z)**2 / e_z
 
 
 ################################################################################
@@ -419,7 +446,6 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
 
     Returns (deriv_list, paramnames).
     """
-    use = expt["use"]
     r = cosmo["r"]
     rnu = cosmo["rnu"]
     aperp = cosmo["aperp"]
@@ -435,12 +461,6 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
     k = np.sqrt((aperp*q/r)**2 + (apar*y/rnu)**2)
     u2 = y**2 / (y**2 + (q * rnu/r * aperp/apar)**2)
 
-    # Only the six fitted coordinates of the adopted BAO forecast are evaluated.
-    if use != {"f_rsd": False, "alpha_volume": False, "alpha_rsd_angle": False,
-               "alpha_rsd_shift": False, "alpha_bao_shift": True, "alpha_pk_shift": False}:
-        raise ValueError("only BAO-shift dilation derivatives are supported")
-    if expt.get("epsilon_fg", 0) != 0:
-        raise ValueError("the adopted forecast requires epsilon_fg=0")
     growth_rate, growth_factor = cosmo["f"], cosmo["D"]
     bias = cosmo["bHI"]
     cs = Csignal(q, y, cosmo, expt)

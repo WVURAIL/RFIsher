@@ -79,11 +79,10 @@ def prepared(case):
         return overview.prepared_bin(*overview.overview_bins()[label])
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
-    from scipy.constants import hour, mega
 
     import rfisher.radiofisher as rf
     cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(inputs.pk_table_path("planck2018")))
-    expt = dict(copy.deepcopy(rf.chime.CHIME), ttot=8760.0 * hour * mega, P_res=shelf)
+    expt = dict(copy.deepcopy(rf.chime.CHIME), P_res=shelf)
     c, e, vfac = baofisher.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
                                        bao_step=forecast.STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x),

@@ -22,13 +22,13 @@ import copy
 import math
 from importlib import resources
 
-from scipy.constants import hour, mega
+from scipy.constants import Julian_year, hour, mega
 
 from . import baselines as _baselines
 from . import pk_cache
 from . import radiofisher as rf
 
-RETAINED_HOURS = 8760.0  # one retained year: 365 days of kept data
+RETAINED_HOURS = Julian_year / hour  # one retained (Julian) year of kept data, 8766 h
 DEFAULT_COSMOLOGY = "cmbspa2026"
 COSMOLOGY_NAMES = {"cmbspa2026": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
                    "planck2018": "Planck 2018, as in the CHIME Overview"}

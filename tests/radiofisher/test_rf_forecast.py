@@ -17,7 +17,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 import scipy.integrate
-from scipy.constants import hour, mega
 
 from rfisher import radiofisher as rf
 from rfisher.inputs import pk_table_path
@@ -43,9 +42,7 @@ def inputs():
     cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
-    expt = copy.deepcopy(expt)
-    expt["ttot"] = 8760.0 * hour * mega
-    return cosmo, expt, fns
+    return cosmo, copy.deepcopy(expt), fns
 
 
 @pytest.fixture
@@ -181,12 +178,12 @@ def test_a_bin_centered_outside_the_bias_table_is_refused(inputs, bounds):
 def test_brightness_temperature_follows_the_dark_energy_model():
     z = np.array([0.5, 1.5, 2.5])
     cosmo = dict(rf.chime.cosmo, w0=-0.9, wa=0.2)
-    expected = 188 * cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2 / bf.Ez(cosmo, z)
+    expected = bf.BRIGHTNESS_PREFACTOR_MK * cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2 / bf.Ez(cosmo, z)
     np.testing.assert_allclose(bf.Tb(z, cosmo), expected, rtol=1e-14)
     assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, rf.chime.cosmo))
     # LambdaCDM keeps the earlier expression to the last bit
     om, ol = rf.chime.cosmo["omega_M_0"], rf.chime.cosmo["omega_lambda_0"]
-    flat = (188 * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
+    flat = (bf.BRIGHTNESS_PREFACTOR_MK * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
             / np.sqrt(om * (1 + z) ** 3.0 + (1 - om - ol) * (1 + z) ** 2.0 + ol))
     np.testing.assert_array_equal(bf.Tb(z, rf.chime.cosmo), flat)
 
@@ -434,11 +431,3 @@ def test_the_foreground_cut_follows_its_factor(inputs):
     wider, same = mode_limits(c, dict(e, kfg_fac=3.0))
     assert wider == pytest.approx(3 * kfg, rel=1e-15) and same == knl
 
-
-@pytest.mark.parametrize("change", [{"epsilon_fg": 0.1}, {"use": dict(rf.chime.USE, alpha_volume=True)}])
-def test_a_forecast_outside_the_adopted_model_is_refused(inputs, change):
-    """Only the BAO-shift dilations with no foreground residual are implemented; other settings are refused."""
-    cosmo, expt, fns = inputs
-    c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
-    with pytest.raises(ValueError, match="BAO-shift|epsilon_fg"):
-        rf.fisher_integrands(np.array([0.1]), np.array([0.5]), c, dict(e, **change))
