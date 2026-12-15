@@ -8,9 +8,10 @@ version = "3.0.0"
 description = "How much residual DTV power each 6 MHz channel tolerates in a 21 cm BAO forecast."
 readme = "README.md"
 requires-python = ">=3.12"
-# RFIsher is MIT; the subpackage rfisher.radiofisher is derived from RadioFisher and stays under AFL 3.0
+# RFIsher is MIT; src/rfisher/radiofisher.py and its data file are derived from RadioFisher and stay under
+# AFL 3.0 (NOTICE lists them)
 license = "MIT AND AFL-3.0"
-license-files = ["LICENSE", "src/rfisher/radiofisher/LICENSE", "src/rfisher/radiofisher/NOTICE"]
+license-files = ["LICENSE", "LICENSE-AFL-3.0", "NOTICE"]
 authors = [{ name = "Dylan Gormley" }]
 dependencies = [
     "numpy>=1.26.4",
@@ -31,12 +32,10 @@ Repository = "https://github.com/WVURAIL/RFIsher"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["rfisher", "rfisher.data", "rfisher.radiofisher", "rfisher.radiofisher.data"]
+packages = ["rfisher", "rfisher.data", "rfisher.telescopes"]
 
 [tool.setuptools.package-data]
 "rfisher.data" = ["*.dat", "*.csv", "*.json"]
-"rfisher.radiofisher" = ["LICENSE", "NOTICE"]
-"rfisher.radiofisher.data" = ["*.dat"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -48,8 +47,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 # pyflakes and pycodestyle errors (ruff's defaults), plus pycodestyle warnings and line length, isort,
-# pyupgrade, bugbear and double quotes
-extend-select = ["E", "W", "I", "UP", "B", "Q"]
+# pyupgrade, bugbear, double quotes and lowercase function names (pep8-naming N802)
+extend-select = ["E", "W", "I", "UP", "B", "Q", "N802"]
 
 [tool.ruff.lint.per-file-ignores]
 # the tools pin the BLAS thread count before numpy is imported

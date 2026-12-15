@@ -67,14 +67,13 @@ def normalization(cosmo, expt, k_range=None):
     the nonlinear scale knl. k_range, the forecast's integration range
     (kmin, kmax), caps knl at kmax; kmin must not exceed kfg.
     """
-    from .radiofisher import baofisher as rf
-    from .radiofisher.instrument import mode_limits
+    from . import radiofisher as rf
 
     density = expt["n(x)"]
     knots, values = np.asarray(density.x), np.asarray(density.y)
     if np.any(values < 0) or not np.isfinite(values).all():
         raise ValueError("baseline density must be finite and nonnegative")
-    kfg, knl = mode_limits(cosmo, expt)
+    kfg, knl = rf.mode_limits(cosmo, expt)
     if k_range is not None:
         kmin, kmax = k_range
         if kmin > kfg:
@@ -93,7 +92,7 @@ def normalization(cosmo, expt, k_range=None):
     integral = np.sum(((knl**2-lo**2)**1.5 - (knl**2-hi**2)**1.5)/3
                       - kfg*(hi**2-lo**2)/2)
     volume = cosmo["r"]**2 * cosmo["rnu"] * integral / (2 * np.pi**2)
-    temperature = float(rf.Tsys_tot(cosmo["z"], expt))
+    temperature = float(rf.system_temperature(cosmo["z"], expt))
     if not np.isfinite(volume) or volume <= 0:
         raise ValueError("normalization requires positive supported mode volume")
     if not np.isfinite(temperature) or temperature <= 0:

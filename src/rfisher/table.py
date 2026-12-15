@@ -4,7 +4,7 @@ Each row uses the channel's own redshift, and the JSON also records
 provenance. By default each channel takes the rest of the survey's
 information on the damping s_NL as a prior, as the CHIME Overview forecast
 shares s_NL across its bins (damping.py); damping="local" fits s_NL on the
-channel alone. A change to inputs.py, the residual model, or the quadrature
+channel alone. A change to the cosmologies, the telescopes, the residual model, or the quadrature
 requires a new table. A change of the detector's threshold words changes the
 kept strength compared with the table, so it does not require a new forecast.
 """
@@ -25,9 +25,10 @@ from pathlib import Path
 import numpy as np
 import scipy
 
-from . import __version__, forecast, inputs, pk_cache, residual
+from . import __version__, cosmologies, forecast, pk_cache, residual, telescopes
 from . import damping as _damping
 from .bands import Band, channels
+from .results import DECLARED
 from .tolerance import FITTED, target_tolerance, tolerance
 
 SCHEMA = "rfisher-channel-table-v3"
@@ -50,12 +51,12 @@ def _survey(damping, telescope, backend):
 
 
 def _declaration(result: dict) -> dict:
-    """The backend's declaration of what its rows are (forecast.radiofisher lists the keys)."""
+    """The backend's declaration of what its rows are (results.DECLARED lists the keys)."""
     declared = result.get("declaration")
-    missing = [k for k in forecast.DECLARED if not isinstance(declared, dict) or k not in declared]
+    missing = [k for k in DECLARED if not isinstance(declared, dict) or k not in declared]
     if missing:
         raise ValueError(f"the backend does not declare {missing}: a backend returns a 'declaration' with "
-                         f"{list(forecast.DECLARED)} (see forecast.radiofisher)")
+                         f"{list(DECLARED)} (see rfisher.results)")
     if not isinstance(declared["power_units"], str) or not declared["power_units"]:
         raise ValueError("the backend must declare the units of the template amplitude (power_units)")
     return declared
@@ -69,12 +70,12 @@ def _bounded(result: dict, key: str = "a_tol") -> dict:
 
 
 def row(band: Band, template=residual.unit_power, target=None,
-        telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+        telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
         damping=_damping.DEFAULT_MODE) -> dict:
     """Forecast one channel and reduce it to its table row.
 
     backend is a name in forecast.BACKENDS or a function with the same
-    signature (forecast.radiofisher describes it). A target other than None
+    signature (results.py describes it). A target other than None
     adds its tolerance to the row. damping is "survey", "local" or a
     survey_information() result.
     """
@@ -128,32 +129,32 @@ def _radiofisher_source() -> dict:
     return {"package": "rfisher.radiofisher", "derived_from": dict(SOURCE)}
 
 
-def provenance(telescope: str = inputs.DEFAULT_TELESCOPE, radiofisher: bool = True) -> dict:
+def provenance(telescope: str = telescopes.DEFAULT_TELESCOPE, radiofisher: bool = True) -> dict:
     """The code and inputs of a table; the RadioFisher backend and inputs only when that backend made it."""
     out = {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)}}
     if radiofisher:
-        density = Path(inputs.experiment(telescope=telescope)["n(d)"])   # the baseline table the forecast reads
+        density = Path(telescopes.experiment(telescope=telescope)["n(d)"])   # the baseline table the forecast reads
         out.update({"radiofisher": _radiofisher_source(),
-                    "pk_table": {"name": inputs.PK_TABLES[inputs.DEFAULT_COSMOLOGY],
-                                 "sha256": pk_cache.file_sha256(inputs.pk_table_path())},
+                    "pk_table": {"name": cosmologies.PK_TABLES[cosmologies.DEFAULT_COSMOLOGY],
+                                 "sha256": pk_cache.file_sha256(cosmologies.pk_table_path())},
                     "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)}})
     out.update(python=platform.python_version(), numpy=np.__version__, scipy=scipy.__version__)
     return out
 
 
-def check_request(bands, telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+def check_request(bands, telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
                   damping=_damping.DEFAULT_MODE):
     """Refuse an unknown telescope or backend, or a band the forecast cannot take, before any forecast runs.
 
     Returns the survey information the damping option names (None for "local").
     """
-    inputs.describe(telescope)
+    telescopes.describe(telescope)
     if isinstance(backend, str) and backend not in forecast.BACKENDS:
         raise ValueError(f"unknown backend {backend!r}; choose one of {sorted(forecast.BACKENDS)}")
-    if telescope != "chime" and damping == "survey":
+    if telescope not in telescopes.SURVEY_Z_EDGES and damping == "survey":
         raise ValueError(f"the survey damping uses CHIME's Overview bins; give damping='local' for {telescope}")
     if backend == forecast.DEFAULT_BACKEND:
-        expt = inputs.experiment(telescope=telescope)
+        expt = telescopes.experiment(telescope=telescope)
         for band in bands:
             forecast.check_band(band, expt)
     survey = _survey(damping, telescope, backend)
@@ -164,7 +165,7 @@ def check_request(bands, telescope: str = inputs.DEFAULT_TELESCOPE, backend=fore
 
 
 def build_table(bands=None, workers: int | None = None, *, template=residual.unit_power, target=None,
-                telescope: str = inputs.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
+                telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND,
                 damping=_damping.DEFAULT_MODE) -> dict:
     """Forecast every channel (in parallel) and return the table.
 
@@ -186,7 +187,7 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
     if workers is not None and workers < 1:
         raise ValueError("workers must be positive")
     workers = min(len(bands), workers or os.cpu_count() or 1)
-    experiment = inputs.describe(telescope)
+    experiment = telescopes.describe(telescope)
     survey = check_request(bands, telescope, backend, damping)
     default = backend == forecast.DEFAULT_BACKEND
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
@@ -210,10 +211,10 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
         raise ValueError("the backend declared different models for different channels")
     given = {}
     if default:
-        given.update(cosmology=inputs.DEFAULT_COSMOLOGY,
-                     cosmology_description=inputs.COSMOLOGY_NAMES[inputs.DEFAULT_COSMOLOGY],
-                     experiment=experiment, baselines=inputs.baselines_used(telescope),
-                     retained_hours=inputs.RETAINED_HOURS)
+        given.update(cosmology=cosmologies.DEFAULT_COSMOLOGY,
+                     cosmology_description=cosmologies.COSMOLOGY_NAMES[cosmologies.DEFAULT_COSMOLOGY],
+                     experiment=experiment, baselines=telescopes.baselines_used(telescope),
+                     retained_hours=telescopes.RETAINED_HOURS)
     given.update(residual=model, power_units=residual.UNITS if declared is None else declared["power_units"])
     if default:
         given["strength_normalization"] = residual.NORMALIZATION if template is residual.unit_power else None
@@ -229,7 +230,7 @@ def build_table(bands=None, workers: int | None = None, *, template=residual.uni
              "channels": rows}
     if target is not None:
         table["inputs"]["target"] = target
-    if telescope != inputs.DEFAULT_TELESCOPE:
+    if telescope != telescopes.DEFAULT_TELESCOPE:
         table["inputs"]["telescope"] = telescope
     if backend != forecast.DEFAULT_BACKEND:
         name = backend if isinstance(backend, str) else f"{backend.__module__}:{backend.__qualname__}"

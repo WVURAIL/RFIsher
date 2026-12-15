@@ -6,6 +6,7 @@ import pytest
 
 from rfisher import read_table
 from rfisher.bands import channel, channels
+from rfisher.results import DECLARED
 from rfisher.table import CSV_COLUMNS, SCHEMA, build_table, row, write_table
 
 
@@ -145,11 +146,12 @@ def test_another_telescope_is_one_more_description(monkeypatch):
     """A telescope added as plain data runs, and the table names it and the n(x) file its forecast read."""
     import math
 
-    from rfisher import inputs, pk_cache
-    from rfisher.radiofisher import chime
-    hot = dict(chime.CHIME, **{"Tsys_tot(z)": lambda z: 110e3})   # CHIME at twice the system temperature
-    monkeypatch.setitem(inputs.TELESCOPES, "hot", "CHIME at 110 K")
-    monkeypatch.setitem(inputs.EXPERIMENTS, "hot", hot)
+    from rfisher import pk_cache, telescopes
+    from rfisher.telescopes import chime
+    # CHIME at twice the system temperature
+    hot = dict(telescopes.EXPERIMENTS["chime"], **{"Tsys_tot(z)": lambda z: 110e3})
+    monkeypatch.setitem(telescopes.TELESCOPES, "hot", "CHIME at 110 K")
+    monkeypatch.setitem(telescopes.EXPERIMENTS, "hot", hot)
     r = row(channel(19), telescope="hot", damping="local")
     assert r["sigma_dv"] > 0 and math.isfinite(r["a_tol"]) and r["a_tol"] > 0
     assert r["normalization"]["temperature_mK"] == 110e3
@@ -180,7 +182,7 @@ def test_another_backend_declares_its_model_units_and_support(tmp_path):
 def test_the_radiofisher_backend_declares_what_the_table_records():
     from rfisher import forecast
     declared = forecast.declaration()
-    assert set(forecast.DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
+    assert set(DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
     assert declared["quadrature"] == read_table()["inputs"]["quadrature"]
     assert declared["support"]["frequency_mhz"] == [400.0, 800.0]
 

@@ -1,12 +1,8 @@
-"""Named Fisher reduction and propagation against independent known answers.
-
-(Moved from RadioFisher's tests/test_results.py, release 1.2.0; Academic Free License 3.0,
-see src/rfisher/radiofisher/NOTICE.)
-"""
+"""Named Fisher reduction and propagation against independent known answers."""
 import numpy as np
 import pytest
 
-from rfisher.radiofisher import summarize_fisher
+from rfisher.results import summarize_fisher
 
 NAMES = ("x", "y", "_Pres")
 FISHER = np.array([[4.0, 1.0], [1.0, 3.0]])

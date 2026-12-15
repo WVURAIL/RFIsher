@@ -1,10 +1,10 @@
 import pytest
 
-from rfisher import inputs
+from rfisher import cosmologies, telescopes
 
 
 @pytest.fixture(scope="session")
 def shared():
     """Cosmology, experiment and background, loaded once."""
-    cosmo = inputs.cosmology()
-    return cosmo, inputs.experiment(), inputs.background(cosmo)
+    cosmo = cosmologies.cosmology()
+    return cosmo, telescopes.experiment(), cosmologies.background(cosmo)

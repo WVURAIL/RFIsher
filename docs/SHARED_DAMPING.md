@@ -75,7 +75,7 @@ several channels at once also shift each other's distances through the shared s_
 The distance errors sigma_dv change by less than 0.2%: the damping is nearly uncorrelated with the distance
 error. The response to the residual changes much more, in both directions. These are first-order tolerances;
 the power limits come from the finite fits and must be recomputed with the prior before anything is concluded.
-The values below were computed with the published RadioFisher inputs (`reference_grid.published()`), which the
+The values below were computed with the published RadioFisher inputs (`validation.published()`), which the
 table used until RFIsher 3.0.0; the shipped table gives the current values.
 
 | Channel | a_tol, s_NL fitted alone (mK²) | a_tol, s_NL shared (mK²) | Shared / alone | Channel's share of the survey's s_NL information |
@@ -122,7 +122,7 @@ Everything downstream of the tolerances, in order:
    (stopped by one error, a bound or a curvature that is not positive; the limit is the last accepted power,
    capped at a_tol). b_c at the limit (Table A.6) comes from the same fits.
 3. The noise forecasts that give G (the reference noise and remainder budgets): add the same prior to every
-   Fisher matrix they solve, with `rfisher.damping.with_prior(F, names, information)` or
+   Fisher matrix they solve, with `rfisher.tolerance.with_damping_prior(F, names, information)` or
    `tolerance(F, names, damping_information=...)`. DTV noise in one channel leaves the rest of the survey's
    information unchanged, so each channel's prior is the same as for its bias.
 4. The copies of the table and the limits downstream: pilotproxy's `characterization/data/tolerance_table.json`,

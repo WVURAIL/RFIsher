@@ -1,19 +1,15 @@
-"""Quadrature measures, moving discontinuities, and direct BAO derivatives.
-
-(Moved from RadioFisher's tests/test_quadrature.py, release 1.2.0; Academic Free License 3.0,
-see src/rfisher/radiofisher/NOTICE.)
-"""
+"""Quadrature measures, moving discontinuities, and direct BAO derivatives."""
 import copy
 
 import numpy as np
 import pytest
 
-from rfisher import baselines
+from rfisher import cosmologies, forecast, telescopes, validation
 from rfisher import radiofisher as rf
-from rfisher.inputs import pk_table_path
-from rfisher.radiofisher import baofisher, quadrature, reference_grid
-from rfisher.radiofisher.instrument import mode_limits
-from rfisher.radiofisher.quadrature import integrate_segments, quadrature_segments
+from rfisher.cosmologies import pk_table_path
+from rfisher.forecast import integrate_segments
+from rfisher.radiofisher import mode_limits
+from rfisher.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])   # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
@@ -26,18 +22,19 @@ def unit_power(k, mu, cn, cs):
 @pytest.fixture(scope="module")
 def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual, with the inputs
-    of the review's independent values (2026-12-13): the published codes' constants and year (reference_grid)."""
-    cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
+    of the review's independent values (2026-12-13): the published codes' constants and year
+    (validation.published)."""
+    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
     del expt["n(x)"]
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(pk_table_path("planck2018")))
-    expt = dict(expt, P_res=unit_power, **{"n(d)": str(baselines.inter_file())})
+    expt = dict(expt, P_res=unit_power, **{"n(d)": str(telescopes.chime.inter_file())})
     c, e, vfac = rf.prepare_bin(expt["nu_line"] / 566 - 1, expt["nu_line"] / 560 - 1, cosmo, expt,
                                 rf.background_evolution_splines(cosmo))
     return c, e, vfac, np.asarray(e["n(x)"].x)
 
 
 def test_polynomial_moments_and_positive_mu_symmetry():
-    segments = list(quadrature_segments([0.0, 0.2, 0.7, 1.0], lambda k: [0.0, 0.3, 1.0], 4, 3))
+    segments = list(forecast.segments([0.0, 0.2, 0.7, 1.0], lambda k: [0.0, 0.3, 1.0], 4, 3))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     assert w.sum() == pytest.approx(2 / 3)
     assert (w * k**2).sum() == pytest.approx(2 / 5)
@@ -45,14 +42,14 @@ def test_polynomial_moments_and_positive_mu_symmetry():
 
 
 def test_breakpoints_follow_each_radial_node():
-    segments = list(quadrature_segments([0.0, 0.4, 1.0], lambda k: [0.0, k / 2, 1.0], 4, 2))
+    segments = list(forecast.segments([0.0, 0.4, 1.0], lambda k: [0.0, k / 2, 1.0], 4, 2))
     k, mu, w = (np.concatenate([s[i] for s in segments]) for i in range(3))
     # Integrates 2*k^2*(3-k) after the angular step is integrated.
     assert (w * np.where(mu < k / 2, 1.0, 3.0)).sum() == pytest.approx(1.5)
 
 
 def test_partial_positive_mu_interval():
-    segments = quadrature_segments([0.0, 1.0], lambda k: [0.2, 0.8], 3, 2)
+    segments = forecast.segments([0.0, 1.0], lambda k: [0.2, 0.8], 3, 2)
     assert sum(w.sum() for _, _, w in segments) == pytest.approx(0.4)
 
 
@@ -60,8 +57,8 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
     def integrands(k, mu, cosmo, expt, *, paired):
         assert paired
         return [np.ones_like(k), k, mu], ["constant", "k", "_Pres"]
-    monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
-    segments = list(quadrature_segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
+    monkeypatch.setattr(rf, "fisher_integrands", integrands)
+    segments = list(forecast.segments([0.1, 0.3, 0.8], lambda k: [0.0, 0.4, 1.0], 3, 3))
     got, names = integrate_segments(iter(segments), {}, {}, 2.5)
     expected = np.zeros((3, 3))
     for k, mu, weight in segments:
@@ -75,7 +72,7 @@ def test_segment_reduction_matches_independent_outer_products(monkeypatch):
 def test_direct_derivative_cutoff_and_centered_rule():
     def fbao(k):
         return np.asarray(k) ** 3
-    derivative = baofisher.DirectBAODerivative(fbao)
+    derivative = rf.DirectBAODerivative(fbao)
     k = np.array([0.01, 0.03, 0.031, 0.1])
     expected = np.where(k <= 0.03, 0.0, (fbao(k + 1e-7 / 2) - fbao(k - 1e-7 / 2)) / 1e-7)
     np.testing.assert_array_equal(derivative(k), expected)
@@ -85,19 +82,19 @@ def test_direct_derivative_cutoff_and_centered_rule():
 @pytest.mark.parametrize("edges", [[0.0], [0.0, 0.0, 1.0], [1.0, 0.0], [0.0, np.nan]])
 def test_invalid_radial_edges(edges):
     with pytest.raises(ValueError, match="radial_edges"):
-        list(quadrature_segments(edges, lambda k: [0.0, 1.0]))
+        list(forecast.segments(edges, lambda k: [0.0, 1.0]))
 
 
 @pytest.mark.parametrize("edges", [[-0.1, 1.0], [0.0, 1.1], [0.5], [0.0, 0.0, 1.0]])
 def test_invalid_angular_edges(edges):
     with pytest.raises(ValueError, match="angular_edges"):
-        list(quadrature_segments([0.1, 1.0], lambda k: edges))
+        list(forecast.segments([0.1, 1.0], lambda k: edges))
 
 
 @pytest.mark.parametrize("order", [0, -1, 2.5, True])
 def test_invalid_orders(order):
     with pytest.raises(ValueError):
-        list(quadrature_segments([0.1, 1.0], lambda k: [0.0, 1.0], radial_order=order))
+        list(forecast.segments([0.1, 1.0], lambda k: [0.0, 1.0], radial_order=order))
 
 
 def test_empty_integration():
@@ -108,17 +105,17 @@ def test_empty_integration():
 @pytest.mark.parametrize("step", [0.0, -1.0, np.inf, np.nan])
 def test_invalid_derivative_steps(step):
     with pytest.raises(ValueError):
-        baofisher.DirectBAODerivative(lambda k: k, step)
+        rf.DirectBAODerivative(lambda k: k, step)
 
 
 def _segments(c, e, knots, orders, **kwargs):
-    return quadrature_segments(quadrature.radial_edges(c, e, knots, **kwargs),
-                               lambda k: quadrature.angular_edges(k, c, e, knots), *orders)
+    p = {"cosmo": c, "expt": e, "knots": knots}
+    return forecast.segments(forecast.radial_edges(p, **kwargs), lambda k: forecast.angular_edges(k, p), *orders)
 
 
 def test_radial_edges_hold_the_analytic_breaks(channel):
     c, e, _, knots = channel
-    edges = quadrature.radial_edges(c, e, knots)
+    edges = forecast.radial_edges({"cosmo": c, "expt": e, "knots": knots})
     kfg = 2 * np.pi * e["nu_line"] / (e["survey_dnutot"] * c["rnu"])
     knl = e["k_nl0"] * (1 + c["z"]) ** (2 / (2 + c["ns"]))
     assert np.isin([1e-7, 0.03, 1.0, kfg, knl], edges).all()
@@ -133,7 +130,7 @@ def test_radial_edges_hold_the_analytic_breaks(channel):
 def test_angular_edges_are_the_baseline_and_foreground_crossings(channel):
     c, e, _, knots = channel
     k = 0.1
-    mu = quadrature.angular_edges(k, c, e, knots)
+    mu = forecast.angular_edges(k, {"cosmo": c, "expt": e, "knots": knots})
     kfg, _ = mode_limits(c, e)
     kb = 2 * np.pi * e["nu_line"] / (1 + c["z"]) * knots / c["r"]
     assert mu[0] == 0 and mu[-1] == 1 and kfg / k in mu
@@ -155,7 +152,7 @@ def test_supported_mode_volume_is_analytic(channel):
     for k, mu, w in _segments(c, e, knots, (8, 1), kmax=knl):
         x = k * np.sqrt(1 - mu**2) * c["r"] / (2 * np.pi * nu)
         q, y = c["r"] * k * np.sqrt(1 - mu**2), c["rnu"] * k * mu
-        supported = ((rf.Cnoise(q, y, c, e) < baofisher.INF_NOISE) & (density(x) > 0)
+        supported = ((rf.noise_power(q, y, c, e) < rf.INF_NOISE) & (density(x) > 0)
                      & (x >= knots[0]) & (x <= knots[-1]))
         total += w[supported].sum()
     values = density.y
@@ -177,7 +174,7 @@ def test_real_additive_run_converges_with_a_positive_response(channel):
     for orders in ((2, 4), (4, 8)):
         F, names = integrate_segments(_segments(c, e, knots, orders), c, e, vfac)
         assert names == list(FITTED) + ["_Pres"]
-        d = rf.summarize_fisher(F, names, FITTED).project(DV, ("ln_alpha_V",))
+        d = summarize_fisher(F, names, FITTED).project(DV, ("ln_alpha_V",))
         out.append((d.sigma[0], d.bias[0] / d.sigma[0]))
     (_sigma1, r1), (sigma2, r2) = out
     assert r1 > 0 and r2 > 0
@@ -189,7 +186,7 @@ def test_real_additive_run_converges_with_a_positive_response(channel):
 def _mock(monkeypatch, rows):
     def integrands(k, mu, cosmo, expt, *, paired):
         return rows(k), ["x"]
-    monkeypatch.setattr(baofisher, "fisher_integrands", integrands)
+    monkeypatch.setattr(rf, "fisher_integrands", integrands)
 
 
 @pytest.mark.parametrize("k,mu,w", [([0.0, 0.1], [0.5, 0.5], [1.0, 1.0]),

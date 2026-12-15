@@ -170,9 +170,9 @@ def test_bad_table_options_are_refused(tmp_path, extra):
 @pytest.mark.parametrize("extra", [["--channels", "19,,20"], ["--channels", ""], ["--channels", "x"],
                                    ["--telescope", "other"]])
 def test_malformed_requests_are_usage_errors(tmp_path, extra, capsys, monkeypatch):
-    from rfisher import inputs
-    monkeypatch.setitem(inputs.TELESCOPES, "other", "another telescope")   # a telescope is plain data
-    monkeypatch.setitem(inputs.EXPERIMENTS, "other", inputs.EXPERIMENTS["chime"])
+    from rfisher import telescopes
+    monkeypatch.setitem(telescopes.TELESCOPES, "other", "another telescope")   # a telescope is plain data
+    monkeypatch.setitem(telescopes.EXPERIMENTS, "other", telescopes.EXPERIMENTS["chime"])
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), *extra])
     assert error.value.code == 2

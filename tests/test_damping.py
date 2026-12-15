@@ -7,6 +7,7 @@ import pytest
 from rfisher import damping, overview, read_table
 from rfisher.bands import channels
 from rfisher.table import build_table, row
+from rfisher.telescopes import chime
 from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
 
 NAMES = list(FITTED) + ["_Pres"]
@@ -234,7 +235,7 @@ def test_bad_survey_edges_are_refused(edges):
 
 def test_a_band_outside_the_survey_takes_no_survey_prior():
     from rfisher.bands import Band
-    survey = {"information": 1.0, "z_edges": list(overview.OVERVIEW_Z_EDGES)}
+    survey = {"information": 1.0, "z_edges": list(chime.SURVEY_Z_EDGES)}
     damping.check_contains(survey, channels()[0])
     for band in (Band(1, 790.0, 796.0), Band(2, 400.0, 406.0), Band(3, 786.0, 792.0)):   # above, below, partly
         with pytest.raises(ValueError, match="not inside the survey"):

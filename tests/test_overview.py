@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from rfisher import inputs, overview
-from rfisher.radiofisher import reference_grid
+from rfisher import cosmologies, overview, telescopes, validation
+from rfisher import radiofisher as rf
 from rfisher.tolerance import DV_WEIGHTS
 
 NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "fs8", "bs8", "pk"]
@@ -12,7 +12,7 @@ NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "f
 # fitted together with s_NL shared (overview.forecast(overview_bins())), on the segmented quadrature with RFIsher's
 # constants, RFIsher 3.0.0 (2026-12-15). The comparator is this package's own result, not the published figure or
 # the published pipeline: the test guards the reproduction, it does not reconstruct the published numbers
-# independently. With the published inputs (reference_grid.published()) the same bins give 1.4% to 2.3% larger
+# independently. With the published inputs (validation.published()) the same bins give 1.4% to 2.3% larger
 # values on the quadrature (RFIsher 2.1.0) and 1.6% to 3.3% larger on the published code's Simpson grid (2.0.0).
 OVERVIEW_PERCENT = [0.4548, 0.4698, 0.4848, 0.5033, 0.5307, 0.5692, 0.6016, 0.6443, 0.6945, 0.7426,
                     0.8291, 0.7625, 0.7668, 0.9139, 1.0118]
@@ -88,12 +88,12 @@ def test_the_one_bin_and_joint_values_of_the_central_bin_are_different_calculati
 
 
 def test_the_published_grid_gives_the_value_the_published_code_gives():
-    """On the published code's own grid (reference_grid), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
+    """On the published code's own grid (radiofisher.fisher), the bin z = 1.2 to 1.3 alone gives 0.0054443314143, the
     value the published pipeline (RadioFisher chime-update 99a80dd) gives to 1e-8 with this package's power spectrum
     and its own constants and baseline density (run of 2026-12-05). This keeps that like-with-like comparison
     regenerable."""
-    cosmo, expt = reference_grid.published(inputs.cosmology(overview.OVERVIEW_COSMOLOGY), inputs.experiment())
-    F, names = reference_grid.fisher(1.2, 1.3, cosmo, expt, inputs.background(cosmo))
+    cosmo, expt = validation.published(cosmologies.cosmology(overview.OVERVIEW_COSMOLOGY), telescopes.experiment())
+    F, names = rf.simpson_fisher(1.2, 1.3, cosmo, expt, cosmologies.background(cosmo))
     assert overview.combine([F], names)["sigma_dv"][0] == pytest.approx(0.0054443314143, rel=1e-8, abs=0)
 
 
@@ -107,9 +107,9 @@ def test_malformed_bin_matrices_are_refused():
         overview.combine([diagonal(0.02, 0.03), bigger], NAMES)
 
 
-# The 15 bins on the published code's grid (reference_grid.published_overview), as RFIsher 2.0.0 recorded them for
+# The 15 bins on the published code's grid (validation.published_overview), as RFIsher 2.0.0 recorded them for
 # rfisher overview (compare_backend run of 2026-12-14 on fbfb777). The fixture tests allow 3e-8 between numerical
-# builds (tests/radiofisher/test_rf_forecast.py); the same bound is used here.
+# builds (tests/test_radiofisher.py); the same bound is used here.
 PUBLISHED_GRID_SIGMA_DV = [0.004665256752366983, 0.004813760184644658, 0.004977072737409138, 0.005125894787413232,
                            0.005444331373093754, 0.00582762505512333, 0.006147890778241905, 0.006587785605442573,
                            0.0070592314334236945, 0.007608365975687433, 0.008508262439565198, 0.007749683007344059,
@@ -121,6 +121,6 @@ PUBLISHED_GRID_SIGMA_FS8 = [0.003103417412436511, 0.003086814271139201, 0.003133
 
 
 def test_the_published_grid_repeats_the_recorded_overview():
-    result = reference_grid.published_overview()
+    result = validation.published_overview()
     np.testing.assert_allclose(result["sigma_dv"], PUBLISHED_GRID_SIGMA_DV, rtol=3e-8, atol=0)
     np.testing.assert_allclose(result["sigma_fs8"], PUBLISHED_GRID_SIGMA_FS8, rtol=3e-8, atol=0)

@@ -5,7 +5,7 @@ SHA-256 digest of its numbers. Rebuilding needs the optional ``camb`` package
 (pip install -e '.[pk]'). A committed table only needs checking.
 
 RadioFisher splits the table into a smooth power P_nobao and a BAO template
-f_BAO (baofisher.spline_pk_nobao). The split smooths a second derivative, so its
+f_BAO (radiofisher.spline_pk_nobao). The split smooths a second derivative, so its
 last digits move between NumPy and SciPy builds, and with them the last printed
 digits of the weakest responses. write_fit saves the split of record beside
 the table, with a SHA-256 of each array and the versions that made it;
@@ -196,10 +196,10 @@ def array_sha256(values) -> str:
 
 def fit_components(path) -> dict:
     """RadioFisher's split of the P(k) table at path: k, P, P_nobao and f_BAO at the table's k."""
-    from .radiofisher import baofisher
+    from . import radiofisher as rf
 
     k, pk = np.genfromtxt(path).T
-    pk_nobao, fbao = baofisher.spline_pk_nobao(k, pk)
+    pk_nobao, fbao = rf.spline_pk_nobao(k, pk)
     return {"k": k, "pk": pk, "pk_nobao": np.asarray(pk_nobao.y), "fbao": np.asarray(fbao.y)}
 
 
@@ -214,7 +214,7 @@ def write_fit(path, out) -> Path:
 
     parts = fit_components(path)
     meta = {"format": FIT_FORMAT, "table": Path(path).name, "table_sha256": file_sha256(path),
-            "split": "radiofisher.baofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
+            "split": "radiofisher.spline_pk_nobao, kref = (0.024, 0.45) Mpc^-1",
             "interpolation": "linear in k, zero outside the table", "columns": list(FIT_COLUMNS),
             "sha256": {c: array_sha256(parts[c]) for c in FIT_COLUMNS},
             "made_with": {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)},

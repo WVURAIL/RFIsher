@@ -14,7 +14,7 @@ Cases
 Levels
   quadrature  segmented Gauss-Legendre orders (radial, angular) = (8, 16), the production setting, then
               (16, 32) and (32, 64) on every case and (64, 128) on two cases
-  simpson     the published grid (radiofisher/reference_grid.py), 500 log k by 1500 mu, the production
+  simpson     the published grid (the Simpson section of radiofisher.py), 500 log k by 1500 mu, the production
               setting of RadioFisher ae723f7 and of the published CHIME pipeline, then 1000 x 3000 on every
               case, 2000 x 6000 on seven and 4000 x 12000 on two; the BAO derivative is interpolated on
               each k grid, as the published code does
@@ -43,8 +43,8 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 import numpy as np
 import scipy.integrate
 
-from rfisher import bands, forecast, inputs, overview, read_table
-from rfisher.radiofisher import baofisher, reference_grid
+from rfisher import bands, cosmologies, forecast, overview, read_table, telescopes
+from rfisher import radiofisher as rf
 from rfisher.tolerance import tolerance
 
 CHANNELS = (14, 21, 29, 36, 37)
@@ -80,17 +80,16 @@ def prepared(case):
     if kind == "channel":
         return forecast.prepare(bands.channel(label))
 
-    import rfisher.radiofisher as rf
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(inputs.pk_table_path("planck2018")))
-    expt = dict(copy.deepcopy(rf.chime.CHIME), P_res=shelf)
-    c, e, vfac = baofisher.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
+    cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(cosmologies.pk_table_path("planck2018")))
+    expt = dict(copy.deepcopy(telescopes.EXPERIMENTS["chime"]), P_res=shelf)
+    c, e, vfac = rf.prepare_bin(1.20, 1.25, cosmo, expt, rf.background_evolution_splines(cosmo), 1.0,
                                        bao_step=forecast.STEP)
     return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x),
             "k_breaks": np.array([0.2]), "mu_breaks": np.array([])}
 
 
 def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
-    """reference_grid.fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
+    """rf.simpson_fisher's rule on nk x nu samples, integrated over mu in blocks of k to bound the memory.
 
     derivative "grid" interpolates the BAO derivative on the k grid, as the published code does; "direct" keeps
     the forecast's own central difference (the cosmo of prepare_bin).
@@ -99,11 +98,11 @@ def simpson_integrate(p, nk, nu, chunk=200, derivative="grid"):
     ugrid = np.linspace(-1, 1, nu)
     c = dict(p["cosmo"])
     if derivative == "grid":
-        c["dfbao_dk"] = reference_grid.fbao_derivative(p["cosmo"]["fbao"], kgrid)
+        c["dfbao_dk"] = rf.fbao_derivative(p["cosmo"]["fbao"], kgrid)
     pieces, names = [], None
     for s in range(0, nk, chunk):
         kk = kgrid[s:s + chunk]
-        rows, names = baofisher.fisher_integrands(kk, ugrid, c, p["expt"])
+        rows, names = rf.fisher_integrands(kk, ugrid, c, p["expt"])
         rows = np.asarray(rows)
         n = len(names)
         part = np.empty((n, n, kk.size))
@@ -137,8 +136,7 @@ def aligned_simpson(p, m):
                 weights.append((2 * k * k * kw * (hi - lo) / 2 * w).ravel())
             yield np.concatenate(nodes), np.concatenate(angles), np.concatenate(weights)
 
-    from rfisher.radiofisher import quadrature
-    return quadrature.integrate_segments(segments(), p["cosmo"], p["expt"], p["Vfac"])
+    return forecast.integrate_segments(segments(), p["cosmo"], p["expt"], p["Vfac"])
 
 
 def one(task):
@@ -217,13 +215,14 @@ INDEPENDENT = [("channel", 14), ("channel", 21), ("channel", 29), ("channel", 37
 
 def independent_one(case):
     """Production and doubled quadrature orders against the nested adaptive Gauss-Kronrod integral."""
-    from rfisher.radiofisher import adaptive
+    from rfisher import validation
     start = time.time()
     p = prepared(case)
     production = forecast.integrate(p)
     refined = forecast.integrate(p, 2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
     scale = np.sqrt(np.abs(np.diag(production[0])) / p["Vfac"])
-    F, names, error = adaptive.fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p), scale)
+    F, names, error = validation.adaptive_fisher(p, forecast.radial_edges(p), lambda k: forecast.angular_edges(k, p),
+                                                 scale)
     return {"case": list(case), "names": names, "adaptive": F.tolist(), "adaptive_error_scaled": error,
             "production": production[0].tolist(), "refined": refined[0].tolist(), "seconds": time.time() - start}
 
@@ -232,7 +231,7 @@ def independent(out_path, workers):
     prior = {r["channel"]: r["damping_prior_information"] for r in read_table()["channels"]}
     with ProcessPoolExecutor(workers) as pool:
         runs = list(pool.map(independent_one, INDEPENDENT))
-    record = {"reference": "nested adaptive Gauss-Kronrod (radiofisher/adaptive.py, absolute tolerance 1e-11 on "
+    record = {"reference": "nested adaptive Gauss-Kronrod (validation.adaptive_fisher, absolute tolerance 1e-11 on "
                            "the matrix scaled to unit diagonal); differences are relative, and for Fisher elements "
                            "|F_ij - A_ij| / sqrt(A_ii A_jj)", "cases": {}}
     for r in runs:

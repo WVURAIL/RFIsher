@@ -1,8 +1,8 @@
 """The forecast reproduces the full RadioFisher code at commit ae723f7, and the
-residual hook behaves as documented. (Moved from RadioFisher's tests/test_forecast.py,
-release 1.2.0; Academic Free License 3.0, see src/rfisher/radiofisher/NOTICE.)
+residual hook behaves as documented.
 
-The matrices are integrated on the grid of the full code (reference_grid), to
+The matrices are integrated on the grid of the full code (the Simpson section
+of radiofisher.py), to
 compare like with like; the forecast itself integrates with the segmented
 quadrature. The reference was recorded with numpy 2.3.5 and scipy 1.18.0, where this code
 reproduces it exactly. The fit of the smooth spectrum amplifies roundoff, and on
@@ -16,14 +16,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-import scipy.integrate
 
+from rfisher import cosmologies, telescopes, validation
 from rfisher import radiofisher as rf
-from rfisher.inputs import pk_table_path
-from rfisher.radiofisher import baofisher as bf
-from rfisher.radiofisher import reference_grid
-from rfisher.radiofisher.instrument import LIGHT_SPEED_KM_S, mode_limits
+from rfisher.cosmologies import pk_table_path
+from rfisher.radiofisher import mode_limits
 
+# The reference was recorded from RadioFisher at commit ae723f7 (P. Bull and P. G. Ferreira).
 DATA = Path(__file__).parent / "data"
 REFERENCE = json.loads((DATA / "reference_ae723f7.json").read_text())
 PK = pk_table_path("planck2018")   # the P(k) table of the reference (RadioFisher's tests/data/pk_planck2018.dat)
@@ -38,8 +37,8 @@ def shelf(k, u, cn, cs):
 
 @pytest.fixture(scope="module")
 def inputs():
-    """The full code's inputs: its constants and baseline table (reference_grid.published)."""
-    cosmo, expt = reference_grid.published(rf.chime.cosmo, rf.chime.CHIME)
+    """The full code's inputs: its constants and baseline table (validation.published)."""
+    cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.EXPERIMENTS["chime"])
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)
     return cosmo, copy.deepcopy(expt), fns
@@ -47,14 +46,14 @@ def inputs():
 
 @pytest.fixture
 def small_grid(monkeypatch):
-    monkeypatch.setattr(reference_grid, "NSAMP_K", 121)
-    monkeypatch.setattr(reference_grid, "NSAMP_U", 201)
+    monkeypatch.setattr(rf, "NSAMP_K", 121)
+    monkeypatch.setattr(rf, "NSAMP_U", 201)
 
 
 @pytest.mark.parametrize("label,pres", [("scalar", 0.25), ("callable", shelf)])
 def test_fisher_matches_the_full_code(inputs, small_grid, label, pres):
     cosmo, expt, fns = inputs
-    F, names = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=pres), fns)
+    F, names = rf.simpson_fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=pres), fns)
     assert names == FITTED + ["_Pres"]
     ref = REFERENCE[label]
     expected_names = list(ref["names"])
@@ -67,7 +66,7 @@ def test_bin_setup_matches_the_full_code(inputs):
     cosmo, expt, fns = inputs
     c, e, volume_factor = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     for key, value in REFERENCE["setup"].items():
-        got = e[key] if key == "dnutot" else c[key]
+        got = e[key] if key == "dnutot" else rf.hi_density(c["z"]) if key == "omega_HI" else c[key]
         assert got == pytest.approx(value, rel=1e-13), key
     assert volume_factor > 0
 
@@ -75,7 +74,7 @@ def test_bin_setup_matches_the_full_code(inputs):
 def test_integrands_match_the_full_code(inputs, small_grid):
     cosmo, expt, fns = inputs
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
-    c["dfbao_dk"] = reference_grid.fbao_derivative(c["fbao"], reference_grid.grids()[0])   # as it was recorded
+    c["dfbao_dk"] = rf.fbao_derivative(c["fbao"], rf.simpson_grids()[0])   # as it was recorded
     ref = REFERENCE["integrands"]
     rows, names = rf.fisher_integrands(np.array(ref["k"]), np.array(ref["u"]), c, e)
     expected_names = list(ref["names"])
@@ -88,16 +87,16 @@ def test_integrands_match_the_full_code(inputs, small_grid):
 def test_residual_never_enters_the_covariance(inputs, small_grid):
     """The residual changes only the '_Pres' row and column of F."""
     cosmo, expt, fns = inputs
-    clean, names = reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
-    dirty, dnames = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
+    clean, names = rf.simpson_fisher(ZMIN, ZMAX, cosmo, expt, fns)
+    dirty, dnames = rf.simpson_fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=shelf), fns)
     assert dnames == names + ["_Pres"]
     np.testing.assert_array_equal(dirty[:-1, :-1], clean)
 
 
 def test_bias_is_linear_in_the_residual(inputs, small_grid):
     cosmo, expt, fns = inputs
-    one, _ = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.1), fns)
-    two, _ = reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.2), fns)
+    one, _ = rf.simpson_fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.1), fns)
+    two, _ = rf.simpson_fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=0.2), fns)
     np.testing.assert_allclose(two[:-1, -1], 2 * one[:-1, -1], rtol=1e-12)
 
 
@@ -108,16 +107,16 @@ def test_noise_cuts(inputs):
     knl = e["k_nl0"] * (1 + c["z"]) ** (2 / (2 + c["ns"]))
     q = np.array([[c["r"] * 0.05, c["r"] * 0.05, c["r"] * 0.05]])
     y = np.array([[c["rnu"] * kfg / 2, c["rnu"] * 0.05, c["rnu"] * 2 * knl]])
-    cn = rf.Cnoise(q, y, c, e)
-    assert cn[0, 0] == bf.INF_NOISE and cn[0, 2] == bf.INF_NOISE
-    assert 0 < cn[0, 1] < bf.INF_NOISE
+    cn = rf.noise_power(q, y, c, e)
+    assert cn[0, 0] == rf.INF_NOISE and cn[0, 2] == rf.INF_NOISE
+    assert 0 < cn[0, 1] < rf.INF_NOISE
 
 
 def test_an_unknown_mode_is_refused(inputs):
     cosmo, expt, fns = inputs
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     with pytest.raises(ValueError, match="interferometer modes"):
-        rf.Cnoise(np.ones((1, 1)), np.ones((1, 1)), c, dict(e, mode="dish"))
+        rf.noise_power(np.ones((1, 1)), np.ones((1, 1)), c, dict(e, mode="dish"))
 
 
 def test_paired_nodes_match_cartesian_grid(inputs):
@@ -143,8 +142,8 @@ def test_s_nl_is_the_damping_variance_derivative(inputs):
     step = 1e-3  # step in the damping variance sigma_nl^2
     high = dict(c, sigma_nl=np.sqrt(c["sigma_nl"]**2 + step))
     low = dict(c, sigma_nl=np.sqrt(c["sigma_nl"]**2 - step))
-    total = rf.Csignal(q, y, c, e) + rf.Cnoise(q, y, c, e)
-    numeric = (rf.Csignal(q, y, high, e) - rf.Csignal(q, y, low, e)) / (2 * step * total)
+    total = rf.signal_power(q, y, c, e) + rf.noise_power(q, y, c, e)
+    numeric = (rf.signal_power(q, y, high, e) - rf.signal_power(q, y, low, e)) / (2 * step * total)
     np.testing.assert_allclose(derivs[names.index("s_NL")], numeric, rtol=1e-8)
 
 
@@ -152,12 +151,12 @@ def test_the_reference_grid_integrates_a_separable_polynomial():
     k = np.linspace(0, 2, 7)
     mu = np.linspace(-1, 1, 9)
     integrand = mu[:, None]**2 * k[None, :]**2
-    assert reference_grid.integrate_grid(integrand, k, mu) == pytest.approx(16 / 9)
+    assert rf.integrate_grid(integrand, k, mu) == pytest.approx(16 / 9)
 
 
 def test_bao_derivative_grid_entirely_below_cutoff():
     k = np.linspace(0.001, 0.02, 7)
-    derivative = reference_grid.fbao_derivative(lambda nodes: nodes**2, k)
+    derivative = rf.fbao_derivative(lambda nodes: nodes**2, k)
     np.testing.assert_array_equal(derivative(k), 0)
 
 
@@ -175,17 +174,24 @@ def test_a_bin_centered_outside_the_bias_table_is_refused(inputs, bounds):
         rf.prepare_bin(*bounds, cosmo, expt, fns)
 
 
-def test_brightness_temperature_follows_the_dark_energy_model():
+def test_brightness_temperature_is_the_flat_lambda_cdm_expression():
     z = np.array([0.5, 1.5, 2.5])
-    cosmo = dict(rf.chime.cosmo, w0=-0.9, wa=0.2)
-    expected = bf.BRIGHTNESS_PREFACTOR_MK * cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2 / bf.Ez(cosmo, z)
-    np.testing.assert_allclose(bf.Tb(z, cosmo), expected, rtol=1e-14)
-    assert np.all(bf.Tb(z, cosmo) != bf.Tb(z, rf.chime.cosmo))
-    # LambdaCDM keeps the earlier expression to the last bit
-    om, ol = rf.chime.cosmo["omega_M_0"], rf.chime.cosmo["omega_lambda_0"]
-    flat = (bf.BRIGHTNESS_PREFACTOR_MK * rf.chime.cosmo["h"] * bf.omega_HI(z) * (1 + z) ** 2.0
-            / np.sqrt(om * (1 + z) ** 3.0 + (1 - om - ol) * (1 + z) ** 2.0 + ol))
-    np.testing.assert_array_equal(bf.Tb(z, rf.chime.cosmo), flat)
+    planck = cosmologies.parameters("planck2018")
+    om, ol = planck["omega_M_0"], planck["omega_lambda_0"]
+    flat = (rf.BRIGHTNESS_PREFACTOR_MK * planck["h"] * rf.hi_density(z) * (1 + z) ** 2.0
+            / np.sqrt(om * (1 + z) ** 3.0 + ol))
+    np.testing.assert_array_equal(rf.brightness_temperature(z, planck), flat)
+
+
+@pytest.mark.parametrize("change, message", [({"w0": -0.9}, "cosmological constant"),
+                                             ({"wa": 0.1}, "cosmological constant"),
+                                             ({"omega_lambda_0": 0.6}, "flat universe")])
+def test_a_cosmology_other_than_flat_lambda_cdm_is_refused(change, message):
+    cosmo = dict(cosmologies.parameters("planck2018"), **change)
+    with pytest.raises(ValueError, match=message):
+        rf.background_evolution_splines(cosmo)
+    with pytest.raises(ValueError, match=message):
+        rf.brightness_temperature(1.0, cosmo)
 
 
 def test_the_bin_takes_the_direct_derivative(inputs):
@@ -196,26 +202,26 @@ def test_the_bin_takes_the_direct_derivative(inputs):
 
 
 def test_the_reference_grid_takes_the_grid_derivative(inputs, monkeypatch):
-    """reference_grid.fisher replaces the direct derivative with the one interpolated on its k grid."""
+    """rf.simpson_fisher replaces the direct derivative with the one interpolated on its k grid."""
     cosmo, expt, fns = inputs
     seen = {}
-    monkeypatch.setattr(reference_grid, "fisher_integrands",
+    monkeypatch.setattr(rf, "fisher_integrands",
                         lambda k, u, c, e: seen.update(c=c) or ([np.ones((u.size, k.size))], ["x"]))
-    reference_grid.fisher(ZMIN, ZMAX, cosmo, expt, fns)
-    kgrid, _ = reference_grid.grids()
+    rf.simpson_fisher(ZMIN, ZMAX, cosmo, expt, fns)
+    kgrid, _ = rf.simpson_grids()
     k = np.array([0.01, 0.03, 0.075, 0.15])
-    np.testing.assert_array_equal(seen["c"]["dfbao_dk"](k), reference_grid.fbao_derivative(cosmo["fbao"], kgrid)(k))
+    np.testing.assert_array_equal(seen["c"]["dfbao_dk"](k), rf.fbao_derivative(cosmo["fbao"], kgrid)(k))
 
 
 @pytest.mark.parametrize("bounds", [(0.0, 1.0), (1.0, 1e-7), (1e-7, np.inf)])
 def test_invalid_reference_grid_wavenumbers_are_refused(bounds):
     with pytest.raises(ValueError, match="wavenumber bounds"):
-        reference_grid.grids(*bounds)
+        rf.simpson_grids(*bounds)
 
 
 def test_default_grid_is_the_historical_even_grid():
-    assert (reference_grid.NSAMP_K, reference_grid.NSAMP_U) == (500, 1500)
-    kgrid, ugrid = reference_grid.grids()
+    assert (rf.NSAMP_K, rf.NSAMP_U) == (500, 1500)
+    kgrid, ugrid = rf.simpson_grids()
     np.testing.assert_array_equal(kgrid, np.logspace(-7, 0, 500))
     np.testing.assert_array_equal(ugrid, np.linspace(-1, 1, 1500))
 
@@ -252,12 +258,12 @@ def test_noise_masks_are_elementwise_after_broadcasting(inputs):
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     q = c["r"] * np.array([[0.04], [0.05], [0.06]])      # a column of k_perp
     y = c["rnu"] * np.array([[0.0, 0.05]])               # a row: k_par = 0 is below the foreground cut
-    cn = rf.Cnoise(q, y, c, e)
+    cn = rf.noise_power(q, y, c, e)
     q_full, y_full = (np.array(a) for a in np.broadcast_arrays(q, y))
-    np.testing.assert_array_equal(cn, rf.Cnoise(q_full, y_full, c, e))
-    assert np.all(cn[:, 0] == bf.INF_NOISE) and np.all(cn[:, 1] < bf.INF_NOISE)
-    assert rf.Cnoise(q[1, 0], y[0, 0], c, e) == bf.INF_NOISE
-    assert rf.Cnoise(q[1, 0], y[0, 1], c, e) == cn[1, 1]
+    np.testing.assert_array_equal(cn, rf.noise_power(q_full, y_full, c, e))
+    assert np.all(cn[:, 0] == rf.INF_NOISE) and np.all(cn[:, 1] < rf.INF_NOISE)
+    assert rf.noise_power(q[1, 0], y[0, 0], c, e) == rf.INF_NOISE
+    assert rf.noise_power(q[1, 0], y[0, 1], c, e) == cn[1, 1]
     np.testing.assert_array_equal(rf.interferometer_response(q, y, c, e),
                                   rf.interferometer_response(q_full, y_full, c, e))
 
@@ -267,26 +273,23 @@ def test_the_signal_reads_the_prepared_bias(inputs):
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     kk, mm = np.meshgrid([0.05, 0.1], [0.2, 0.7])
     q, y = c["r"] * kk * np.sqrt(1 - mm**2), c["rnu"] * kk * mm
-    fresh = rf.Csignal(q, y, c, e)              # no earlier call is needed
+    fresh = rf.signal_power(q, y, c, e)              # no earlier call is needed
     rf.fisher_integrands(kk[0], mm[:, 0], c, e)
     assert "btot" not in c                      # no hidden state is written
-    np.testing.assert_array_equal(rf.Csignal(q, y, c, e), fresh)
+    np.testing.assert_array_equal(rf.signal_power(q, y, c, e), fresh)
     b, f = c["bHI"], c["f"]
-    ratio = rf.Csignal(q, y, dict(c, bHI=1.1 * b), e) / fresh
+    ratio = rf.signal_power(q, y, dict(c, bHI=1.1 * b), e) / fresh
     np.testing.assert_allclose(ratio, ((1.1 * b + f * mm**2) / (b + f * mm**2)) ** 2, rtol=1e-13)
-    np.testing.assert_array_equal(rf.Csignal(q, y, dict(c, btot=b), e), fresh)
-    with pytest.raises(ValueError, match="btot"):
-        rf.Csignal(q, y, dict(c, btot=1.1 * b), e)
 
 
 def test_bao_derivatives_promote_single_precision(inputs):
     cosmo, _expt, _fns = inputs
     k = np.array([0.05, 0.1, 0.15])
-    direct = bf.DirectBAODerivative(cosmo["fbao"])
+    direct = rf.DirectBAODerivative(cosmo["fbao"])
     np.testing.assert_array_equal(direct(k.astype(np.float32)), direct(k.astype(np.float32).astype(float)))
     grid = np.logspace(-3, 0, 200).astype(np.float32)
-    np.testing.assert_array_equal(reference_grid.fbao_derivative(cosmo["fbao"], grid)(k),
-                                  reference_grid.fbao_derivative(cosmo["fbao"], grid.astype(float))(k))
+    np.testing.assert_array_equal(rf.fbao_derivative(cosmo["fbao"], grid)(k),
+                                  rf.fbao_derivative(cosmo["fbao"], grid.astype(float))(k))
 
 
 @pytest.mark.parametrize("change", [{"aperp": 1.01}, {"apar": 0.99}])
@@ -324,7 +327,7 @@ def test_a_spectrum_that_misses_the_supported_modes_is_refused(inputs):
     kfg, _ = mode_limits(c, e)
     k, p = np.genfromtxt(PK).T
     keep = k >= 2 * kfg
-    late = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), _table(k[keep], p[keep]))
+    late = rf.load_power_spectrum(cosmologies.parameters("planck2018"), _table(k[keep], p[keep]))
     with pytest.raises(ValueError, match="does not cover the supported modes"):
         rf.prepare_bin(ZMIN, ZMAX, late, expt, fns)
 
@@ -342,9 +345,9 @@ def test_a_spectrum_without_anchors_above_the_fit_is_refused():
     k, p = np.genfromtxt(PK).T
     keep = k <= 0.357
     with pytest.raises(ValueError, match="two at or above k = 0.45"):
-        bf.spline_pk_nobao(k[keep], p[keep])
+        rf.spline_pk_nobao(k[keep], p[keep])
     with pytest.raises(ValueError, match="two at or above k = 0.45"):
-        rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), _table(k[keep], p[keep]))
+        rf.load_power_spectrum(cosmologies.parameters("planck2018"), _table(k[keep], p[keep]))
 
 
 @pytest.mark.parametrize("damage", ["reversed", "repeated", "nan", "zero_power", "negative_k", "complex"])
@@ -363,7 +366,7 @@ def test_invalid_spectrum_samples_are_refused(damage):
     else:
         p = p.astype(complex)
     with pytest.raises(ValueError, match="finite, positive"):
-        bf.spline_pk_nobao(k, p)
+        rf.spline_pk_nobao(k, p)
 
 
 @pytest.mark.filterwarnings("ignore::UserWarning")
@@ -371,13 +374,13 @@ def test_a_fit_without_positive_smooth_power_is_refused():
     k, p = np.genfromtxt(PK).T
     p = np.where((k > 0.1) & (k < 0.12), 1e-3 * p, p)      # a deep notch in the wiggle region
     with pytest.raises(ValueError, match="fitted smooth power"):
-        bf.spline_pk_nobao(k, p)
+        rf.spline_pk_nobao(k, p)
 
 
 def test_the_fitted_arrays_are_exposed():
     k, p = np.genfromtxt(PK).T
     pk_nobao, fbao = rf.spline_pk_nobao(k, p)
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(PK))
+    cosmo = rf.load_power_spectrum(cosmologies.parameters("planck2018"), str(PK))
     for fitted, attached in ((pk_nobao, cosmo["pk_nobao"]), (fbao, cosmo["fbao"])):
         np.testing.assert_array_equal(fitted.x, k)
         np.testing.assert_array_equal(fitted.y, attached.y)
@@ -394,24 +397,11 @@ def test_a_complex_residual_is_refused(inputs):
 def test_a_nonfinite_fisher_matrix_is_refused(inputs, small_grid):
     cosmo, expt, fns = inputs
     with pytest.raises(ValueError, match="not finite"):
-        reference_grid.fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=lambda k, u, cn, cs: np.full_like(k, np.inf)), fns)
+        rf.simpson_fisher(ZMIN, ZMAX, cosmo, dict(expt, P_res=lambda k, u, cn, cs: np.full_like(k, np.inf)), fns)
 
 
 # Options another telescope or survey would select. CHIME leaves them at their defaults, so these tests pin what
 # each one does.
-
-@pytest.mark.parametrize("omega_k", [0.05, -0.05])
-def test_a_curved_background_uses_the_curved_distance(omega_k):
-    """r(z) = c / (H0 sqrt|Omega_k|) sinh or sin of sqrt|Omega_k| times the integral of dz / E(z)."""
-    cosmo = dict(rf.chime.cosmo, omega_lambda_0=1 - rf.chime.cosmo["omega_M_0"] - omega_k)
-    _, distance, _, _ = rf.background_evolution_splines(cosmo, zmax=3.0, nsamples=3001)
-    z = 1.5
-    chi, _ = scipy.integrate.quad(lambda x: 1 / bf.Ez(cosmo, x), 0, z, epsabs=0, epsrel=1e-12)
-    shape = np.sinh if omega_k > 0 else np.sin
-    hubble_distance = LIGHT_SPEED_KM_S / (100 * cosmo["h"])
-    expected = hubble_distance / np.sqrt(abs(omega_k)) * shape(np.sqrt(abs(omega_k)) * chi)
-    assert distance(z) == pytest.approx(expected, rel=1e-6)
-
 
 @pytest.mark.parametrize("key,value,power", [("npol", 1.0, -1), ("Nbeam", 2, -1), ("effic", 0.35, -2)])
 def test_the_noise_follows_the_receiver_inputs(inputs, key, value, power):
@@ -420,7 +410,7 @@ def test_the_noise_follows_the_receiver_inputs(inputs, key, value, power):
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
     default = {"npol": 2.0, "Nbeam": 1, "effic": 0.7}[key]
     q, y = c["r"] * np.array([0.05, 0.08]), c["rnu"] * np.array([0.05, 0.1])
-    ratio = rf.Cnoise(q, y, c, dict(e, **{key: value})) / rf.Cnoise(q, y, c, e)
+    ratio = rf.noise_power(q, y, c, dict(e, **{key: value})) / rf.noise_power(q, y, c, e)
     np.testing.assert_allclose(ratio, (value / default) ** power, rtol=1e-13)
 
 
