@@ -130,10 +130,40 @@ projection B in the order of names.
   shipped. Only CHIME has an inter-cylinder selection; another telescope uses its baseline-density file as
   given. The survey damping prior uses CHIME's Overview bins (`telescopes.SURVEY_Z_EDGES`), so another
   telescope needs `--damping local` (each channel fits its own s_NL).
-- A cosmology is a parameter set in `cosmologies.py` with its P(k) table in `data/`. The model is flat
+- A cosmology is a parameter set in `cosmologies.FIDUCIALS` with its P(k) table in `data/` (named in
+  `cosmologies.PK_TABLES`) and a description in `cosmologies.COSMOLOGY_NAMES`. The model is flat
   LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
 - An interferer is a template function f(k, mu, cn, cs), added to `residual.TEMPLATES` or given as
   `--template package.module:function` (see above).
+
+## A forecast with three choices: the CHIME Overview
+
+One call forecasts one band with three choices made by name: the telescope, the cosmology and the
+interferer. The CHIME Overview reproduction (`overview.py`, `rfisher overview`) is that call with CHIME on
+all its baselines, Planck 2018 and no interferer, over the Overview's 15 redshift bins:
+
+```python
+from rfisher import forecast, overview, telescopes
+from rfisher.bands import Band, RedshiftBin
+
+bins = overview.overview_bins("chime")    # pairs of telescopes.SURVEY_Z_EDGES["chime"]
+F, names, p = forecast.band_fisher(RedshiftBin(*bins[4]), telescope="chime", baselines="all",
+                                   cosmology="planck2018", template=None)   # template=None: no interferer
+result = overview.forecast(bins, telescope="chime", cosmology="planck2018")
+result["sigma_dv"]      # sigma(D_V)/D_V per bin, s_NL shared across the bins
+
+# the same call for a band given by frequency, with the flat DTV residual as the interferer
+F, names, p = forecast.band_fisher(Band(0, 600.0, 606.0), cosmology="planck2018")   # names end with '_Pres'
+```
+
+`overview.py` holds only what is the Overview's own: the bins (a telescope's survey bins; a telescope
+without them is refused), the parameters that vary per bin (A, b sigma_8, f sigma_8 and the two dilations)
+and the one shared (s_NL), and their combination into sigma(D_V)/D_V. On the command line,
+`rfisher overview --telescope chime --cosmology planck2018` (the defaults). The forecast uses the exact
+flat-LambdaCDM background (`radiofisher.background`). The published Overview values come from the published
+inputs, the published background and the published code's grid: `validation.published_overview()` applies
+`validation.published()` (with the growth index 0.55) to the same cosmology and telescope and integrates on
+`radiofisher.background_evolution_splines` (see Credits and licences below).
 
 The nonlinear module is a focused local BAO-model validation helper, separate
 from table generation. See docs/PAPER_CODE_MAP.md.
@@ -234,7 +264,12 @@ files are in `rfisher/data`. The backend functions have PEP 8 names
 `simpson_grids`; `validation.adaptive_fisher`), with no aliases for the old
 ones; dictionary keys are unchanged. The background and T_b are flat LambdaCDM
 only (`check_flat_lcdm` refuses curvature and w0-wa, as the P(k) tables do).
-`damping.with_prior` is removed; use `tolerance.with_damping_prior`.
+`damping.with_prior` is removed; use `tolerance.with_damping_prior`. The
+CHIME Overview reproduction is the forecast call with three named choices
+(`forecast.band_fisher`: telescope, cosmology, interferer or none), with
+bands given by redshift (`bands.RedshiftBin`) or frequency (`bands.Band`);
+`overview.prepared_bin` is removed, and `rfisher overview` takes
+`--telescope` and `--cosmology`.
 
 Also in 3.0.0, the forecast's background is exact for flat LambdaCDM
 (`radiofisher.background`): H(z) in closed form, r(z) by quadrature, and the

@@ -15,8 +15,15 @@ gives the published inputs). On 6 MHz channels, it gives
 the clean forecast that the Overview figure draws beside it; the tolerance
 table computes its own clean error from each channel's Fisher matrix.
 
-Each bin is integrated with the segmented quadrature of the channel
-forecast (forecast.integrate), at the same orders.
+Each bin is the forecast a user makes with three choices
+(forecast.band_fisher): the telescope ("chime", all baselines), the
+cosmology ("planck2018") and the interferer (none: the clean forecast). It
+is set up and integrated as a channel of the table is, with the segmented
+quadrature at the same orders. What is the Overview's own is here: its bins
+(the telescope's survey bins, telescopes.SURVEY_Z_EDGES), which parameters
+vary per bin and which are shared, and the combination into
+sigma(D_V)/D_V. Another telescope with survey bins, or another cosmology,
+is a different name.
 """
 import itertools
 import os
@@ -24,41 +31,33 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from . import cosmologies, telescopes
-from . import radiofisher as rf
-from .bands import NU21_MHZ, channels
-from .forecast import K_RANGE, STEP, integrate
+from . import forecast as rfisher_forecast
+from . import telescopes
+from .bands import RedshiftBin, channels
 from .results import summarize_fisher
-from .telescopes import chime
 from .tolerance import DV_WEIGHTS
 
 OVERVIEW_COSMOLOGY = "planck2018"   # the Overview's fiducial, so the reproduction can be checked
+OVERVIEW_TELESCOPE = "chime"
+OVERVIEW_BASELINES = "all"          # every baseline of the as-built array, as the Overview's forecast uses
 PER_BIN = ("A", "bs8", "fs8", "aperp", "apar")
 SHARED = ("s_NL",)
 
 
-def overview_bins() -> list:
-    """The Overview's 15 redshift bins (telescopes.chime.SURVEY_Z_EDGES) as (z_min, z_max)."""
-    return list(itertools.pairwise(chime.SURVEY_Z_EDGES))
+def overview_bins(telescope: str = OVERVIEW_TELESCOPE) -> list:
+    """The telescope's survey bins (telescopes.SURVEY_Z_EDGES) as (z_min, z_max); for CHIME the Overview's 15."""
+    return list(itertools.pairwise(telescopes.survey_z_edges(telescope)))
 
 
 def channel_bins() -> list:
     return [(b.z_min, b.z_max) for b in channels()]
 
 
-def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
-    """One Overview bin set up for the segmented quadrature: all baselines, the clean forecast."""
-    cosmo = cosmologies.cosmology(cosmology)
-    expt = telescopes.experiment(baselines="all")
-    c, e, vfac = rf.prepare_bin(zmin, zmax, cosmo, expt, cosmologies.background(cosmo), K_RANGE[1],
-                                       bao_step=STEP)
-    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.asarray(e["n(x)"].x)}
-
-
 def bin_fisher(task):
-    """RadioFisher's clean Fisher matrix for one bin ((z_min, z_max), cosmology), as the Overview computed it."""
-    (zmin, zmax), name = task
-    F, names = integrate(prepared_bin(zmin, zmax, name))
+    """The clean Fisher matrix of one bin: task = ((z_min, z_max), cosmology, telescope)."""
+    (zmin, zmax), cosmology, telescope = task
+    F, names, _ = rfisher_forecast.band_fisher(RedshiftBin(zmin, zmax), telescope=telescope, cosmology=cosmology,
+                                               baselines=OVERVIEW_BASELINES, template=None)
     return F, list(names)
 
 
@@ -92,15 +91,16 @@ def combine(matrices: list, names: list) -> dict:
     return {"sigma_dv": distances.sigma.tolist(), "sigma_fs8": result.sigma[growth].tolist()}
 
 
-def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
-    """The Overview forecast over ``bins`` (a list of (z_min, z_max)) in the named cosmology."""
+def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY,
+             telescope: str = OVERVIEW_TELESCOPE) -> dict:
+    """The Overview forecast over ``bins`` (a list of (z_min, z_max)) with the named cosmology and telescope."""
     bins = list(bins)
     if not bins:
         raise ValueError("at least one redshift bin is required")
     if workers is not None and workers < 1:
         raise ValueError("workers must be positive")
     workers = min(len(bins), workers or os.cpu_count() or 1)
-    tasks = [(b, cosmology) for b in bins]
+    tasks = [(b, cosmology, telescope) for b in bins]
     if workers == 1:
         results = [bin_fisher(task) for task in tasks]
     else:
@@ -111,16 +111,17 @@ def forecast(bins: list, workers: int | None = None, cosmology: str = OVERVIEW_C
         raise ValueError("the bins' matrices name different parameters")
     out = combine([F for F, _ in results], names)
     out["cosmology"] = cosmology
-    out["bins"] = [{"z_min": lo, "z_max": hi, "z_center": 0.5 * (lo + hi),
-                    "nu_low_mhz": NU21_MHZ / (1 + hi), "nu_high_mhz": NU21_MHZ / (1 + lo)} for lo, hi in bins]
+    out["bins"] = [{"z_min": b.z_min, "z_max": b.z_max, "z_center": b.z_center, "nu_low_mhz": b.low_mhz,
+                    "nu_high_mhz": b.high_mhz} for b in (RedshiftBin(lo, hi) for lo, hi in bins)]
     return out
 
 
-def reference(workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
-    """Both binnings in one cosmology: the Overview's 15 bins and the 6 MHz channels."""
+def reference(workers: int | None = None, cosmology: str = OVERVIEW_COSMOLOGY,
+              telescope: str = OVERVIEW_TELESCOPE) -> dict:
+    """Both binnings with one cosmology and telescope: the survey bins (the Overview's 15) and the 6 MHz channels."""
     bands = channels()
-    dtv = forecast(channel_bins(), workers, cosmology)
+    dtv = forecast(channel_bins(), workers, cosmology, telescope)
     for row, b in zip(dtv["bins"], bands, strict=True):
         row["channel"] = b.channel
-    return {"cosmology": cosmology, "overview_bins": forecast(overview_bins(), workers, cosmology),
+    return {"cosmology": cosmology, "overview_bins": forecast(overview_bins(telescope), workers, cosmology, telescope),
             "channels": dtv, "method": __doc__.split("\n\n")[1].replace("\n", " ")}

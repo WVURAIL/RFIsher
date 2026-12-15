@@ -1,6 +1,6 @@
 """rfisher table    -- forecast every channel and write the table
 rfisher figures  -- draw the per-channel plates and the summary from a table
-rfisher overview -- reproduce the CHIME Overview forecast, then run it in 6 MHz channels
+rfisher overview -- reproduce the CHIME Overview forecast, then run it in 6 MHz channels (--telescope, --cosmology)
 """
 import argparse
 from pathlib import Path
@@ -28,6 +28,8 @@ def main(argv=None):
     o = sub.add_parser("overview", help="reproduce the CHIME Overview forecast and run it in 6 MHz channels")
     o.add_argument("--out", type=Path, required=True)
     o.add_argument("--workers", type=int)
+    o.add_argument("--telescope", default="chime", help="telescope, which must have survey bins (default: chime)")
+    o.add_argument("--cosmology", default="planck2018", help="cosmology (default: planck2018, the Overview's)")
     args = ap.parse_args(argv)
     pick = None
     if getattr(args, "channels", None) is not None:
@@ -64,6 +66,15 @@ def main(argv=None):
         from .telescopes import TELESCOPES
         if args.telescope not in TELESCOPES:
             ap.error(f"unknown telescope {args.telescope!r}; choose one of {', '.join(sorted(TELESCOPES))}")
+    if args.command == "overview":
+        from .cosmologies import FIDUCIALS
+        from .telescopes import survey_z_edges
+        if args.cosmology not in FIDUCIALS:
+            ap.error(f"unknown cosmology {args.cosmology!r}; choose one of {', '.join(sorted(FIDUCIALS))}")
+        try:
+            survey_z_edges(args.telescope)
+        except ValueError as error:
+            ap.error(str(error))
     if getattr(args, "backend", "radiofisher") != "radiofisher":
         from .forecast import BACKENDS
         if args.backend not in BACKENDS:
@@ -97,8 +108,8 @@ def main(argv=None):
         from .figures import overview_figure
         from .overview import reference
         args.out.mkdir(parents=True, exist_ok=True)
-        result = reference(args.workers)
-        path = args.out / "overview_planck2018.json"
+        result = reference(args.workers, args.cosmology, args.telescope)
+        path = args.out / f"overview_{args.cosmology}.json"
         path.write_text(json.dumps(result, indent=1) + "\n")
         print(path)
         print(overview_figure(result, args.out))

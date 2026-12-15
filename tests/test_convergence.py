@@ -10,6 +10,7 @@ import pytest
 
 from rfisher import bands, forecast, overview, read_table
 from rfisher import radiofisher as rf
+from rfisher.bands import RedshiftBin
 from rfisher.tolerance import tolerance
 
 PRODUCTION = (forecast.RADIAL_ORDER, forecast.ANGULAR_ORDER)
@@ -55,7 +56,8 @@ def test_the_published_grid_is_farther_from_the_refined_tolerance(channel_14):
 def test_the_overview_bin_converges_in_quadrature_order():
     """First Overview bin. Measured 2026-12-14: production orders 1.9e-10 from doubled orders in sigma(D_V)/D_V,
     the published grid 1.2e-2 from them (tools/convergence_2026-12-14.json). The bounds are 1e-8 and 1e-3."""
-    p = overview.prepared_bin(*overview.overview_bins()[0])
+    p = forecast.prepare_named(RedshiftBin(*overview.overview_bins()[0]), cosmology=overview.OVERVIEW_COSMOLOGY,
+                               baselines=overview.OVERVIEW_BASELINES, template=None)
     sigma = {name: overview.combine([F], names)["sigma_dv"][0] for name, (F, names) in (
         ("production", forecast.integrate(p, *PRODUCTION)), ("refined", forecast.integrate(p, *REFINED)),
         ("published grid", _published_grid(p)))}
