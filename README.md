@@ -19,6 +19,8 @@ power unchanged.
 
 ## Run
 
+RFIsher needs Python 3.12 or later.
+
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
     rfisher overview --out out/reference
@@ -38,10 +40,13 @@ The last printed digits of the table depend on the smooth and oscillatory parts 
 P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
 the near-cancelling channels 16 and 21. The fitted parts of record are shipped
 (`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
-`inputs.cosmology(frozen=True)` uses them in place of the fit. The P(k) tables cover flat LambdaCDM only
+`inputs.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
+so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
+moved to CODATA 2022); the table's provenance records the SciPy version. The P(k) tables cover flat LambdaCDM only
 (w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
 
-The baseline density is the packaged inter-cylinder n(x), interpolated linearly between its knots. The
+The baseline density is the packaged inter-cylinder table in meters, n(d), converted to x = u / nu with the
+forecast's speed of light and interpolated linearly between its knots. The
 physical pairs start at 22 m; the interpolation gives the bin below 22 m a small positive weight, as the
 published density does. The dissertation reports the sensitivity to that convention.
 
@@ -107,10 +112,10 @@ projection B in the order of names.
 
 `--telescope` selects chime, the only telescope shipped. A telescope is plain
 data: a dict of the keys `rfisher/radiofisher/chime.py` lists (geometry,
-T_sys(z), survey band, area, channel width and the n(x) baseline-density
-file). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
+T_sys(z), survey band, area, channel width and the baseline-density file,
+`'n(d)'` in meters or `'n(x)'`). `inputs.TELESCOPES` names it and `inputs.EXPERIMENTS` holds it, so
 another telescope is one more entry in both. Only CHIME has an inter-cylinder
-selection; another telescope uses its n(x) file as given. The survey damping
+selection; another telescope uses its baseline-density file as given. The survey damping
 prior uses CHIME's Overview bins, so another telescope needs `--damping local`
 (each channel fits its own s_NL).
 
@@ -202,6 +207,11 @@ light; experiments give `'n(d)'` (meters) or `'n(x)'` (x). The single-valued
 switches `use` and `epsilon_fg` are removed. The published inputs live only in
 `reference_grid.published()`, and with them the ae723f7 fixture and the
 published-grid Overview are unchanged bit for bit.
+
+Also in 3.0.0: Python 3.12 is the minimum. NumPy >= 1.26.4 and SciPy >= 1.11.4
+are declared, and CI tests those floors: the OpenBLAS in the NumPy 1.23 wheel
+gives wrong results in five forecast tests on AVX-512 runners (up to 0.33% in
+sigma(D_V)).
 
 2.1.0 (unreleased). `rfisher overview` runs on the segmented quadrature like
 every other forecast; the Simpson grid of the published RadioFisher code is

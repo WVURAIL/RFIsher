@@ -199,8 +199,9 @@ def test_an_unknown_damping_or_telescope_is_refused():
 def test_on_chime_the_survey_holds_far_more_than_any_channel():
     survey = damping.default_survey_information()
     assert len(survey["bins"]) == 15 and survey["information"] > 0
-    # the prior of every row of the shipped table
-    assert survey["information"] == pytest.approx(read_table()["inputs"]["damping"]["information"], rel=1e-9)
+    # the prior of every row of the shipped table. 1e-8: m_p and m_e come from the installed SciPy's CODATA edition,
+    # which moves the brightness prefactor by 1.35e-9 between the 2018 and 2022 editions (3.6e-9 here)
+    assert survey["information"] == pytest.approx(read_table()["inputs"]["damping"]["information"], rel=1e-8)
     r = row(channels()[18])   # channel 32
     assert r["damping"]["mode"] == "survey"
     # a 6 MHz slice is a small part of the survey's grip on s_NL

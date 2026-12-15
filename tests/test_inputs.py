@@ -132,7 +132,9 @@ def test_the_saved_split_reproduces_the_shipped_table():
     shipped = next(r for r in read_table()["channels"] if r["channel"] == 16)
     F, names, _ = forecast.channel_fisher(channel(16), cosmo=inputs.cosmology(frozen=True))
     t = tolerance(F, names, shipped["damping_prior_information"])
-    assert t["sigma_dv"] == pytest.approx(shipped["sigma_dv"], rel=1e-9, abs=0)
+    # 1e-8: m_p and m_e come from the installed SciPy's CODATA edition, which moves the brightness prefactor by
+    # 1.35e-9 between the 2018 and 2022 editions (1.7e-9 in sigma_dv here)
+    assert t["sigma_dv"] == pytest.approx(shipped["sigma_dv"], rel=1e-8, abs=0)
     assert t["a_tol"] == pytest.approx(shipped["a_tol"], rel=1e-7, abs=0)
 
 
