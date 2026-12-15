@@ -10,7 +10,11 @@ ae723f7 and of the published CHIME pipeline (the chime-update branch at
 derivative interpolated on the k grid. Its only use is to compare like with
 like against numbers those codes produced: the fixture
 tests/radiofisher/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of
-the published pipeline. It is not exported from rfisher.radiofisher.
+the published pipeline. It is not exported from rfisher.radiofisher, and no
+command reaches it.
+
+published_overview() repeats the CHIME Overview reproduction on this grid, the
+like-for-like comparison with the published pipeline.
 
 (Phil Bull & Pedro G. Ferreira, 2013--2014; cut to the CHIME path in 2026)
 """
@@ -113,3 +117,22 @@ def fisher(zmin, zmax, cosmo, expt, cosmo_fns, kmin=1e-7, kmax=1.0):
     if not np.isfinite(F).all():
         raise ValueError("the Fisher matrix is not finite")
     return F, paramnames
+
+
+def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
+    """The CHIME Overview reproduction on the published code's grid: per-bin sigma(D_V)/D_V and sigma(f sigma_8).
+
+    Each bin is fisher() with the Overview's inputs (all baselines, Planck 2018 by default), and the bins are
+    combined jointly with s_NL shared, as rfisher.overview.forecast combines them. This is a validation helper
+    for comparisons with the published pipeline, which integrates on this grid; RFIsher's own reproduction is
+    rfisher.overview.forecast, on the segmented quadrature.
+    """
+    from rfisher import inputs, overview  # the backend does not depend on the package at import
+
+    bins = overview.overview_bins() if bins is None else list(bins)
+    cosmo = inputs.cosmology(cosmology)
+    expt = inputs.experiment(baselines="all")
+    background = inputs.background(cosmo)
+    results = [fisher(zmin, zmax, cosmo, expt, background) for zmin, zmax in bins]
+    return overview.combine([F for F, _ in results], results[0][1])
+

@@ -45,14 +45,19 @@ def channel_bins() -> list:
     return [(b.z_min, b.z_max) for b in channels()]
 
 
-def bin_fisher(task):
-    """RadioFisher's clean Fisher matrix for one bin ((z_min, z_max), cosmology), as the Overview computed it."""
-    (zmin, zmax), name = task
-    cosmo = inputs.cosmology(name)
+def prepared_bin(zmin: float, zmax: float, cosmology: str = OVERVIEW_COSMOLOGY) -> dict:
+    """One Overview bin set up for the segmented quadrature: all baselines, the clean forecast."""
+    cosmo = inputs.cosmology(cosmology)
     expt = inputs.experiment(baselines="all")
     c, e, vfac = baofisher.prepare_bin(zmin, zmax, cosmo, expt, inputs.background(cosmo), K_RANGE[1],
                                        bao_step=STEP)
-    F, names = integrate({"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]})
+    return {"cosmo": c, "expt": e, "Vfac": vfac, "knots": np.genfromtxt(e["n(x)_file"])[:, 0]}
+
+
+def bin_fisher(task):
+    """RadioFisher's clean Fisher matrix for one bin ((z_min, z_max), cosmology), as the Overview computed it."""
+    (zmin, zmax), name = task
+    F, names = integrate(prepared_bin(zmin, zmax, name))
     return F, list(names)
 
 
