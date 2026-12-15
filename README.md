@@ -140,6 +140,10 @@ only for what was recorded on it: the CHIME Overview reproduction
 
 ## Changes
 
+Unreleased. NumPy >= 1.26.4 and SciPy >= 1.11.4 are declared, and CI tests those
+floors: the OpenBLAS in the NumPy 1.23 wheel gives wrong results in five forecast
+tests on AVX-512 runners (up to 0.33% in sigma(D_V)).
+
 2.0.0 (2026-12-14). The separate `radiofisher` package is no longer needed:
 its forecast lives in `rfisher.radiofisher` (see above). Every forecast output
 is bit-identical to RFIsher 1.2.0 with RadioFisher 1.2.0
