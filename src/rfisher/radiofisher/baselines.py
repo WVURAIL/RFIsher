@@ -30,7 +30,7 @@ CYLINDERS, CYLINDER_SPACING_M = 4, 22.0
 FEEDS, FEED_SPACING_M = 256, 0.3048
 BINS, BIN_WIDTH_M = 289, 0.3529521579332808   # RadioFisher's bins in meters (above)
 INTER_FILE = "nd_CHIME_inter.dat"   # the inter-cylinder table's name; RFIsher ships it (rfisher.baselines)
-ALL_FILE = Path(__file__).parent / "data" / "nd_CHIME_all.dat"   # every pair, CHIME's default (chime.py)
+ALL_FILE = Path(__file__).parents[1] / "data" / "nd_CHIME_all.dat"   # every pair, CHIME's default (chime.py)
 
 
 def bin_centers_m() -> np.ndarray:

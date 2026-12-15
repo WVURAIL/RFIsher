@@ -44,7 +44,7 @@ PUBLISHED_NU21_MHZ = 1420.406
 PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
 PUBLISHED_CHANNEL_WIDTH_MHZ = 0.390
 PUBLISHED_YEAR_HOURS = 8760.0
-PUBLISHED_DENSITY = Path(__file__).parent / "data" / "nx_CHIME_800.dat"
+PUBLISHED_DENSITY = Path(__file__).parents[1] / "data" / "nx_CHIME_800.dat"
 
 # Samples in k and mu for the Simpson integration in fisher(). Both counts are even, and scipy's
 # rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.
