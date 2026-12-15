@@ -25,8 +25,8 @@ power unchanged.
     python -m pytest -q
 
 The table uses the adopted cosmology, inter-cylinder baselines, six fitted
-parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,760 retained
-hours. The Overview command repeats the clean reference forecast on the same
+parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,766 retained
+hours (a Julian year). The Overview command repeats the clean reference forecast on the same
 segmented quadrature as the table (its test compares with this package's own
 result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
 Each channel shares the damping s_NL with the survey, as the CHIME Overview
@@ -129,6 +129,14 @@ the fork were left out. Philip Bull and Pedro G. Ferreira wrote RadioFisher
 (2013 to 2014); Simon Foreman wrote the CHIME configuration; E. Castorina
 computed the HI bias table. Cite Bull et al. (2015) if you use the forecast.
 
+The forecast uses the SI speed of light (`scipy.constants.c`), the measured
+21 cm frequency 1420.405751768 MHz (Hellwig et al. 1970), a brightness
+prefactor computed from constants and the 21 cm emission rate of Gould (1994),
+CHIME's channel width 400 MHz / 1024 and a Julian year. The baseline densities
+are tables in meters (`nd_CHIME_inter.dat`, `nd_CHIME_all.dat`, built from the
+array layout by `rfisher.baselines`), which the forecast converts to
+x = u / nu with its own speed of light.
+
 Licences: `src/rfisher/radiofisher` and `tests/radiofisher` are under the
 Academic Free License 3.0 (`src/rfisher/radiofisher/LICENSE`, with the credits
 and the changes in `src/rfisher/radiofisher/NOTICE`). Everything else in
@@ -142,13 +150,16 @@ knots). The Simpson grid of the published RadioFisher code is kept only as a
 validation reference (`radiofisher/reference_grid.py`, not a forecast route):
 the tests compare it, and the integrands, with the numbers of the full code at
 commit ae723f7 (`tests/radiofisher/data/reference_ae723f7.json`). No command
-reaches it. To repeat the Overview's 15 bins on the published grid, for a
+reaches it. Those codes used other inputs (c = 300000 km/s, 1420.406 MHz,
+188 mK, 0.390 MHz, a 365-day year and RadioFisher's baseline table in x);
+`reference_grid.published()` applies them, and they appear nowhere else. To
+repeat the Overview's 15 bins on the published grid with those inputs, for a
 comparison with the published CHIME pipeline:
 
 ```python
 from rfisher.radiofisher import reference_grid
 
-published = reference_grid.published_overview()  # Planck 2018, all baselines, clean
+published = reference_grid.published_overview()  # Planck 2018, all baselines, clean, published inputs
 published["sigma_dv"]    # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
 published["sigma_fs8"]   # sigma(f sigma_8) per bin
 ```
@@ -162,8 +173,10 @@ curved and w0-wa backgrounds). The rest of the RadioFisher lineage is
 elsewhere:
 
 - The original RadioFisher, about 33,000 lines of Python: the other
-  experiments, galaxy surveys and CMB priors, the full parameter set and the
-  plotting scripts. `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
+  experiments, galaxy surveys and CMB priors, the full parameter set, the
+  switches for the RSD, volume and other dilation derivatives (`use`), the
+  foreground residual `epsilon_fg`, and the plotting scripts.
+  `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
 - The WVURAIL fork this backend was cut from, archived: nominal inputs for
   CHORD, HIRAX and the CHIME/FRB outriggers (`arrays.py`), the dish
   interferometer mode, and the grid BAO derivative outside the published
@@ -175,6 +188,20 @@ elsewhere:
   behind `chime-update`.
 
 ## Changes
+
+3.0.0 (unreleased). Every forecast number changes: the forecast uses the SI
+speed of light (299792.458 km/s, was 300000), the measured 21 cm frequency
+(1420.405751768 MHz, was 1420.406), a brightness prefactor computed from
+constants (191.06 mK, was 188), CHIME's channel width 400/1024 = 0.390625 MHz
+(was 0.390) and a Julian year of 8766 h (was 8760 h, also the default retained
+hours). `radiofisher/units.py` is removed; each constant lives in the module
+that uses it. The baseline tables are in meters on the same bins as before
+(`nd_CHIME_inter.dat` replaces `nx_CHIME_inter.dat`; `nd_CHIME_all.dat` is
+CHIME's all-baseline table), converted to x with the forecast's speed of
+light; experiments give `'n(d)'` (meters) or `'n(x)'` (x). The single-valued
+switches `use` and `epsilon_fg` are removed. The published inputs live only in
+`reference_grid.published()`, and with them the ae723f7 fixture and the
+published-grid Overview are unchanged bit for bit.
 
 2.1.0 (unreleased). `rfisher overview` runs on the segmented quadrature like
 every other forecast; the Simpson grid of the published RadioFisher code is

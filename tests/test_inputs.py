@@ -1,10 +1,10 @@
 import copy
 
 import pytest
+from scipy.constants import Julian_year, hour, mega
 
 from rfisher import inputs, pk_cache
 from rfisher import radiofisher as rf
-from rfisher.radiofisher.units import HOUR_IN_MHZ_INVERSE
 
 
 def test_the_power_spectrum_tables_belong_to_their_cosmologies():
@@ -37,8 +37,8 @@ def test_densities_are_all_or_none():
 
 
 def test_one_retained_year():
-    assert inputs.experiment()["ttot"] == 8760.0 * HOUR_IN_MHZ_INVERSE
-    assert inputs.experiment(100.0)["ttot"] == 100.0 * HOUR_IN_MHZ_INVERSE
+    assert inputs.experiment()["ttot"] == Julian_year * mega
+    assert inputs.experiment(100.0)["ttot"] == 100.0 * hour * mega
 
 
 def test_the_latest_cosmology_has_its_own_table():
@@ -78,7 +78,7 @@ def test_an_unknown_telescope_is_refused():
     with pytest.raises(ValueError, match="telescope"):
         inputs.describe("nope")
     assert inputs.describe("chime", "all") == "CHIME (CHIME Overview), all baselines"
-    assert inputs.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * HOUR_IN_MHZ_INVERSE)
+    assert inputs.experiment(hours=10.0)["ttot"] == pytest.approx(10.0 * hour * mega)
     with pytest.raises(ValueError, match="telescope"):   # the nominal arrays are not part of RFIsher
         inputs.experiment(telescope="chord")
 

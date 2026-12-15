@@ -59,19 +59,19 @@ def test_the_overview_title_names_its_cosmology(tmp_path, monkeypatch, cosmology
     ref = {"cosmology": cosmology, "overview_bins": fake_forecast(overview.overview_bins(), cosmology=cosmology),
            "channels": fake_forecast(overview.channel_bins(), cosmology=cosmology)}
     figures.overview_figure(ref, tmp_path)
-    assert titles == [f"CHIME Overview forecast, one clean year ({label}, CHIME, 8,760 h)"]
+    assert titles == [f"CHIME Overview forecast, one clean year ({label}, CHIME, 8,766 h)"]
 
 
 def test_the_summary_title_names_what_differs_from_the_shipped_table():
     t = table.read_table()
     assert figures.summary_title(t) == ("RFIsher channel table: one RadioFisher forecast per 6 MHz channel, "
-                                        "flat additive DTV power, 8,760 retained hours, D_V (cmbspa2026)")
+                                        "flat additive DTV power, 8,766 retained hours, D_V (cmbspa2026)")
     other = dict(t, channels=[dict(t["channels"][0], high_mhz=472.0), dict(t["channels"][1], high_mhz=479.0)],
                  inputs=dict(t["inputs"], telescope="chord", experiment="CHORD (nominal), all baselines",
                              residual="mymodule:shelf", backend="mymodule:fisher"))
     assert figures.summary_title(other) == ("RFIsher channel table: one mymodule:fisher forecast per channel, "
                                             "residual mymodule:shelf, CHORD (nominal), all baselines, "
-                                            "8,760 retained hours, D_V (cmbspa2026)")
+                                            "8,766 retained hours, D_V (cmbspa2026)")
 
 
 def drawn_figures(monkeypatch):

@@ -123,10 +123,14 @@ def joint_response(bins, shared):
 
 def historical(label):
     rf, _, fisher, data = backend()
-    cosmo = rf.load_power_spectrum(copy.deepcopy(rf.chime.cosmo), str(data["pk"]))
+    cosmo, expt = copy.deepcopy(rf.chime.cosmo), copy.deepcopy(rf.chime.CHIME)
+    if not TWO_PACKAGE:   # the fixture's inputs: the published constants, table and year (reference_grid.published)
+        from rfisher.radiofisher import reference_grid
+        cosmo, expt = reference_grid.published(cosmo, expt)
+    else:
+        expt["ttot"] = 8760.0 * 3600 * 1_000_000   # one retained year of 365 days in MHz^-1
+    cosmo = rf.load_power_spectrum(cosmo, str(data["pk"]))
     fns = rf.background_evolution_splines(cosmo)
-    expt = copy.deepcopy(rf.chime.CHIME)
-    expt["ttot"] = 8760.0 * 3600 * 1_000_000   # one retained year in MHz^-1
     pres = {"scalar": 0.25, "callable": shelf, "clean": None}[label]
     F, names = fisher(1.20, 1.25, cosmo, expt if pres is None else dict(expt, P_res=pres), fns)
     return {"F": F, "names": list(names)}

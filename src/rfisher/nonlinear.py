@@ -32,19 +32,10 @@ from .radiofisher.results import summarize_fisher
 from .tolerance import DV_WEIGHTS, FITTED
 
 PARAMETERS = tuple(FITTED)
-DILATION_FLAGS = {
-    "alpha_volume": False,
-    "alpha_rsd_angle": False,
-    "alpha_rsd_shift": False,
-    "alpha_bao_shift": True,
-    "alpha_pk_shift": False,
-}
 
 
 def check_conventions(prepared):
-    c, e = prepared["cosmo"], prepared["expt"]
-    if any(e["use"].get(k) != v for k, v in DILATION_FLAGS.items()):
-        raise ValueError("finite model supports only the declared BAO-shift dilation switches")
+    c = prepared["cosmo"]
     if c["aperp"] != 1 or c["apar"] != 1:
         raise ValueError("the finite model requires unit fiducial dilations")
     if c["fbao"]._kind != "linear" or np.any(np.asarray(c["fbao"].fill_value) != 0):

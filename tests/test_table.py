@@ -155,9 +155,9 @@ def test_another_telescope_is_one_more_description(monkeypatch):
     assert r["normalization"]["temperature_mK"] == 110e3
     t = build_table([channel(19)], workers=1, telescope="hot", damping="local")
     assert t["inputs"]["telescope"] == "hot" and t["inputs"]["experiment"] == "CHIME at 110 K, all baselines"
-    density = chime.CHIME["n(x)"]
+    density = chime.CHIME["n(d)"]
     assert t["inputs"]["baselines"] == "all"
-    assert t["provenance"]["baseline_density"] == {"name": "nx_CHIME_800.dat", "sha256": pk_cache.file_sha256(density)}
+    assert t["provenance"]["baseline_density"] == {"name": "nd_CHIME_all.dat", "sha256": pk_cache.file_sha256(density)}
 
 
 def test_another_backend_declares_its_model_units_and_support(tmp_path):

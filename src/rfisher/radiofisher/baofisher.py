@@ -36,30 +36,83 @@ import numpy as np
 import scipy.integrate
 import scipy.interpolate
 from numpy.typing import ArrayLike
+from scipy import constants
 
 from .castorina import hi_bias
-from .instrument import MODES, beam_width, collecting_area_m2, mode_limits, wavelength_m
-from .units import FORECAST_LIGHT_SPEED_KM_S
+from .instrument import (
+    LIGHT_SPEED_KM_S,
+    MODES,
+    beam_width,
+    collecting_area_m2,
+    light_speed_km_s,
+    meters_per_x,
+    mode_limits,
+    wavelength_m,
+)
 
+# 21 cm rest frequency: the hyperfine transition of atomic hydrogen, 1420405751.768(2) Hz, measured by Hellwig
+# et al. (1970), IEEE Trans. Instrum. Meas. IM-19, 200. scipy.constants has no value for it.
+NU21_MHZ = 1420.405751768
+# Its spontaneous emission rate [s^-1]: Gould (1994), ApJ 423, 522 (accurate to 1 ppm), as tabulated by Wiese &
+# Fuhr (2009), J. Phys. Chem. Ref. Data 38, 565, Table 11 (p. 593). It includes the first-order radiative
+# correction to the electron's moment and the photon's coupling to the proton's moment, which the zeroth-order
+# formula behind the often-quoted 2.869e-15 (2.85e-15 in older texts) leaves out; the difference is 0.5%.
+A10_PER_S = 2.8843e-15
+
+
+def brightness_prefactor_mk(nu21_mhz: float = NU21_MHZ, a10_per_s: float = A10_PER_S) -> float:
+    """T0 [mK] in T_b = T0 h Omega_HI (1 + z)^2 / E(z) (Tb()).
+
+    For optically thin HI with T_s >> T_CMB, T_b = 3 h_P c^3 A10 (1 + z)^2 rho_HI / (32 pi k_B m_H nu21^2 H(z))
+    (Hall, Bonvin & Challinor 2013), with rho_HI = Omega_HI 3 H0^2 / (8 pi G) and H0 = 100 h km/s/Mpc, so
+    T0 = 9 h_P c^3 A10 H100 / (256 pi^2 G k_B m_H nu21^2), m_H = m_p + m_e. It is 191.06 mK.
+    """
+    hubble_100 = 100 * constants.kilo / (constants.parsec * constants.mega)   # 100 km/s/Mpc [s^-1]
+    hydrogen_mass = constants.m_p + constants.m_e
+    nu21 = nu21_mhz * constants.mega
+    t0 = (9 * constants.h * constants.c**3 * a10_per_s * hubble_100
+          / (256 * np.pi**2 * constants.G * constants.k * hydrogen_mass * nu21**2))
+    return t0 / constants.milli
+
+
+BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]
 EXP_OVERFLOW_VAL = 250   # cap on exponents before np.exp() overflows
 
 
-def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d:
-    """Load a baseline-density table n(x) and return its linear interpolant.
-
-    The file has the columns x = u / nu [MHz^-1] (finite, nonnegative and
-    strictly increasing knots) and n(x) (finite and nonnegative). Past the
-    ends of the table the interpolant returns 1 / INF_NOISE.
-    """
-    x, nx = np.genfromtxt(fname).T
+def _density_interpolant(x: np.ndarray, nx: np.ndarray, fname) -> scipy.interpolate.interp1d:
+    """n(x) linear between the knots x, 1 / INF_NOISE past the ends of the table."""
     if (x.size < 2 or not np.isfinite(x).all() or not np.isfinite(nx).all()
             or x[0] < 0 or np.any(np.diff(x) <= 0) or np.any(nx < 0)):
         raise ValueError(f"{fname}: the baseline density needs at least two finite, nonnegative, strictly "
-                         "increasing knots x and finite, nonnegative n(x)")
-    interp_nx = scipy.interpolate.interp1d(x, nx, kind="linear",
-                                           bounds_error=False, fill_value=1 / INF_NOISE)
-    return interp_nx
+                         "increasing knots and finite, nonnegative densities")
+    return scipy.interpolate.interp1d(x, nx, kind="linear", bounds_error=False, fill_value=1 / INF_NOISE)
+
+
+def load_interferom_file(fname: str | os.PathLike) -> scipy.interpolate.interp1d:
+    """Load a baseline-density table in x, RadioFisher's format, and return n(x)'s linear interpolant.
+
+    The file has the columns x = u / nu [MHz^-1] (finite, nonnegative and
+    strictly increasing knots) and n(x) = n(u) nu^2 (finite and nonnegative).
+    The speed of light that converted its baselines to x is fixed in the file;
+    the forecast must use the same one.
+    """
+    x, nx = np.genfromtxt(fname).T
+    return _density_interpolant(x, nx, fname)
+
+
+def load_baseline_density(fname: str | os.PathLike, light_speed: float = LIGHT_SPEED_KM_S
+                          ) -> scipy.interpolate.interp1d:
+    """Load a baseline-density table in meters and return n(x)'s linear interpolant at ``light_speed`` [km/s].
+
+    The file has the columns d, the baseline length [m] at the bin centers
+    (finite, nonnegative and strictly increasing), and n(d), the unordered
+    pairs per square meter of the baseline plane (finite and nonnegative).
+    With L = c / (1 MHz), x = d / L and n(x) = n(d) L^2.
+    """
+    d, nd = np.genfromtxt(fname).T
+    length = meters_per_x(light_speed)
+    return _density_interpolant(d / length, nd * length**2, fname)
 
 
 def load_power_spectrum(cosmo: dict, cachefile: str | os.PathLike) -> dict:
@@ -190,8 +243,10 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     Returns (H, r, D, f) as a Background: the Hubble rate H(z) [km/s/Mpc], the
     comoving (transverse) distance r(z) [Mpc], the linear growth factor D(z),
     normalized to D(0) = 1, and the linear growth rate f(z). Each is linear
-    between ``nsamples`` equally spaced redshifts and NaN outside them.
+    between ``nsamples`` equally spaced redshifts and NaN outside them. The
+    speed of light is instrument.light_speed_km_s(cosmo).
     """
+    light_speed = light_speed_km_s(cosmo)
     z = np.linspace(0, zmax, nsamples)
     hubble_0 = 100*cosmo["h"]
     ok = 1 - cosmo["omega_M_0"] - cosmo["omega_lambda_0"]
@@ -202,11 +257,11 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
 
     r_c = np.concatenate(([0.0], scipy.integrate.cumulative_trapezoid(1/e_z, x=z)))
     if ok > 0:
-        distance = FORECAST_LIGHT_SPEED_KM_S/(hubble_0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
+        distance = light_speed/(hubble_0*np.sqrt(ok)) * np.sinh(r_c * np.sqrt(ok))
     elif ok < 0:
-        distance = FORECAST_LIGHT_SPEED_KM_S/(hubble_0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
+        distance = light_speed/(hubble_0*np.sqrt(-ok)) * np.sin(r_c * np.sqrt(-ok))
     else:
-        distance = (FORECAST_LIGHT_SPEED_KM_S/hubble_0) * r_c
+        distance = (light_speed/hubble_0) * r_c
 
     # Integrate linear growth rate to find linear growth factor, D(z)
     # (ln D is integrated from z = 0, so D(z=0) = 1)
@@ -237,7 +292,11 @@ def bias_HI(z: ArrayLike) -> np.ndarray:
 
 
 def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
-    """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013)."""
+    """Mean HI brightness temperature T_b(z) [mK] (Hall, Bonvin & Challinor 2013).
+
+    The prefactor is BRIGHTNESS_PREFACTOR_MK unless ``cosmo['brightness_prefactor_mK']`` sets another (the
+    validation module sets the published code's).
+    """
     omega_hi = omega_HI(z)
     om = cosmo["omega_M_0"]
     ol = cosmo["omega_lambda_0"]
@@ -246,7 +305,8 @@ def Tb(z: ArrayLike, cosmo: dict) -> np.ndarray:
     a = 1 / (1 + z)
     omega_de = ol * np.exp(3*cosmo["wa"]*(a - 1)) / a**(3*(1 + cosmo["w0"] + cosmo["wa"]))
     e_z = np.sqrt(om*(1+z)**3 + ok*(1+z)**2 + omega_de)
-    return 188 * cosmo["h"] * omega_hi * (1+z)**2 / e_z
+    prefactor = cosmo.get("brightness_prefactor_mK", BRIGHTNESS_PREFACTOR_MK)
+    return prefactor * cosmo["h"] * omega_hi * (1+z)**2 / e_z
 
 
 ################################################################################
@@ -311,7 +371,7 @@ def Cnoise(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     kpar = y / (cosmo["apar"]*cosmo["rnu"])
 
     nu = expt["nu_line"] / (1 + cosmo["z"])
-    wavelength = wavelength_m(nu)
+    wavelength = wavelength_m(nu, light_speed_km_s(cosmo))
 
     # Number of receiver polarization channels (default is two)
     npol = expt.get("npol", 2.0)
@@ -388,7 +448,6 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
 
     Returns (deriv_list, paramnames).
     """
-    use = expt["use"]
     r = cosmo["r"]
     rnu = cosmo["rnu"]
     aperp = cosmo["aperp"]
@@ -404,12 +463,6 @@ def fisher_integrands(kgrid: ArrayLike, ugrid: ArrayLike, cosmo: dict, expt: dic
     k = np.sqrt((aperp*q/r)**2 + (apar*y/rnu)**2)
     u2 = y**2 / (y**2 + (q * rnu/r * aperp/apar)**2)
 
-    # Only the six fitted coordinates of the adopted BAO forecast are evaluated.
-    if use != {"f_rsd": False, "alpha_volume": False, "alpha_rsd_angle": False,
-               "alpha_rsd_shift": False, "alpha_bao_shift": True, "alpha_pk_shift": False}:
-        raise ValueError("only BAO-shift dilation derivatives are supported")
-    if expt.get("epsilon_fg", 0) != 0:
-        raise ValueError("the adopted forecast requires epsilon_fg=0")
     growth_rate, growth_factor = cosmo["f"], cosmo["D"]
     bias = cosmo["bHI"]
     cs = Csignal(q, y, cosmo, expt)
@@ -519,7 +572,9 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
 
     ``cosmo`` holds the fiducial parameters, with ``pk_nobao`` and ``fbao``
     attached by load_power_spectrum. ``expt`` holds the telescope and survey
-    parameters (see chime.py). ``cosmo_fns`` is (H, r, D, f) from
+    parameters (see chime.py) and one baseline-density table, ``'n(d)'`` in
+    meters (load_baseline_density) or ``'n(x)'`` in x (load_interferom_file),
+    which becomes the interpolant n(x). ``cosmo_fns`` is (H, r, D, f) from
     background_evolution_splines. ``cosmo`` and ``expt`` are copied and filled
     in at the bin center; the BAO derivative is the direct central difference
     of step ``bao_step`` [Mpc^-1] (DirectBAODerivative). ``kmax`` [Mpc^-1] is
@@ -557,9 +612,13 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     expt["dnutot"] = numax - numin
     z = 0.5 * (zmax + zmin)
 
-    # Baseline density n(u)
-    expt["n(x)_file"] = expt["n(x)"]
-    expt["n(x)"] = load_interferom_file(expt["n(x)"])
+    # Baseline density n(x): a table in meters ('n(d)') at this speed of light, or a table in x ('n(x)')
+    if ("n(d)" in expt) == ("n(x)" in expt):
+        raise ValueError("expt needs one baseline-density table: 'n(d)' in meters or 'n(x)' in x")
+    if "n(d)" in expt:
+        expt["n(x)"] = load_baseline_density(expt["n(d)"], light_speed_km_s(cosmo))
+    else:
+        expt["n(x)"] = load_interferom_file(expt["n(x)"])
 
     # Bin-center values
     cosmo["omega_HI"] = omega_HI(z)  # recorded in the full code's bin setup (tests/radiofisher)
@@ -569,7 +628,7 @@ def prepare_bin(zmin: float, zmax: float, cosmo: dict, expt: dict, cosmo_fns: tu
     cosmo["D"] = growth_factor(z)
     cosmo["f"] = growth_rate(z)
     cosmo["r"] = distance(z)
-    cosmo["rnu"] = FORECAST_LIGHT_SPEED_KM_S*(1+z)**2 / hubble(z)  # Perp/par. dist. scales
+    cosmo["rnu"] = light_speed_km_s(cosmo)*(1+z)**2 / hubble(z)  # Perp/par. dist. scales
     if not np.isfinite([hubble(z), cosmo["r"], cosmo["D"], cosmo["f"]]).all():
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
     if "Tsys_tot(z)" in expt and not _positive(Tsys_tot(z, expt)):

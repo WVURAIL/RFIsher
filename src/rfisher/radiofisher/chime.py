@@ -2,21 +2,26 @@
 # (see NOTICE). Licensed under the Academic Free License version 3.0 (LICENSE in this directory).
 """CHIME inputs for the forecast of the CHIME Overview (CHIME Collaboration 2022,
 ApJS 261, 29, Appendix A). The inputs are the Planck 2018 fiducial cosmology,
-the as-built 4 x 256 cylinder geometry, T_sys = 55 K, 31000 deg^2, one year,
-epsilon_fg = 0, the BAO-shift dilations only, and the as-built baseline
-density n(u).
+the as-built 4 x 256 cylinder geometry, T_sys = 55 K, 31000 deg^2, one
+(Julian) year, the 1024 channels of the 400 to 800 MHz band, and the as-built
+baseline density n(d) of every feed pair (baselines.py builds it from the
+layout). The forecast keeps the BAO-shift dilations only and no foreground
+residual (baofisher.fisher_integrands).
 
 The values are taken from S. Foreman's chime-update branch of RadioFisher
 (chime2021/experiments_CHIME.py), and only the keys that the forecast reads
 are kept.
 """
-from pathlib import Path
+import numpy as np
+from scipy.constants import Julian_year, kilo, mega
 
-from scipy.constants import kilo
-
-from .units import DEG_TO_RAD, HOUR_IN_MHZ_INVERSE, NU21_MHZ
+from .baofisher import NU21_MHZ
+from .baselines import ALL_FILE, CYLINDERS, FEED_SPACING_M, FEEDS
 
 T_SYS_K = 55  # system temperature [K]
+BAND_LOW_MHZ, BAND_HIGH_MHZ = 400.0, 800.0   # CHIME's band
+CHANNELS = 1024   # frequency channels across the band
+CYLINDER_WIDTH_M = 20.0
 
 # Planck 2018 (CMB only) best fit, CHIME Collaboration 2022 Equation (A8)
 cosmo = {
@@ -37,36 +42,24 @@ cosmo = {
     "sigma_nl": 7.0,  # nonlinear damping scale [Mpc]
 }
 
-# Only the BAO shift enters the dilation derivatives
-USE = {
-    "f_rsd": False,  # RSD constraint on f(z)
-    "alpha_volume": False,
-    "alpha_rsd_angle": False,
-    "alpha_rsd_shift": False,
-    "alpha_bao_shift": True,
-    "alpha_pk_shift": False,
-}
-
 SURVEY = {
-    "ttot": 365 * 24 * HOUR_IN_MHZ_INVERSE,  # Total integration time [MHz^-1]
+    "ttot": Julian_year * mega,  # Total integration time, one Julian year [MHz^-1]
     "nu_line": NU21_MHZ,  # Rest-frame freq. of emission line [MHz]
-    "epsilon_fg": 0,  # FG subtraction residual amplitude
     "k_nl0": 0.14,  # Non-linear scale at z=0 (sets kmax)
-    "use": USE,
 }
 
 CHIME = {
     "mode": "icyl",  # cylinder interferometer
-    "Ndish": 1024,  # feeds (receivers)
+    "Ndish": CYLINDERS * FEEDS,  # feeds (receivers)
     "Nbeam": 1,
-    "Ncyl": 4,  # cylinders
-    "Ddish": 20.0,  # cylinder width [m]
-    "cyl_area": 20 * (256*0.3048),  # illuminated area of one cylinder [m^2]
+    "Ncyl": CYLINDERS,  # cylinders
+    "Ddish": CYLINDER_WIDTH_M,  # cylinder width [m]
+    "cyl_area": CYLINDER_WIDTH_M * (FEEDS * FEED_SPACING_M),  # illuminated area of one cylinder [m^2]
     "Tsys_tot(z)": lambda z: T_SYS_K * kilo,  # total system temperature [mK]
-    "survey_dnutot": 400.0,  # bandwidth of the whole survey [MHz]
-    "survey_numax": 800.0,  # top of the survey band [MHz]
-    "dnu": 0.390,  # channel width [MHz]
-    "Sarea": 31e3 * DEG_TO_RAD**2,  # survey area [rad^2]
-    "n(x)": str(Path(__file__).parent / "data" / "nx_CHIME_800.dat"),
+    "survey_dnutot": BAND_HIGH_MHZ - BAND_LOW_MHZ,  # bandwidth of the whole survey [MHz]
+    "survey_numax": BAND_HIGH_MHZ,  # top of the survey band [MHz]
+    "dnu": (BAND_HIGH_MHZ - BAND_LOW_MHZ) / CHANNELS,  # channel width, 0.390625 MHz
+    "Sarea": 31e3 * np.radians(1.0)**2,  # survey area [rad^2]
+    "n(d)": str(ALL_FILE),
 }
 CHIME.update(SURVEY)
