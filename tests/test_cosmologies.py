@@ -1,6 +1,14 @@
+import json
+from importlib import resources
+
 import pytest
 
 from rfisher import cosmologies, pk_cache
+
+
+def given(name):
+    """The parameters as the cosmology's file gives them."""
+    return json.loads(resources.files("rfisher.cosmologies").joinpath(f"{name}.json").read_text())["parameters"]
 
 
 def test_the_power_spectrum_tables_belong_to_their_cosmologies():
@@ -8,12 +16,12 @@ def test_the_power_spectrum_tables_belong_to_their_cosmologies():
     overview = cosmologies.parameters("planck2018")
     assert pk_cache.cache_matches(cosmologies.pk_table_path("planck2018"), overview)
     header = pk_cache.inspect_pk_cache(cosmologies.pk_table_path("planck2018"))
-    assert header["cosmology"]["h"] == cosmologies.PLANCK2018["h"]
+    assert header["cosmology"]["h"] == overview["h"]
     assert pk_cache.cache_matches(cosmologies.pk_table_path(), cosmologies.parameters())
 
 
 def test_a_different_cosmology_is_refused(monkeypatch):
-    changed = cosmologies._from_physical(dict(cosmologies.CMBSPA2026, h=0.70))
+    changed = cosmologies.complete(dict(given("cmbspa2026"), h=0.70))
     monkeypatch.setitem(cosmologies.COSMOLOGIES, "cmbspa2026", cosmologies.entry()._replace(parameters=changed))
     with pytest.raises(ValueError, match="not built for this cosmology"):
         cosmologies.cosmology()
@@ -31,7 +39,7 @@ def test_a_damaged_table_is_refused(tmp_path):
 
 def test_densities_are_all_or_none():
     with pytest.raises(ValueError):
-        pk_cache.physical_densities(dict(cosmologies.PLANCK2018, ombh2=0.02))
+        pk_cache.physical_densities(dict(cosmologies.entry("planck2018").parameters, ombh2=0.02))
 
 
 def test_the_latest_cosmology_has_its_own_table():
@@ -40,6 +48,37 @@ def test_the_latest_cosmology_has_its_own_table():
     assert c["omega_M_0"] + c["omega_lambda_0"] == pytest.approx(1.0)
     assert pk_cache.cache_matches(cosmologies.pk_table_path("cmbspa2026"), c)
     assert not pk_cache.cache_matches(cosmologies.pk_table_path("planck2018"), c)
+
+
+def test_every_file_is_a_cosmology_with_a_source():
+    folder = resources.files("rfisher.cosmologies")
+    names = sorted(p.name.removesuffix(".json") for p in folder.iterdir() if p.name.endswith(".json"))
+    assert names == list(cosmologies.COSMOLOGIES) == ["cmbspa2026", "planck2018"]
+    assert all(json.loads(folder.joinpath(f"{n}.json").read_text())["source"] for n in names)
+
+
+def test_a_new_file_is_read_as_a_cosmology(tmp_path):
+    path = tmp_path / "mine.json"
+    path.write_text(json.dumps({"description": "mine", "parameters": given("cmbspa2026"), "pk_table": "/pk.dat"}))
+    assert cosmologies.read(path).parameters == cosmologies.entry("cmbspa2026").parameters
+    assert cosmologies.read(path).fit_table is None
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"h": None}, r"missing \['h'\]"),
+        ({"omch2": None}, "one of"),
+        ({"omega_M_0": 0.3}, "one of"),
+        ({"w0": -0.9}, r"unknown cosmological parameters \['w0'\]"),
+    ],
+)
+def test_an_incomplete_cosmology_file_is_refused(tmp_path, change, message):
+    parameters = {k: v for k, v in {**given("cmbspa2026"), **change}.items() if v is not None}
+    path = tmp_path / "mine.json"
+    path.write_text(json.dumps({"description": "mine", "parameters": parameters, "pk_table": "/pk.dat"}))
+    with pytest.raises(ValueError, match=f"mine.json: .*{message}"):
+        cosmologies.read(path)
 
 
 def test_an_unknown_cosmology_is_refused():

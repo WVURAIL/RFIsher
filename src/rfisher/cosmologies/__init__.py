@@ -1,49 +1,34 @@
-"""The fiducial cosmologies, by name, each with its linear P(k) table. A new cosmology or anchor means a new table.
+"""The fiducial cosmologies, by name: one JSON file each in this folder, with its source and its linear P(k) table.
 
     cmbspa2026  the default: SPT-3G + ACT + Planck CMB, lensing and DESI DR2 BAO
                 (Omori et al. 2026, arXiv:2608.31136v1, Table 8, posterior means, flat LambdaCDM)
     planck2018  the CHIME Overview's (Planck 2018 CMB only), used to reproduce the Overview forecast
 
-A cosmology is one entry in COSMOLOGIES: its description, its parameters (completed by the BAO model's
-fiducials, radiofisher.FIDUCIAL_MODEL), its P(k) table (built with pk_cache.build_pk_cache) and, where one is
-kept, the saved split of that table. Every parameter a fiducial does not set (N_eff) is Planck 2018's.
+To add one, add its file: every NAME.json here is a cosmology (COSMOLOGIES). A file holds
+
+    description  as a table records it
+    source       the paper, its table or equation, and which values they are
+    parameters   h, ombh2, ns, sigma_8, N_eff, mnu [eV] and the matter density, either omch2 (the neutrinos are then
+                 added) or omega_M_0 (all matter)
+    pk_table     its P(k) table, a file in rfisher/data or an absolute path, built with pk_cache.build_pk_cache
+    fit_table    the saved split of that table, where one is kept (pk_cache.write_fit)
+
+parameters() completes them with the BAO model's fiducials, radiofisher.FIDUCIAL_MODEL. The model is flat LambdaCDM.
 Everything but the cosmological parameters (HI models, s_NL, the experiment) is the CHIME Overview's in every
 cosmology.
 """
 
+import json
 from importlib import resources
 from pathlib import Path
 from typing import NamedTuple
 
-from . import pk_cache
-from . import radiofisher as rf
+from .. import pk_cache
+from .. import radiofisher as rf
 
 DEFAULT_COSMOLOGY = "cmbspa2026"
-# Planck 2018 (CMB only) best fit, CHIME Collaboration 2022 Equation (A8)
-PLANCK2018 = {
-    "omega_M_0": 0.3158,
-    "omega_lambda_0": 1 - 0.3158,
-    "omega_b_0": 0.022383 / 0.6732**2,
-    "N_eff": 3.046,
-    "h": 0.6732,
-    "ns": 0.96605,
-    "sigma_8": 0.8120,
-    "w0": -1.0,
-    "wa": 0.0,
-    "mnu": 0.06,  # eV
-}
-CMBSPA2026 = {"h": 0.6832, "ombh2": 0.022506, "omch2": 0.11755, "sigma_8": 0.8117, "ns": 0.9742, "mnu": 0.06}
-
-
-def _from_physical(c: dict) -> dict:
-    """A flat LambdaCDM fiducial given by h and the physical densities, completed with Planck 2018's other values."""
-    c = dict(c)
-    c["omnuh2"] = c["mnu"] / pk_cache.NEUTRINO_MASS_DENSITY_EV
-    h2 = c["h"] ** 2
-    c["omega_b_0"], c["omega_cdm_0"], c["omega_nu_0"] = c["ombh2"] / h2, c["omch2"] / h2, c["omnuh2"] / h2
-    c["omega_M_0"] = c["omega_b_0"] + c["omega_cdm_0"] + c["omega_nu_0"]
-    c["omega_lambda_0"] = 1 - c["omega_M_0"]
-    return {**PLANCK2018, **c, "w0": -1.0, "wa": 0.0}
+PARAMETERS = {"h", "ombh2", "ns", "sigma_8", "N_eff", "mnu"}  # and one of MATTER
+MATTER = {"omch2", "omega_M_0"}
 
 
 class Cosmology(NamedTuple):
@@ -55,14 +40,39 @@ class Cosmology(NamedTuple):
     fit_table: str | None = None  # the saved split of that table, where one is kept (pk_cache.write_fit)
 
 
+def complete(given: dict) -> dict:
+    """radiofisher's keys for a flat LambdaCDM cosmology, from the parameters of a cosmology file."""
+    missing = sorted(PARAMETERS - set(given))
+    if missing or len(MATTER & set(given)) != 1:
+        raise ValueError(f"a cosmology needs {sorted(PARAMETERS)} and one of {sorted(MATTER)}; missing {missing}")
+    if unknown := sorted(set(given) - PARAMETERS - MATTER):
+        raise ValueError(f"unknown cosmological parameters {unknown}")
+    h2 = given["h"] ** 2
+    densities = {"omega_b_0": given["ombh2"] / h2}
+    if "omega_M_0" in given:
+        matter = given["omega_M_0"]
+    else:
+        omnuh2 = given["mnu"] / pk_cache.NEUTRINO_MASS_DENSITY_EV
+        densities.update(omega_cdm_0=given["omch2"] / h2, omega_nu_0=omnuh2 / h2)
+        matter = densities["omega_b_0"] + densities["omega_cdm_0"] + densities["omega_nu_0"]
+        densities.update(ombh2=given["ombh2"], omch2=given["omch2"], omnuh2=omnuh2)
+    kept = {k: given[k] for k in ("h", "ns", "sigma_8", "N_eff", "mnu")}
+    return {"omega_M_0": matter, "omega_lambda_0": 1 - matter, **densities, **kept, "w0": -1.0, "wa": 0.0}
+
+
+def read(path) -> Cosmology:
+    """The cosmology of one file."""
+    given = json.loads(path.read_text())
+    try:
+        return Cosmology(given["description"], complete(given["parameters"]), given["pk_table"], given.get("fit_table"))
+    except (KeyError, ValueError) as error:
+        raise ValueError(f"{path.name}: {error}") from error
+
+
 COSMOLOGIES = {
-    "cmbspa2026": Cosmology(
-        "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
-        _from_physical(CMBSPA2026),
-        "pk_cmbspa2026.dat",
-        "pk_cmbspa2026_fit.dat",
-    ),
-    "planck2018": Cosmology("Planck 2018, as in the CHIME Overview", PLANCK2018, "pk_planck2018.dat"),
+    path.name.removesuffix(".json"): read(path)
+    for path in sorted(resources.files(__name__).iterdir(), key=lambda path: path.name)
+    if path.name.endswith(".json")
 }
 
 
