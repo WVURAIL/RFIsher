@@ -1,17 +1,14 @@
-"""Additive residual power in the same covariance units (mK^2) as C_S: the interferers.
+"""Additive residual power in the same covariance units (mK^2) as C_S: how an interferer enters the forecast.
 
 An interferer is described in frequency, by its spectrum across the band and by
 whether it is coherent or noise-like across frequency (not in time); spectrum()
-transforms it to k_par along the line of sight. Two templates are shipped, both
-with unit mean over the supported modes (normalization below), so
-a = power_scale * x**2 converts a shelf ratio x to the amplitude for either and
-their tolerances compare directly:
-
-    flat  noise-like across frequency (any spectrum): one at every forecast
-          mode, the ideal example and the default
-    dtv   a DTV channel, coherent across frequency with the same level across
-          the channel: a top-hat of depth r_nu * width / nu_line along the line
-          of sight, whose power is sinc^2(k_par * depth / 2)
+transforms it to k_par along the line of sight. The named interferers are the
+files of rfi/. The default template, flat (unit_power), belongs to none of them:
+it is one at every forecast mode, the ideal example, and also what any spectrum
+gives when it is noise-like across frequency. Flat and the templates of
+spectrum() have unit mean over the supported modes (normalization below), so
+a = power_scale * x**2 converts a shelf ratio x to the amplitude for each and
+their tolerances compare directly.
 
 A template's amplitude is a power, not a voltage, a power-to-noise ratio, or an
 integrated total over grid nodes. Quadrature weights supply the integration
@@ -255,36 +252,14 @@ def _bind_coherent(spec, label, cosmo, expt, k_range=None):
 
 
 def level(nu):
-    """The same level at every frequency: the spectrum of the dtv template."""
+    """The same level at every frequency. Coherent, it is a top-hat of depth r_nu * width / nu_line along the line of
+    sight, whose power is sinc^2(k_par * depth / 2)."""
     return np.ones_like(np.asarray(nu, dtype=float))
-
-
-DTV_MODEL = "dtv-coherent-flat-channel-v1"
-# A DTV channel: a residual coherent across frequency with the same level at every frequency of the band, whose power is
-# sinc^2(k_par * depth / 2), depth = r_nu * width / nu_line
-dtv = spectrum(level, coherent=True, model=DTV_MODEL)
-
-TEMPLATES = {"flat": unit_power, "dtv": dtv}
 
 
 def unit_mean(template) -> bool:
     """True for flat and the templates of spectrum(), which have unit mean over the supported modes."""
     return template is unit_power or getattr(template, "unit_mean", False) is True
-
-
-def load_template(spec: str):
-    """A template from TEMPLATES or written as "package.module:function", for the command line."""
-    import importlib
-
-    if spec in TEMPLATES:
-        return TEMPLATES[spec]
-    module, sep, name = spec.partition(":")
-    if not sep or not module or not name:
-        raise ValueError(f"template {spec!r} must be one of {sorted(TEMPLATES)} or package.module:function")
-    template = getattr(importlib.import_module(module), name)
-    if not callable(template):
-        raise TypeError(f"{spec} is not a function")
-    return template
 
 
 def template_name(template) -> str:

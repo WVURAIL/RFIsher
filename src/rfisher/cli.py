@@ -15,8 +15,12 @@ def main(argv=None):
     t = sub.add_parser("table", help="forecast every channel and write the table")
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--channels", help="comma-separated channel numbers (default: all)")
-    t.add_argument("--bands", type=Path, help="band CSV with channel, low_mhz, high_mhz (default: the DTV channels)")
-    t.add_argument("--template", help="residual template: flat, dtv or package.module:function (default: flat)")
+    where = t.add_mutually_exclusive_group()
+    where.add_argument("--rfi", default="dtv", help="interferer whose bands are forecast (default: dtv)")
+    where.add_argument("--bands", type=Path, help="band CSV with channel, low_mhz, high_mhz, in place of --rfi")
+    t.add_argument(
+        "--template", help="residual template: flat, an interferer's name or package.module:function (default: flat)"
+    )
     t.add_argument("--target", help="also give the tolerance on dv, aperp, apar or fs8")
     t.add_argument("--telescope", default="chime", help="telescope: chime or chord (default: chime)")
     t.add_argument("--backend", default="radiofisher", help="Fisher backend (default: radiofisher)")
@@ -59,13 +63,15 @@ def main(argv=None):
         except (OSError, ValueError) as error:  # json.JSONDecodeError is a ValueError
             ap.error(str(error))
         known = {r["channel"] for r in drawn["channels"]}
-    elif pick is not None or band_file is not None:
+    elif args.command == "table":
+        from . import rfi
         from .bands import channels
 
         try:
-            known = {b.channel for b in channels(band_file)}
+            bands = rfi.bands(args.rfi) if band_file is None else channels(band_file)
         except (OSError, ValueError) as error:
             ap.error(str(error))
+        known = {b.channel for b in bands}
     unknown = set() if known is None else (pick or set()) - known
     if unknown:
         ap.error(f"unknown channels: {', '.join(map(str, sorted(unknown)))}")
@@ -93,19 +99,18 @@ def main(argv=None):
             ap.error(f"unknown backend {args.backend!r}; choose one of {', '.join(sorted(BACKENDS))}")
     template = None
     if getattr(args, "template", None) is not None:
-        from . import residual
+        from . import rfi
 
         try:
-            template = residual.load_template(args.template)
+            template = rfi.load_template(args.template)
         except (ImportError, AttributeError, TypeError, ValueError) as error:
             ap.error(f"cannot load template: {error}")
 
     if args.command == "table":
         from . import residual
-        from .bands import channels
         from .table import build_table, check_request, write_table
 
-        bands = [b for b in channels(band_file) if pick is None or b.channel in pick]
+        bands = [b for b in bands if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
         try:  # a band or option the forecast cannot take is a usage error, found before any forecast runs
             survey = check_request(bands, args.telescope, args.backend, args.damping)
@@ -114,6 +119,7 @@ def main(argv=None):
         table = build_table(
             bands,
             args.workers,
+            rfi=args.rfi,
             template=template,
             target=args.target,
             telescope=args.telescope,

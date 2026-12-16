@@ -85,7 +85,7 @@ def prepare(band: Band | RedshiftBin, cosmo=None, expt=None, fns=None, template=
     fns = cosmologies.background(cosmo) if fns is None else fns
     c, e, Vfac = rf.prepare_bin(band.z_min, band.z_max, cosmo, expt, fns, K_RANGE[1], bao_step=STEP)
     if template is not None:
-        # a template that depends on the channel is bound to it here (residual.dtv)
+        # a template that depends on the channel is bound to it here (residual.CoherentSpectrum)
         template = template.bind(c, e, K_RANGE) if hasattr(template, "bind") else template
         e["P_res"] = template
     return {

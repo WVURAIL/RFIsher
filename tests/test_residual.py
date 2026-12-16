@@ -1,9 +1,11 @@
 import numpy as np
 import pytest
 
-from rfisher import forecast, residual
+from rfisher import forecast, residual, rfi
 from rfisher.bands import channel
 from rfisher.forecast import segments
+
+DTV, DTV_MODEL = rfi.entry("dtv").template, "dtv-coherent-flat-channel-v1"
 
 
 def test_unit_power_is_additive_and_noise_independent():
@@ -108,16 +110,9 @@ def test_a_template_must_be_callable(shared):
         forecast.prepare(channel(19), *shared, template=1.0)
 
 
-def test_templates_load_by_name():
-    assert residual.load_template("rfisher.residual:unit_power") is residual.unit_power
-    assert residual.load_template("flat") is residual.unit_power
+def test_templates_are_recorded_by_name():
     assert residual.template_name(residual.unit_power) == residual.MODEL
     assert residual.template_name(doubled) == f"{__name__}:doubled"
-    for spec in ("rfisher.residual", ":unit_power", "rfisher.residual:"):
-        with pytest.raises(ValueError):
-            residual.load_template(spec)
-    with pytest.raises(TypeError):
-        residual.load_template("rfisher.residual:MODEL")
 
 
 def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch):
@@ -189,18 +184,18 @@ def test_a_template_that_cannot_be_named_is_refused():
 
 
 def test_the_dtv_template_is_bound_to_its_channel(shared):
-    p = forecast.prepare(channel(29), *shared, template=residual.dtv)
+    p = forecast.prepare(channel(29), *shared, template=DTV)
     c, e, bound = p["cosmo"], p["expt"], p["expt"]["P_res"]
     assert bound.depth_mpc == pytest.approx(c["rnu"] * 6.0 / e["nu_line"], rel=1e-14)
-    assert residual.load_template("dtv") is residual.dtv and residual.template_name(residual.dtv) == residual.DTV_MODEL
-    assert residual.unit_mean(residual.dtv) and residual.unit_mean(residual.unit_power)
+    assert residual.template_name(DTV) == DTV_MODEL
+    assert residual.unit_mean(DTV) and residual.unit_mean(residual.unit_power)
     with pytest.raises(TypeError, match="depends on the channel"):
-        residual.dtv(np.ones(2), np.ones(2), 0.0, 0.0)
+        DTV(np.ones(2), np.ones(2), 0.0, 0.0)
     # a table with several workers pickles the template
     import pickle
 
-    copy = pickle.loads(pickle.dumps(residual.dtv))
-    assert copy.model == residual.DTV_MODEL and residual.unit_mean(copy)
+    copy = pickle.loads(pickle.dumps(DTV))
+    assert copy.model == DTV_MODEL and residual.unit_mean(copy)
     assert copy.bind(c, e, forecast.K_RANGE).amplitude == bound.amplitude
 
 
@@ -208,7 +203,7 @@ def test_a_constant_spectrum_transforms_to_the_analytic_sinc_squared(shared):
     """The coherent transform of a level spectrum across the channel against sinc^2(k_par * depth / 2), at k_par
     off the table and at the sinc's zeros."""
     p = forecast.prepare(channel(29), *shared)
-    bound = residual.dtv.bind(p["cosmo"], p["expt"], forecast.K_RANGE)
+    bound = DTV.bind(p["cosmo"], p["expt"], forecast.K_RANGE)
     k_par = np.r_[np.linspace(0, 1, 100003), 2 * np.pi * np.arange(1, 8) / bound.depth_mpc]
     analytic = bound.amplitude * np.sinc(k_par * bound.depth_mpc / (2 * np.pi)) ** 2
     # 6.9e-10 of the amplitude on channels 14 to 37, CHIME and CHORD (2026-12-15)
@@ -236,7 +231,7 @@ def test_a_spectrum_file_is_read_and_checked(shared, tmp_path):
     from_file = residual.spectrum(path, coherent=True).bind(c, e, forecast.K_RANGE)
     k_par = np.linspace(0, 1, 1001)
     np.testing.assert_allclose(
-        from_file(k_par, 1.0, 0, 0), residual.dtv.bind(c, e, forecast.K_RANGE)(k_par, 1.0, 0, 0), rtol=1e-12, atol=1e-15
+        from_file(k_par, 1.0, 0, 0), DTV.bind(c, e, forecast.K_RANGE)(k_par, 1.0, 0, 0), rtol=1e-12, atol=1e-15
     )
     np.savetxt(path, np.column_stack((nu[5:], np.ones(56))))
     with pytest.raises(ValueError, match="not the band"):
@@ -288,9 +283,9 @@ def test_the_dtv_template_has_unit_mean_over_the_supported_modes(telescope):
     amplitude 1, and the bound template averages to one over an independent grid of that volume."""
     from rfisher import telescopes
 
-    p = forecast.prepare(channel(29), expt=telescopes.experiment(telescope=telescope), template=residual.dtv)
+    p = forecast.prepare(channel(29), expt=telescopes.experiment(telescope=telescope), template=DTV)
     c, e, bound = p["cosmo"], p["expt"], p["expt"]["P_res"]
-    narrow = residual.dtv.bind(c, dict(e, dnutot=1e-9), forecast.K_RANGE)
+    narrow = DTV.bind(c, dict(e, dnutot=1e-9), forecast.K_RANGE)
     assert narrow.amplitude == pytest.approx(1, rel=1e-12)
     kfg, knl, lo, hi = residual._support(c, e, forecast.K_RANGE)
     n = 3000
@@ -306,7 +301,7 @@ def test_the_dtv_template_has_unit_mean_over_the_supported_modes(telescope):
 def test_a_vanishing_channel_width_returns_the_flat_template(shared):
     p = forecast.prepare(channel(29), *shared)
     flat, names = forecast.integrate(p)
-    p["expt"]["P_res"] = residual.dtv.bind(p["cosmo"], dict(p["expt"], dnutot=1e-9), forecast.K_RANGE)
+    p["expt"]["P_res"] = DTV.bind(p["cosmo"], dict(p["expt"], dnutot=1e-9), forecast.K_RANGE)
     narrow, same = forecast.integrate(p)
     assert same == names
     np.testing.assert_allclose(narrow, flat, rtol=1e-9, atol=0)
@@ -320,7 +315,7 @@ def test_the_table_command_runs_the_dtv_template(tmp_path, telescope, damping):
     args = ["--telescope", telescope, "--damping", damping, "--template", "dtv", "--channels", "29"]
     main(["table", "--out", str(tmp_path), *args, "--workers", "1"])
     t = read_table(tmp_path / "channel_table.json")
-    assert t["inputs"]["residual"] == residual.DTV_MODEL
+    assert t["inputs"]["residual"] == DTV_MODEL
     assert t["inputs"]["strength_normalization"] == residual.NORMALIZATION
     (row,) = t["channels"]
     assert row["a_tol"] > 0 and row["normalization"]["power_scale"] > 0

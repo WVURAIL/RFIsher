@@ -28,7 +28,8 @@ import scipy
 
 from . import __version__, cosmologies, forecast, pk_cache, residual, telescopes
 from . import damping as _damping
-from .bands import Band, channels
+from . import rfi as _rfi
+from .bands import Band
 from .results import DECLARED
 from .tolerance import FITTED, target_tolerance, tolerance
 
@@ -212,6 +213,7 @@ def build_table(
     bands=None,
     workers: int | None = None,
     *,
+    rfi: str = _rfi.DEFAULT_RFI,
     template=residual.unit_power,
     target=None,
     telescope: str = telescopes.DEFAULT_TELESCOPE,
@@ -219,6 +221,9 @@ def build_table(
     damping=_damping.DEFAULT_MODE,
 ) -> dict:
     """Forecast every channel (in parallel) and return the table.
+
+    rfi names the interferer (rfi.INTERFERERS) whose bands are forecast, unless ``bands`` gives them; the table records
+    it where it is not the default.
 
     damping is "survey" (the default: s_NL shared with CHIME's Overview bins)
     or "local" (s_NL fitted on each channel alone).
@@ -232,7 +237,8 @@ def build_table(
     A table made by another backend records that backend's declaration (its
     model, units, support and quadrature) in place of RadioFisher's inputs.
     """
-    bands = channels() if bands is None else list(bands)
+    interferer = _rfi.entry(rfi)
+    bands = interferer.bands if bands is None else list(bands)
     if not bands:
         raise ValueError("at least one channel is required")
     if workers is not None and workers < 1:
@@ -277,6 +283,8 @@ def build_table(
             baselines=telescopes.baselines_used(telescope),
             retained_hours=telescopes.RETAINED_HOURS,
         )
+    if rfi != _rfi.DEFAULT_RFI:
+        given["rfi"] = {"name": rfi, "label": interferer.label, "description": interferer.description}
     given.update(residual=model, power_units=residual.UNITS if declared is None else declared["power_units"])
     if default:
         given["strength_normalization"] = residual.NORMALIZATION if residual.unit_mean(template) else None
