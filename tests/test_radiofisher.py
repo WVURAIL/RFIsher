@@ -161,6 +161,14 @@ def test_bao_derivative_grid_entirely_below_cutoff():
     np.testing.assert_array_equal(derivative(k), 0)
 
 
+def test_the_hydrogen_inputs_are_the_published_ones():
+    """The density fit at three redshifts and the bias table's ends and two of its points, as PUMANoise gives them."""
+    z = np.array([0.0, 1.0, 2.0])
+    assert np.array_equal(rf.hi_density(z), 4e-4 * (1 + z) ** 0.6)
+    assert len(rf.HI_BIAS_TABLE.x) == 117
+    assert rf.hi_bias(np.array([0.2, 0.8, 6.0, 6.1])).tolist() == [1.0826043, 1.3916313, 4.131457, 4.131457]
+
+
 @pytest.mark.parametrize("bounds", [(1.3, 1.2), (1.2, 1.2), (-1, 1), (0, np.nan)])
 def test_invalid_redshift_bin_is_refused(inputs, bounds):
     cosmo, expt, fns = inputs

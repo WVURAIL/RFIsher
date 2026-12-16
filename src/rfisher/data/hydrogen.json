@@ -1,0 +1,12 @@
+{
+ "density": {
+  "model": "Omega_HI(z) = amplitude (1 + z)^exponent",
+  "amplitude": 4e-4,
+  "exponent": 0.6,
+  "source": "Crighton et al. 2015, arXiv:1506.02037"
+ },
+ "bias": {
+  "table": "hi_bias.csv",
+  "source": "Castorina & Villaescusa-Navarro 2017, arXiv:1609.05157, Equations (4) to (7) with alpha = 1 and M_min = 5e9 Msun/h, the value that fits the DLA bias at z = 2.3; computed by E. Castorina for PUMANoise (https://github.com/slosar/PUMANoise, April 2019 update)"
+ }
+}

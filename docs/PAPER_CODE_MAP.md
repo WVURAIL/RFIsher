@@ -2,7 +2,7 @@
 
 | Step | Implementation | Check |
 |---|---|---|
-| Fixed cosmology, instrument and exposure | cosmologies.py; telescopes/ (chime.py, baselines.py) | Input checks; clean Overview reproduction |
+| Fixed cosmology, instrument and exposure | cosmologies/; telescopes/ (chime.py, baselines.py) | Input checks; clean Overview reproduction |
 | Flat unit additive residual in mK^2 | residual.unit_power | Noise independence and grid-invariant normalization |
 | Clean Fisher matrix and residual projection | radiofisher.py (the model); forecast.py (the quadrature) | Quadrature convergence; upstream reference |
 | Six-parameter solve and distance projection | tolerance.py; results.py | Known-answer covariance and bias tests |

@@ -145,10 +145,10 @@ projection B in the order of names.
 | `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
 | `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
-| `cosmologies.py` | the fiducial cosmologies (Planck 2018, cmbspa2026) and their P(k) tables |
+| `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
 | `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `residual.py`, `tolerance.py`, `damping.py`, `table.py` | the template, the tolerance solve, the shared damping and the channel table |
-| `data/` | every packaged table |
+| `data/` | every packaged table, and the hydrogen inputs: `hydrogen.json` (the density fit and the sources) and `hi_bias.csv` |
 
 ## Adding a telescope, a cosmology or an interferer
 
@@ -159,9 +159,9 @@ projection B in the order of names.
   them. `--telescope` selects it. chime and chord are shipped; chord is the nominal CHORD of the WVURAIL
   fork of RadioFisher 1.2.0 (a 22 x 24 grid of 6 m dishes), not a design of record. A telescope without
   survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
-- A cosmology is one entry in `cosmologies.COSMOLOGIES`: a `cosmologies.Cosmology` with its description,
-  its parameters and its P(k) table (a file in `data/` or an absolute path, built with
-  `pk_cache.build_pk_cache`, which needs the optional camb). `forecast.band_fisher(..., cosmology=NAME)`
+- A cosmology is one file, `cosmologies/NAME.json`, with its description, its source, its parameters and its
+  P(k) table (a file in `data/` or an absolute path, built with `pk_cache.build_pk_cache`, which needs the
+  optional camb). Nothing else is edited: every file in the folder is listed by name. `forecast.band_fisher(..., cosmology=NAME)`
   and `rfisher overview --cosmology NAME` use it; the channel table uses the default cosmology. The model
   is flat LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
 - An interferer is its spectrum across the band, coherent or noise-like across frequency:
@@ -214,8 +214,8 @@ RadioFisher (2013 to 2014); Simon Foreman wrote the CHIME configuration of the
 CHIME Overview forecast (CHIME Collaboration 2022); E. Castorina computed the
 HI bias table. Cite Bull et al. (2015) if you use the forecast.
 
-`src/rfisher/radiofisher.py` and `src/rfisher/data/nx_CHIME_800.dat` are under
-the Academic Free License 3.0 (`LICENSE-AFL-3.0`). Everything else in RFIsher
+`src/rfisher/radiofisher.py`, `src/rfisher/data/nx_CHIME_800.dat` and
+`src/rfisher/data/hi_bias.csv` are under the Academic Free License 3.0 (`LICENSE-AFL-3.0`). Everything else in RFIsher
 is under the MIT licence (`LICENSE`). `NOTICE` lists the credits and the
 modifications.
 
@@ -292,7 +292,7 @@ Also in 3.0.0, a new layout with every forecast number unchanged bit for bit
 `rfisher/radiofisher.py` (the subpackage `rfisher/radiofisher/` is gone), with
 `LICENSE-AFL-3.0` and `NOTICE` at the root; the segmented quadrature is in
 `forecast.py`, the backend seam in `results.py`, the telescopes in
-`rfisher.telescopes`, the cosmologies in `cosmologies.py` (was `inputs.py`)
+`rfisher.telescopes`, the cosmologies in `cosmologies/` (was `inputs.py`)
 and the published inputs and the adaptive check in `validation.py`. All data
 files are in `rfisher/data`. The backend functions have PEP 8 names
 (`noise_power`, `signal_power`, `hubble_ratio`, `brightness_temperature`,
