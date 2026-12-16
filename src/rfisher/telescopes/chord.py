@@ -1,31 +1,26 @@
 """Nominal CHORD: a 22 x 24 grid of 6 m dishes observing 300 to 1500 MHz.
 
 These values are nominal. They are not the design of record of the CHORD
-collaboration, and no CHORD forecast of its own is reproduced here. The
-configuration is the nominal CHORD of the WVURAIL fork of RadioFisher
-(https://github.com/WVURAIL/RadioFisher, release 1.2.0, src/radiofisher/arrays.py):
+collaboration, and no CHORD forecast of its own is reproduced here.
 
     layout    22 x 24 grid of 6 m dishes, 6.3 m apart east-west and 8.5 m
               north-south, every grid point filled (the layout of the CHORD
               HI-galaxy forecasts, arXiv:2607.24903); baselines shorter than
               one dish diameter are dropped
     band      300 to 1500 MHz in 6144 channels (arXiv:2603.03520)
-    T_sys     30 K at every frequency, an assumption of the fork
-    sky       31,000 deg^2, the CHIME Overview's area, an assumption of the fork
+    T_sys     30 K at every frequency, an assumption
+    sky       31,000 deg^2, the CHIME Overview's area, an assumption
 
 The survey settings shared by every telescope (the retained time, the 21 cm
 line, k_NL,0) are telescopes.SURVEY. CHORD has no survey bins here, so its
 channel table fits s_NL on each channel alone (--damping local).
 
 Baseline table. nd_CHORD.dat holds every pair at least one dish diameter long
-(baselines.grid_density) on the fork's bins: 1/850 MHz^-1 in x, which is
-300/850 m at the 300 m per unit x of the speed of light the fork used, from
-zero to two empty bins beyond the longest baseline. It holds the fork's
-nx_CHORD.dat in meters (n(d) = n(x) / (300 m)^2) except for the baselines of
-exactly 102 m and 126 m, which lie on bin edges: rounding puts them in the
-lower bin here and in the upper bin in the fork's table (4 of 671 bins).
-The forecast starts the table at one dish diameter (radiofisher.prepare_bin),
-as RadioFisher does for dishes and the fork's release 1.2.0 does not.
+(baselines.grid_density) on bins of 300/850 m, from zero to two empty bins
+beyond the longest baseline. The baselines of exactly 102 m and 126 m lie on
+bin edges, and rounding puts them in the lower bin. The forecast starts the
+table at one dish diameter (radiofisher.prepare_bin), as RadioFisher does for
+dishes.
 """
 
 import math
@@ -47,7 +42,7 @@ LAYOUT = {
     "column_spacing_m": COLUMN_SPACING_M,
     "min_baseline_m": DISH_DIAMETER_M,  # baselines shorter than a dish are dropped
 }
-BIN_WIDTH_M = 300 / 850  # the fork's bins in meters (above)
+BIN_WIDTH_M = 300 / 850  # above
 FILE = "nd_CHORD.dat"
 
 T_SYS_K = 30  # system temperature [K]

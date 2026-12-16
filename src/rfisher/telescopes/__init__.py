@@ -3,8 +3,7 @@
     chime  CHIME as in the CHIME Overview, on the inter-cylinder baselines CHIME's
            analyses use (the default) or on all baselines, as the Overview's
            forecast does (chime.py)
-    chord  the nominal CHORD of the WVURAIL fork of RadioFisher 1.2.0, a grid of
-           6 m dishes, on all baselines; no survey bins (chord.py)
+    chord  a nominal CHORD, a grid of 6 m dishes, on all baselines; no survey bins (chord.py)
 
 A telescope is one entry in TELESCOPES: a Telescope with its description, the
 keys the backend reads (radiofisher.prepare_bin: the geometry, T_sys(z), the

@@ -159,8 +159,8 @@ projection B in the order of names.
   dict of the keys `telescopes/chime.py` and `telescopes/chord.py` list (mode `icyl` or `idish`, geometry,
   T_sys(z), band, area, channel width), its baseline tables by selection (`'n(d)'` files in meters, built
   with `telescopes.baselines.build`; the first selection is the default) and its survey bins, if it has
-  them. `--telescope` selects it. chime and chord are shipped; chord is the nominal CHORD of the WVURAIL
-  fork of RadioFisher 1.2.0 (a 22 x 24 grid of 6 m dishes), not a design of record. A telescope without
+  them. `--telescope` selects it. chime and chord are shipped; chord is a nominal CHORD
+  (a 22 x 24 grid of 6 m dishes), not a design of record. A telescope without
   survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
 - A cosmology is one file, `cosmologies/NAME.json`, with its description, its source, its parameters and its
   P(k) table (a file in `data/` or an absolute path, built with `pk_cache.build_pk_cache`, which needs the
@@ -268,9 +268,6 @@ The rest of the RadioFisher lineage is elsewhere:
   derivatives (`use`), the foreground residual `epsilon_fg`, and the plotting
   scripts.
   `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
-- The WVURAIL fork this backend was cut from, archived: nominal inputs for
-  HIRAX and the CHIME/FRB outriggers (`arrays.py`) and the grid BAO derivative
-  outside the published grid. `WVURAIL/RadioFisher`, tag v1.2.0.
 - The published CHIME Overview pipeline: the CHIME configuration, the baseline
   scripts and the forecast and plotting scripts (`chime2021/`).
   `sjforeman/RadioFisher`, branch `chime-update` (99a80dd). The branch
@@ -291,7 +288,8 @@ CHIME's all-baseline table), converted to x with the forecast's speed of
 light; experiments give `'n(d)'` (meters) or `'n(x)'` (x). The single-valued
 switches `use` and `epsilon_fg` are removed. The published inputs live only in
 `validation.published()`, and with them the ae723f7 fixture and the
-published-grid Overview are unchanged bit for bit.
+published-grid Overview are unchanged bit for bit. Tables name the original
+RadioFisher (philbull/RadioFisher, fe25f96) as the source of the BAO model.
 
 Also in 3.0.0, a new layout with every forecast number unchanged bit for bit
 (`tools/compare_backend.py`): everything that belongs to the BAO measurement
