@@ -214,7 +214,7 @@ def array_sha256(values) -> str:
 
 def fit_components(path) -> dict:
     """RadioFisher's split of the P(k) table at path: k, P, P_nobao and f_BAO at the table's k."""
-    from . import radiofisher as rf
+    from .science.bao import radiofisher as rf
 
     k, pk = np.genfromtxt(path).T
     pk_nobao, fbao = rf.spline_pk_nobao(k, pk)
@@ -228,7 +228,7 @@ def write_fit(path, out) -> Path:
     import scipy
 
     from . import __version__
-    from .table import _git_commit, _radiofisher_source
+    from .science.bao.table import _git_commit, _radiofisher_source
 
     parts = fit_components(path)
     meta = {

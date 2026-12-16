@@ -134,9 +134,10 @@ def test_the_saved_split_reproduces_the_shipped_table():
     """Frozen inputs. With the split of record, the most cancelling channel (16) gives the shipped tolerance. What is
     left between builds is quadrature and linear-algebra roundoff, 6e-9 of a tolerance in the review; the bound is
     1e-7 (on the machine of record the agreement is exact)."""
-    from rfisher import forecast, read_table
+    from rfisher import read_table
     from rfisher.bands import channel
-    from rfisher.tolerance import tolerance
+    from rfisher.science.bao import forecast
+    from rfisher.science.bao.tolerance import tolerance
 
     shipped = next(r for r in read_table()["channels"] if r["channel"] == 16)
     F, names, _ = forecast.channel_fisher(channel(16), cosmo=cosmologies.cosmology(frozen=True))

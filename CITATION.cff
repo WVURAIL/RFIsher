@@ -10,7 +10,7 @@ date-released: "2026-12-14"
 repository-code: "https://github.com/WVURAIL/RFIsher"
 license:
   - "MIT"
-  - "AFL-3.0"   # src/rfisher/radiofisher.py and nx_CHIME_800.dat, derived from RadioFisher (NOTICE)
+  - "AFL-3.0"   # src/rfisher/science/bao/radiofisher.py, hi_bias.csv and nx_CHIME_800.dat, derived from RadioFisher (NOTICE)
 references:
   - type: article
     title: "Late-time cosmology with 21cm intensity mapping experiments"

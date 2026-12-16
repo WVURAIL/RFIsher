@@ -6,8 +6,9 @@ from scipy import constants
 from scipy.integrate import solve_ivp
 from scipy.special import hyp2f1
 
-from rfisher import cosmologies, validation
-from rfisher import radiofisher as rf
+from rfisher import cosmologies
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao import validation
 
 Z = np.linspace(0.0, 3.0, 31)  # covers the CHIME band, z = 0.78 to 2.55
 

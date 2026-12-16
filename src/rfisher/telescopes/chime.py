@@ -24,8 +24,8 @@ pairs in the table), of which 5,421.0 (1.379%) lie below 22 m. This is a
 convention of the continuous model, not a count of physical pairs.
 
 Survey bins. SURVEY_Z_EDGES are the Overview's 15 redshift bins (Table 2):
-the bins of the Overview reproduction (rfisher.overview) and of the survey
-prior on the damping (rfisher.damping).
+the bins of the Overview reproduction (rfisher.science.bao.overview) and of the survey
+prior on the damping (rfisher.science.bao.damping).
 """
 
 from importlib import resources

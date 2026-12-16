@@ -41,9 +41,10 @@ from itertools import pairwise
 
 import numpy as np
 
-from . import forecast, residual, telescopes
-from .bands import NU21_MHZ, Band
-from .telescopes import chime
+from ... import residual, telescopes
+from ...bands import NU21_MHZ, Band
+from ...telescopes import chime
+from . import forecast
 from .tolerance import FITTED, real_matrix
 
 DAMPING = "s_NL"

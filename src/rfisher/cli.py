@@ -49,14 +49,14 @@ def main(argv=None):
         pick = {int(t) for t in tokens}
     band_file = getattr(args, "bands", None)
     if getattr(args, "target", None) is not None:
-        from .tolerance import TARGETS
+        from .science.bao.tolerance import TARGETS
 
         if args.target not in TARGETS:
             ap.error(f"unknown target {args.target!r}; choose one of {', '.join(TARGETS)}")
     # a requested channel must be in what the command reads: the table for figures, the band file otherwise
     known = None
     if args.command == "figures":
-        from .table import read_table
+        from .science.bao.table import read_table
 
         try:
             drawn = read_table(args.table)
@@ -93,7 +93,7 @@ def main(argv=None):
         except ValueError as error:
             ap.error(str(error))
     if getattr(args, "backend", "radiofisher") != "radiofisher":
-        from .forecast import BACKENDS
+        from .science.bao.forecast import BACKENDS
 
         if args.backend not in BACKENDS:
             ap.error(f"unknown backend {args.backend!r}; choose one of {', '.join(sorted(BACKENDS))}")
@@ -108,7 +108,7 @@ def main(argv=None):
 
     if args.command == "table":
         from . import residual
-        from .table import build_table, check_request, write_table
+        from .science.bao.table import build_table, check_request, write_table
 
         bands = [b for b in bands if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
@@ -131,8 +131,8 @@ def main(argv=None):
     elif args.command == "overview":
         import json
 
-        from .figures import overview_figure
-        from .overview import reference
+        from .science.bao.figures import overview_figure
+        from .science.bao.overview import reference
 
         args.out.mkdir(parents=True, exist_ok=True)
         result = reference(args.workers, args.cosmology, args.telescope)
@@ -142,7 +142,7 @@ def main(argv=None):
         print(overview_figure(result, args.out))
 
     else:
-        from .figures import draw_all
+        from .science.bao.figures import draw_all
 
         for path in draw_all(drawn, args.out, pick):
             print(path)

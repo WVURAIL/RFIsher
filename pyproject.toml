@@ -8,7 +8,7 @@ version = "3.0.0"
 description = "How much residual DTV power each 6 MHz channel tolerates in a 21 cm BAO forecast."
 readme = "README.md"
 requires-python = ">=3.12"
-# RFIsher is MIT; src/rfisher/radiofisher.py and its data file are derived from RadioFisher and stay under
+# RFIsher is MIT; src/rfisher/science/bao/radiofisher.py and its data files are derived from RadioFisher and stay under
 # AFL 3.0 (NOTICE lists them)
 license = "MIT AND AFL-3.0"
 license-files = ["LICENSE", "LICENSE-AFL-3.0", "NOTICE"]
@@ -32,12 +32,21 @@ Repository = "https://github.com/WVURAIL/RFIsher"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["rfisher", "rfisher.cosmologies", "rfisher.data", "rfisher.rfi", "rfisher.telescopes"]
+packages = [
+    "rfisher",
+    "rfisher.cosmologies",
+    "rfisher.data",
+    "rfisher.rfi",
+    "rfisher.science",
+    "rfisher.science.bao",
+    "rfisher.telescopes",
+]
 
 [tool.setuptools.package-data]
 "rfisher.cosmologies" = ["*.json"]
-"rfisher.data" = ["*.dat", "*.csv", "*.json"]
+"rfisher.data" = ["*.dat"]
 "rfisher.rfi" = ["*.json", "*.csv", "*.txt"]
+"rfisher.science.bao" = ["*.json", "*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

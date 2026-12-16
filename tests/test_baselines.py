@@ -4,15 +4,15 @@ and their receiver-pair counts from the CHIME geometry."""
 import numpy as np
 import pytest
 
-from rfisher import radiofisher as rf
 from rfisher import telescopes
+from rfisher.science.bao import radiofisher as rf
 from rfisher.telescopes import baselines, chime
 
 
 def test_the_all_pair_table_is_radiofishers_density_in_meters():
     """RadioFisher's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in the same
     bins: at that speed of light the meter table loads to it within rounding."""
-    from rfisher import validation
+    from rfisher.science.bao import validation
 
     ours = rf.load_baseline_density(chime.all_file(), validation.PUBLISHED_LIGHT_SPEED_KM_S)
     theirs = rf.load_interferom_file(validation.PUBLISHED_DENSITY)

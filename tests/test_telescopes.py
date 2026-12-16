@@ -73,7 +73,7 @@ def test_the_chord_table_rebuilds_exactly(tmp_path):
 def test_a_dish_collects_its_own_area_and_sees_lambda_over_d():
     import numpy as np
 
-    from rfisher import radiofisher as rf
+    from rfisher.science.bao import radiofisher as rf
 
     expt = telescopes.experiment(telescope="chord")
     assert rf.collecting_area_m2(expt) == pytest.approx(0.7 * np.pi * 3.0**2, rel=1e-15)
@@ -83,9 +83,10 @@ def test_a_dish_collects_its_own_area_and_sees_lambda_over_d():
 
 def test_a_dish_forecast_has_no_baseline_shorter_than_the_dish():
     """Two dishes cannot be closer than one diameter: n(x) starts at D, with a quadrature break there."""
-    from rfisher import cosmologies, forecast
-    from rfisher import radiofisher as rf
+    from rfisher import cosmologies
     from rfisher.bands import channel
+    from rfisher.science.bao import forecast
+    from rfisher.science.bao import radiofisher as rf
 
     expt = telescopes.experiment(telescope="chord")
     p = forecast.prepare(channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=expt)
@@ -101,9 +102,10 @@ def test_a_dish_forecast_has_no_baseline_shorter_than_the_dish():
 
 
 def test_the_nominal_chord_forecast_of_channel_29():
-    from rfisher import cosmologies, damping, forecast
+    from rfisher import cosmologies
     from rfisher.bands import channel
-    from rfisher.tolerance import tolerance
+    from rfisher.science.bao import damping, forecast
+    from rfisher.science.bao.tolerance import tolerance
 
     F, names, _ = forecast.channel_fisher(
         channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=telescopes.experiment(telescope="chord")
@@ -116,7 +118,7 @@ def test_the_nominal_chord_forecast_of_channel_29():
 
 def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
     from rfisher.cli import main
-    from rfisher.table import read_table
+    from rfisher.science.bao.table import read_table
 
     with pytest.raises(SystemExit) as error:
         main(["table", "--out", str(tmp_path), "--telescope", "chord", "--channels", "29"])

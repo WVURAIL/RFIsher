@@ -32,9 +32,9 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from ... import telescopes
+from ...bands import RedshiftBin, channels
 from . import forecast as rfisher_forecast
-from . import telescopes
-from .bands import RedshiftBin, channels
 from .results import summarize_fisher
 from .tolerance import DV_WEIGHTS
 

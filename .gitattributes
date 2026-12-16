@@ -7,7 +7,7 @@
 *.svg text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
-src/rfisher/data/*.csv text eol=lf
-src/rfisher/data/*.json text eol=lf
-src/rfisher/data/*.dat text eol=lf
+src/rfisher/**/*.csv text eol=lf
+src/rfisher/**/*.json text eol=lf
+src/rfisher/**/*.dat text eol=lf
 *.png binary

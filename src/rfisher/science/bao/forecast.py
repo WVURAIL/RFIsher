@@ -4,7 +4,7 @@ BACKENDS registers the backends; results.py describes what a backend takes
 and returns (the seam), and tolerance.tolerance(F, names, prior) turns the
 matrix into the residual limit of the channel (a_tol: one clean sigma of D_V).
 
-The BAO Fisher forecast of RadioFisher (rfisher.radiofisher, under its own
+The BAO Fisher forecast of RadioFisher (rfisher.science.bao.radiofisher, under its own
 licence) is the one backend, radiofisher() below. RadioFisher owns the BAO
 derivative and the covariance integrands; this module selects the study
 inputs, attaches the residual template, by default a flat unit power, and
@@ -36,9 +36,9 @@ import numpy as np
 from numpy.polynomial.legendre import leggauss
 from numpy.typing import ArrayLike
 
-from . import cosmologies, residual, telescopes
+from ... import cosmologies, residual, telescopes
+from ...bands import Band, RedshiftBin
 from . import radiofisher as rf
-from .bands import Band, RedshiftBin
 from .results import Backend, BackendResult
 
 RADIAL_ORDER = 8
