@@ -40,11 +40,9 @@ What an expert should check first:
     4. The loss model: a flat burst spectrum, one slope of the counts, no threshold change with DM or width.
     5. The residual model: how interference left in the data moves a fitted DM, and whether it is white in ell.
     6. ell below about 10, where the Limber integral and the survey window both fail.
-    7. The scatter of CHIME's DMs. The values here give a detection of 0.2 standard deviations, and 0.5 without burst
-       clustering, feedback or localization error. Wang et al. (arXiv:2607.04106) report about 2.8 from the same 3455
-       bursts, but for their best-fit curve: about 1.9 times the standard signal plus a white term of 19 pc/cm^3 per
-       burst. For that curve this noise gives 1.4 at the modeled scatter, about 540 pc/cm^3 per burst, and 2.6 at 400.
-       The scatter of the catalog's DMs, which the paper does not print, decides how much of the gap is left.
+    7. The CHIME case. Without burst clustering, feedback or localization error the standard signal is about 1.2
+       standard deviations here, and the noise matches catalogs whose DMs are shuffled among the positions. Wang et al.
+       (arXiv:2607.04106) report about 2.8, for a best-fit curve about 1.9 times the standard signal plus a white term.
 """
 
 from typing import NamedTuple
@@ -75,22 +73,26 @@ class Survey(NamedTuple):
 
     description: str
     bursts: float  # number of bursts in the sample
-    f_sky: float  # fraction of the sky it covers
+    f_sky: float  # fraction of the sky it covers; for uneven coverage the effective one, f_sky <n>^2 / <n^2>
     redshifts_known: bool  # True if every burst has a host redshift
     ell: tuple[int, int] = (10, 1000)
     alpha: float = 3.5  # redshift distribution z^2 exp(-alpha z)
     sigma_host: float = 90.0  # scatter of the host DM in the host frame [pc/cm^3]
     ell_localization: float = np.inf  # C(ell) falls as exp(-ell^2 / ell_localization^2)
     slope: float = 1.5  # counts N(> S) ~ S^-slope
+    scatter: float | None = None  # measured rms of the DMs [pc/cm^3], in place of the modeled one
 
 
 # fmt: off
 SURVEYS = {
     # arXiv:2509.05866, Table 1: the published case this module is checked against
     "sharma": Survey("Sharma et al. 2025, 10^4 bursts", 1e4, 0.35, True, ell=(1, 500)),
-    # arXiv:2607.04106: 3455 non-repeating bursts of CHIME/FRB Catalog 2 at 0.17 per square degree, ell 10 to 1000;
-    # the localization, about 0.2 deg, is a guess
-    "chime": Survey("CHIME/FRB Catalog 2, no redshifts", 3455, 0.49, False, ell_localization=300.0),
+    # arXiv:2607.04106: 3455 non-repeating bursts of CHIME/FRB Catalog 2, ell 10 to 1000. The scatter is printed in
+    # arXiv:2604.05093. Declinations above -10 deg cover 0.59 of the sky, and close pairs of these bursts are 2.6 times
+    # as common as on an evenly covered sky. The localization, about 0.2 deg, is a guess
+    "chime": Survey(
+        "CHIME/FRB Catalog 2, no redshifts", 3455, 0.59 / 2.6, False, ell_localization=300.0, scatter=419.0
+    ),
     # arXiv:2607.26135, Table 1: 20,000 bursts over the sky shared with Euclid
     "chord": Survey("CHORD, all redshifts known", 2e4, 0.3, True),
     "chord-no-z": Survey("CHORD, no redshifts", 2e4, 0.3, False),
@@ -231,6 +233,8 @@ def noise(survey: Survey, dm: Field, lost: float = 0.0) -> float:
     variance = dm.sigma_field**2 + (survey.sigma_host / (1 + dm.z_mean)) ** 2
     if not survey.redshifts_known:
         variance += dm.sigma_z**2
+    if survey.scatter is not None:
+        variance = survey.scatter**2
     return variance / density(survey, lost)
 
 

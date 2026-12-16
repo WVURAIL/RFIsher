@@ -57,6 +57,8 @@ def test_clustered_bursts_partly_cancel_the_electrons_without_redshifts(chime):
 
 def test_unknown_redshifts_dominate_the_noise(chime):
     survey, dm = chime
+    assert frb.noise(survey, dm) == pytest.approx(survey.scatter**2 / frb.density(survey))
+    survey = survey._replace(scatter=None)
     assert dm.sigma_z > 3 * np.hypot(dm.sigma_field, survey.sigma_host / (1 + dm.z_mean))
     assert frb.noise(survey, dm) > 9 * frb.noise(survey._replace(redshifts_known=True), dm)
 

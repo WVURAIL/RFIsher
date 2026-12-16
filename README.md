@@ -228,10 +228,9 @@ reviewed by an FRB expert.
 Interference enters in two places: masked channels lose bursts, and interference left in the data adds scatter to
 the DMs. The assumptions are the fields of `frb.Model` and `frb.SURVEYS` (CHIME, CHORD and the published case), and the
 module's docstring lists what to check first. With the noise levels that Sharma et al. (arXiv:2509.05866) print, it
-gives their signal-to-noise ratio within 3% (17.6 against 18.07 for 10^4 bursts, 80.4 against 79.87 for 10^5). With its
-own CHIME values it gives 0.2 standard deviations. arXiv:2607.04106 reports about 2.8 from CHIME/FRB Catalog 2, for a
-best-fit curve about twice the standard signal. Most of the gap is that curve and the assumed scatter of the DMs (item 7
-of the docstring).
+gives their signal-to-noise ratio within 3% (17.6 against 18.07 for 10^4 bursts, 80.4 against 79.87 for 10^5). For
+CHIME/FRB Catalog 2, with the measured scatter of its DMs, its noise matches that of catalogs whose DMs are shuffled
+among the positions, and the standard signal is at most about 1.2 standard deviations (item 7 of the docstring).
 
 ## What is not here, and where to find it
 
