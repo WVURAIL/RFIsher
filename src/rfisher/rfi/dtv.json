@@ -1,0 +1,9 @@
+{
+ "label": "DTV",
+ "description": "ATSC digital television in North America: 6 MHz channels 14 to 36, with the protected channel 37 as the control",
+ "source": "Bands: 47 CFR 73.603. Spectrum: the ATSC A/53 channel as a constant level across its 6 MHz, without the pilot or the band-edge roll-off",
+ "bands": "dtv.csv",
+ "spectrum": "level",
+ "coherent": true,
+ "model": "dtv-coherent-flat-channel-v1"
+}

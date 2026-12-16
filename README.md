@@ -58,7 +58,8 @@ This is a stated normalization assumption, not a measured sky calibration.
 
 ## Other bands, residuals and targets
 
-The DTV study is the default case. Any set of channels is given as a CSV
+The DTV study is the default case. `--rfi NAME` forecasts the bands of another
+interferer of the `rfi/` folder. Any other set of channels is given as a CSV
 with the columns channel, low_mhz and high_mhz and an optional role, and it
 is passed with `--bands`. Every band must lie below the 21 cm rest frequency
 and inside the telescope's band (CHIME: 400 to 800 MHz). With the survey
@@ -68,8 +69,8 @@ damping (the default), a band must also lie inside the survey's bins (404.6 to
 
 The residual template is a function f(k, mu, cn, cs) that returns the residual
 power in mK^2 at each forecast mode. The tolerance is then in units of the
-template amplitude. The temperature normalization applies to the two shipped
-templates; for any other template it is recorded as None. The template is
+template amplitude. The temperature normalization applies to `flat` and to the
+templates of `residual.spectrum`; for any other template it is recorded as None. The template is
 evaluated at 0 <= mu <= 1 and the quadrature doubles that half: it stands for
 f(k, |mu|), even in mu. A template with a sharp edge in k or mu declares it as
 attributes of the function, `f.k_breaks` (Mpc^-1) and `f.mu_breaks`; the
@@ -77,8 +78,7 @@ quadrature puts a segment boundary there. Without one, a feature narrower than
 the node spacing can fall between every node and get no weight. A template
 with parameters names itself and them in `f.model`, which the table records;
 otherwise the table records "module:function", so a lambda or nested function
-is refused. Named templates are kept in `residual.TEMPLATES`, which holds two
-interferers, both described in frequency. An interferer is its spectrum S(nu)
+is refused. An interferer is described in frequency: its spectrum S(nu)
 across the band (a function of the offset from the band center in MHz, or a
 two-column file of offset and relative level; only the shape counts) and
 whether it is coherent or noise-like across frequency; `residual.spectrum(S,
@@ -99,7 +99,7 @@ r_nu / nu_line), about 0.37 MHz on CHIME's channel 29; a function must be
 smooth on the scale of the quadrature nodes (about 0.05 MHz there) and is
 refused when halving them moves the transform, so a narrow feature such as a
 line goes in as a table. `flat` is the noise-like case, the ideal example and
-the default. `dtv` is a DTV channel, coherent across frequency with the same
+the default; it belongs to no interferer and runs on the bands of any. `dtv` is a DTV channel, coherent across frequency with the same
 level across the channel (6 MHz for ATSC): a top-hat of depth r_nu * width /
 nu_line, whose power is sinc^2(k_par * depth / 2). The spectrum says nothing
 about k_perp, so the template is uniform there. Both templates, and any from
@@ -147,6 +147,7 @@ projection B in the order of names.
 | `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
 | `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
 | `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
+| `rfi/` | the interferers, one JSON file each (`dtv`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `residual.py`, `tolerance.py`, `damping.py`, `table.py` | the template, the tolerance solve, the shared damping and the channel table |
 | `data/` | every packaged table, and the hydrogen inputs: `hydrogen.json` (the density fit and the sources) and `hi_bias.csv` |
 
@@ -164,10 +165,11 @@ projection B in the order of names.
   optional camb). Nothing else is edited: every file in the folder is listed by name. `forecast.band_fisher(..., cosmology=NAME)`
   and `rfisher overview --cosmology NAME` use it; the channel table uses the default cosmology. The model
   is flat LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
-- An interferer is its spectrum across the band, coherent or noise-like across frequency:
-  `residual.spectrum(S, coherent=True)`
-  with S a function of the offset from the band center [MHz] or a two-column file, added to
-  `residual.TEMPLATES` or given as `--template package.module:name` (see above). A template written directly
+- An interferer is one file, `rfi/NAME.json`, with its label, its description, its source, its spectrum
+  (`level` or a two-column file) and whether it is coherent across frequency, and its bands in a CSV file
+  beside it. The bands may have any widths and leave gaps. Nothing else is edited. `--rfi NAME` forecasts its
+  bands and `--template NAME` uses its spectrum; without the second, the template is `flat`. The same service in
+  another country, with other bands, is another file. A template written directly
   in k is a function f(k, mu, cn, cs); one that depends on the channel also carries `bind(cosmo, expt,
   k_range)`, which returns the channel's template.
 
@@ -326,9 +328,11 @@ Each cosmology is one entry in `cosmologies.COSMOLOGIES`
 are folded into it).
 
 Interferers are described in frequency (`residual.spectrum`: a spectrum across
-the band, coherent or noise-like across frequency) and transformed to k_par. A
-second interferer, `dtv` (a DTV channel, coherent and level across the channel,
-sinc^2 in k_par), sits beside `flat` (the noise-like case and the default).
+the band, coherent or noise-like across frequency) and transformed to k_par.
+Each is one file in `rfi/` with its bands: `dtv` (a DTV channel, coherent and
+level across the channel, sinc^2 in k_par; its bands were
+`data/dtv_channels.csv`). `--rfi` selects the bands, and the template stays
+`flat` (the noise-like case) unless `--template` names another.
 
 Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
 and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;

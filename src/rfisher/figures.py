@@ -8,7 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import residual, telescopes
+from . import residual, rfi, telescopes
 from . import wvu_palette as wvu
 from .bands import NU21_MHZ
 
@@ -107,7 +107,8 @@ def summary_title(table) -> str:
     widths = {r["high_mhz"] - r["low_mhz"] for r in table["channels"]}
     channel = f"{widths.pop():g} MHz channel" if len(widths) == 1 else "channel"
     model = given.get("residual", residual.MODEL)
-    power = "flat additive DTV power" if model == residual.MODEL else f"residual {model}"
+    label = given["rfi"]["label"] if "rfi" in given else rfi.entry().label
+    power = f"flat additive {label} power" if model == residual.MODEL else f"residual {model}"
     experiment = f"{given['experiment']}, " if "telescope" in given and "experiment" in given else ""
     hours = f"{given['retained_hours']:,.0f} retained hours, " if given.get("retained_hours") is not None else ""
     cosmology = f" ({given['cosmology']})" if "cosmology" in given else ""

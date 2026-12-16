@@ -32,11 +32,12 @@ Repository = "https://github.com/WVURAIL/RFIsher"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["rfisher", "rfisher.cosmologies", "rfisher.data", "rfisher.telescopes"]
+packages = ["rfisher", "rfisher.cosmologies", "rfisher.data", "rfisher.rfi", "rfisher.telescopes"]
 
 [tool.setuptools.package-data]
 "rfisher.cosmologies" = ["*.json"]
 "rfisher.data" = ["*.dat", "*.csv", "*.json"]
+"rfisher.rfi" = ["*.json", "*.csv", "*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

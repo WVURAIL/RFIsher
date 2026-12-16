@@ -6,7 +6,6 @@ other band), or a RedshiftBin, set by its redshift edges (a survey bin such as t
 
 import csv
 from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 
 from .radiofisher import NU21_MHZ
@@ -70,18 +69,22 @@ class RedshiftBin:
         return f"the bin z = {self.z_min:g} to {self.z_max:g}"
 
 
-def channels(path=None) -> list[Band]:
-    """The channels of a band file, by default the DTV allocations 14 to 36 and the control channel 37.
+def channels(path=None, role: str = "dtv") -> list[Band]:
+    """The channels of a band file, by default the DTV allocations 14 to 36 and the control channel 37 (rfi/dtv.csv).
 
     A band file is a CSV with the columns channel, low_mhz and high_mhz and an
-    optional role. Every band must lie below the 21 cm rest frequency.
+    optional role, ``role`` where it is not given. Every band must lie below the 21 cm rest frequency.
     """
-    source = resources.files("rfisher.data").joinpath("dtv_channels.csv") if path is None else Path(path)
+    if path is None:
+        from . import rfi
+
+        return rfi.bands()
+    source = Path(path)
     reader = csv.DictReader(source.read_text().splitlines())
     missing = set(COLUMNS) - set(reader.fieldnames or ())
     if missing:
         raise ValueError(f"{source} lacks the columns {sorted(missing)}")
-    bands = [Band(int(r["channel"]), float(r["low_mhz"]), float(r["high_mhz"]), r.get("role") or "dtv") for r in reader]
+    bands = [Band(int(r["channel"]), float(r["low_mhz"]), float(r["high_mhz"]), r.get("role") or role) for r in reader]
     if not bands:
         raise ValueError(f"{source} holds no channels")
     numbers = [b.channel for b in bands]
