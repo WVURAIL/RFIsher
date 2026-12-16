@@ -327,8 +327,7 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     assert provenance()["radiofisher"] == {
         "package": "rfisher.science.bao.radiofisher",
         "derived_from": {
-            "url": "https://github.com/WVURAIL/RadioFisher",
-            "version": "1.2.0",
-            "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7",
+            "url": "https://github.com/philbull/RadioFisher",
+            "commit": "fe25f969de9a700c5697168ba9e0d2645c55ed81",
         },
     }

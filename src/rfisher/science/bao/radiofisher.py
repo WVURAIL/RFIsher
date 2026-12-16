@@ -142,11 +142,10 @@ BRIGHTNESS_PREFACTOR_MK = brightness_prefactor_mk()
 # dilations, the BAO wiggle amplitude A and the nonlinear damping scale [Mpc]
 FIDUCIAL_MODEL = {"aperp": 1.0, "apar": 1.0, "A": 1.0, "sigma_nl": 7.0}
 LIGHT_SPEED_KM_S = constants.c / constants.kilo  # speed of light [km/s], exact in the SI
-# The release of the WVURAIL fork this code was taken from (tables record it in their provenance).
+# The original code this module is derived from (tables record it in their provenance; NOTICE lists the changes).
 SOURCE = {
-    "url": "https://github.com/WVURAIL/RadioFisher",
-    "version": "1.2.0",
-    "commit": "be8c93baebc87b0a5fa7826062d799e3290bf5d7",
+    "url": "https://github.com/philbull/RadioFisher",
+    "commit": "fe25f969de9a700c5697168ba9e0d2645c55ed81",
 }
 # fmt: off
 INF_NOISE = 1e200        # finite stand-in for infinite noise (masks a mode) [mK^2]

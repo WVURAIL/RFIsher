@@ -37,13 +37,10 @@ in rfisher.science.bao.validation. The Simpson integration grid of the published
 the module's last section and serves only as a validation reference. The
 baseline densities are read in meters. The CHIME and Planck 2018 values are
 RFIsher's own (src/rfisher/telescopes/chime.py and src/rfisher/cosmologies/,
-from the CHIME Overview), and so is the nominal CHORD (src/rfisher/telescopes/chord.py,
-from the WVURAIL fork of RadioFisher, release 1.2.0).
+from the CHIME Overview), and so is the nominal CHORD (src/rfisher/telescopes/chord.py).
 
 What is not here: the original RadioFisher (philbull/RadioFisher, last commit
 fe25f96 of 2020-11-24: the other experiments, galaxy surveys, CMB priors, the
-full parameter set and the plotting scripts); the nominal arrays for HIRAX
-and the CHIME/FRB outriggers and the grid BAO derivative (WVURAIL/RadioFisher,
-tag v1.2.0, archived); and the published
+full parameter set and the plotting scripts); and the published
 CHIME Overview pipeline (sjforeman/RadioFisher, branch chime-update, 99a80dd;
 branch chord-update, 4a75e22, is an earlier state of it).
