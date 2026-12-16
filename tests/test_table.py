@@ -7,8 +7,8 @@ import pytest
 
 from rfisher import read_table
 from rfisher.bands import channel, channels
-from rfisher.results import DECLARED
-from rfisher.table import CSV_COLUMNS, SCHEMA, build_table, row, write_table
+from rfisher.science.bao.results import DECLARED
+from rfisher.science.bao.table import CSV_COLUMNS, SCHEMA, build_table, row, write_table
 
 
 def assert_reciprocal(r):
@@ -104,7 +104,7 @@ def test_a_row_with_a_template_and_a_target():
 
 
 def test_the_table_records_only_options_that_differ(monkeypatch):
-    import rfisher.table as module
+    import rfisher.science.bao.table as module
 
     monkeypatch.setattr(module, "row", lambda band, **options: {"channel": band.channel})
     default = build_table([channel(19)], workers=1)
@@ -177,7 +177,7 @@ def test_another_telescope_is_one_more_description(monkeypatch):
 
 def test_another_backend_declares_its_model_units_and_support(tmp_path):
     """A row of another backend carries that backend's declaration, not RadioFisher's inputs, through the files."""
-    from rfisher import figures
+    from rfisher.science.bao import figures
 
     t = build_table([channel(19)], workers=1, backend=synthetic_backend, damping="local")
     declared = synthetic_backend(channel(19), None, "chime")["declaration"]
@@ -194,7 +194,7 @@ def test_another_backend_declares_its_model_units_and_support(tmp_path):
 
 
 def test_the_radiofisher_backend_declares_what_the_table_records():
-    from rfisher import forecast
+    from rfisher.science.bao import forecast
 
     declared = forecast.declaration()
     assert set(DECLARED) <= set(declared) and declared["power_units"] == "mK^2"
@@ -218,8 +218,8 @@ def test_a_backend_registered_at_run_time_reaches_spawned_workers(monkeypatch, m
     """Python 3.14 starts workers with forkserver on Linux; their registry of backends starts clean."""
     import multiprocessing
 
-    import rfisher.table as module
-    from rfisher import forecast
+    import rfisher.science.bao.table as module
+    from rfisher.science.bao import forecast
 
     monkeypatch.setitem(forecast.BACKENDS, "synthetic", synthetic_backend)
     monkeypatch.setattr(
@@ -310,7 +310,7 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     """An installed copy inside an unrelated repository has no commit; a local path is not recorded."""
     import subprocess
 
-    from rfisher.table import _git_commit, provenance
+    from rfisher.science.bao.table import _git_commit, provenance
 
     package = tmp_path / "repo" / "site-packages" / "rfisher"
     package.mkdir(parents=True)
@@ -325,7 +325,7 @@ def test_provenance_names_only_the_package_checkout(tmp_path):
     subprocess.run(git + ["commit", "-q", "-m", "package"], check=True)
     assert _git_commit(package) is not None
     assert provenance()["radiofisher"] == {
-        "package": "rfisher.radiofisher",
+        "package": "rfisher.science.bao.radiofisher",
         "derived_from": {
             "url": "https://github.com/WVURAIL/RadioFisher",
             "version": "1.2.0",

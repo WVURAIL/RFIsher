@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .. import pk_cache
-from .. import radiofisher as rf
+from ..science.bao import radiofisher as rf
 
 DEFAULT_COSMOLOGY = "cmbspa2026"
 PARAMETERS = {"h", "ombh2", "ns", "sigma_8", "N_eff", "mnu"}  # and one of MATTER

@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from rfisher import figures, forecast, overview, table
 from rfisher.cli import main
+from rfisher.science.bao import figures, forecast, overview, table
 
 
 def fake_forecast(bins, workers=None, cosmology=overview.OVERVIEW_COSMOLOGY, telescope=overview.OVERVIEW_TELESCOPE):
@@ -22,7 +22,7 @@ FAKE_SURVEY = {"survey": "test", "z_edges": [0.8, 2.51], "information": 1.0, "si
 @pytest.fixture(autouse=True)
 def no_survey_forecast(monkeypatch):
     """The commands here are checked around the forecast, so the survey prior is not computed."""
-    from rfisher import damping
+    from rfisher.science.bao import damping
 
     monkeypatch.setattr(damping, "default_survey_information", lambda telescope="chime": FAKE_SURVEY)
 

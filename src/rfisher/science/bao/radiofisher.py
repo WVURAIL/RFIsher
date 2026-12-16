@@ -15,12 +15,12 @@ hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
     prepare_bin                          bin center, distances, HI signal amplitude, direct BAO derivative
-    rfisher.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
+    rfisher.science.bao.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
       fisher_integrands(k, mu)           one row per parameter: d ln C_S / d theta * C_S / C_tot
         signal_power                     HI signal power, C_S
         noise_power                      thermal noise power, C_N (system_temperature, interferometer_response)
         expt['P_res']                    extra row '_Pres' = dP / C_tot (enters only here)
-    rfisher.results.summarize_fisher     clean covariance and first-order bias
+    rfisher.science.bao.results.summarize_fisher     clean covariance and first-order bias
 
 The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
 its uncertainties are those of a clean survey. The '_Pres' row and column hold
@@ -451,8 +451,8 @@ def background(cosmo: dict) -> Background:
 ################################################################################
 
 
-# The HI inputs: data/hydrogen.json names the sources and holds the density fit; the bias table is its own file
-_DATA = resources.files("rfisher.data")
+# The HI inputs: hydrogen.json names the sources and holds the density fit; the bias table is its own file
+_DATA = resources.files(__package__)
 HYDROGEN = json.loads(_DATA.joinpath("hydrogen.json").read_text())
 HI_BIAS_TABLE = scipy.interpolate.interp1d(
     *np.loadtxt(
@@ -468,7 +468,7 @@ def hi_density(z: ArrayLike) -> np.ndarray:
 
 
 def hi_bias(z: ArrayLike) -> np.ndarray:
-    """HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), interpolated in the table of data/hi_bias.csv."""
+    """HI bias b_HI(z) of Castorina & Villaescusa-Navarro (2017), interpolated in the table of hi_bias.csv."""
     return HI_BIAS_TABLE(z)
 
 
@@ -893,7 +893,7 @@ def prepare_bin(
 # growth rate f = Omega_m(z)^gamma with the growth index cosmo['gamma'] (0.55 in validation.published()), its
 # growth factor integrated by the trapezoid rule on the same samples. The forecast's background is
 # background(); this one reproduces numbers those codes produced, with the inputs of
-# rfisher.validation.published().
+# rfisher.science.bao.validation.published().
 
 
 def growth_index_rate(cosmo: dict, z: ArrayLike) -> np.ndarray:
@@ -942,9 +942,9 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
 # The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
 # at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.
 # Every forecast in RFIsher, the CHIME Overview reproduction included, integrates with the segmented quadrature
-# (rfisher.forecast). This grid only compares like with like against numbers those codes produced: the fixture
+# (forecast.py). This grid only compares like with like against numbers those codes produced: the fixture
 # tests/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of the published pipeline, with the inputs
-# of rfisher.validation.published().
+# of rfisher.science.bao.validation.published().
 
 # Samples in k and mu for the Simpson integration in simpson_fisher(). Both counts are even, and scipy's
 # rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.

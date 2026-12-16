@@ -14,7 +14,7 @@ radiofisher.py), the like-for-like comparison with the published pipeline. These
 nowhere else in RFIsher.
 
 Adaptive integral. adaptive_fisher() checks the segmented Gauss-Legendre
-quadrature (rfisher.forecast) with a different rule. Each (k, mu) integral is
+quadrature (rfisher.science.bao.forecast) with a different rule. Each (k, mu) integral is
 nested: the inner integral over mu at fixed k and the outer integral over k
 both use the 15-point Kronrod rule with its embedded 7-point Gauss rule,
 bisecting every interval whose Kronrod and Gauss estimates differ by more
@@ -31,7 +31,8 @@ from pathlib import Path
 import numpy as np
 from scipy.constants import hour, mega
 
-from . import cosmologies, overview, telescopes
+from ... import cosmologies, telescopes
+from . import overview
 from . import radiofisher as rf
 
 # The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
@@ -76,8 +77,8 @@ def published_overview(bins=None, cosmology: str = "planck2018") -> dict:
 
     Each bin is rf.simpson_fisher() with the Overview's inputs (Planck 2018 by default) and the published
     constants and baseline table (published()), and the bins are combined jointly with s_NL shared, as
-    rfisher.overview.forecast combines them. This is a validation helper for comparisons with the published
-    pipeline, which integrates on this grid; RFIsher's own reproduction is rfisher.overview.forecast, on the
+    rfisher.science.bao.overview.forecast combines them. This is a validation helper for comparisons with the published
+    pipeline, which integrates on this grid; RFIsher's own reproduction is rfisher.science.bao.overview.forecast, on the
     segmented quadrature.
     """
     bins = overview.overview_bins() if bins is None else list(bins)

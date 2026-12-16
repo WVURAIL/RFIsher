@@ -133,7 +133,7 @@ of the channel. RadioFisher's BAO forecast is the default backend, and others ar
 resolved to its function before the workers start, so workers started by
 spawn or forkserver (the Linux default from Python 3.14) import the function by
 name; a lambda or nested function is refused when there is more than one worker. For a single forecast,
-`rfisher.tolerance.target_tolerance(F, names, weights, fitted,
+`rfisher.science.bao.tolerance.target_tolerance(F, names, weights, fitted,
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
 
@@ -141,15 +141,17 @@ projection B in the order of names.
 
 | Module | What it holds |
 |---|---|
-| `radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
-| `results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
-| `forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
+| `science/bao/` | the BAO science case: the files below, `nonlinear.py`, `overview.py`, `figures.py`, the hydrogen inputs `hydrogen.json` (the density fit and the sources) and `hi_bias.csv`, and the shipped `channel_table.json` |
+| `science/bao/radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
+| `science/bao/results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
+| `science/bao/forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
 | `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
 | `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
-| `validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
+| `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`) with its bands in a CSV file: the spectrum, its source and the bands |
-| `residual.py`, `tolerance.py`, `damping.py`, `table.py` | the template, the tolerance solve, the shared damping and the channel table |
-| `data/` | every packaged table, and the hydrogen inputs: `hydrogen.json` (the density fit and the sources) and `hi_bias.csv` |
+| `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
+| `residual.py` | the template: how an interferer's power is shaped in k |
+| `data/` | the baseline-density and P(k) tables |
 
 ## Adding a telescope, a cosmology or an interferer
 
@@ -180,7 +182,8 @@ interferer. The CHIME Overview reproduction (`overview.py`, `rfisher overview`) 
 all its baselines, Planck 2018 and no interferer, over the Overview's 15 redshift bins:
 
 ```python
-from rfisher import forecast, overview, telescopes
+from rfisher import telescopes
+from rfisher.science.bao import forecast, overview
 from rfisher.bands import Band, RedshiftBin
 
 bins = overview.overview_bins("chime")  # pairs of telescopes.SURVEY_Z_EDGES["chime"]
@@ -211,13 +214,14 @@ from table generation. See docs/PAPER_CODE_MAP.md.
 
 The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
-in `src/rfisher/radiofisher.py`. Philip Bull and Pedro G. Ferreira wrote
+in `src/rfisher/science/bao/radiofisher.py`. Philip Bull and Pedro G. Ferreira wrote
 RadioFisher (2013 to 2014); Simon Foreman wrote the CHIME configuration of the
 CHIME Overview forecast (CHIME Collaboration 2022); E. Castorina computed the
 HI bias table. Cite Bull et al. (2015) if you use the forecast.
 
-`src/rfisher/radiofisher.py`, `src/rfisher/data/nx_CHIME_800.dat` and
-`src/rfisher/data/hi_bias.csv` are under the Academic Free License 3.0 (`LICENSE-AFL-3.0`). Everything else in RFIsher
+`src/rfisher/science/bao/radiofisher.py`, `src/rfisher/data/nx_CHIME_800.dat` and
+`src/rfisher/science/bao/hi_bias.csv` are under the Academic Free License 3.0
+(`LICENSE-AFL-3.0`). Everything else in RFIsher
 is under the MIT licence (`LICENSE`). `NOTICE` lists the credits and the
 modifications.
 
@@ -244,7 +248,7 @@ repeat the Overview's 15 bins on the published grid with those inputs, for a
 comparison with the published CHIME pipeline:
 
 ```python
-from rfisher import validation
+from rfisher.science.bao import validation
 
 published = validation.published_overview()  # Planck 2018, all baselines, clean, published inputs
 published["sigma_dv"]  # sigma(D_V)/D_V per bin, as RFIsher 2.0.0 gave them
@@ -290,13 +294,16 @@ switches `use` and `epsilon_fg` are removed. The published inputs live only in
 published-grid Overview are unchanged bit for bit.
 
 Also in 3.0.0, a new layout with every forecast number unchanged bit for bit
-(`tools/compare_backend.py`): the derived model is one AFL-3.0 file,
-`rfisher/radiofisher.py` (the subpackage `rfisher/radiofisher/` is gone), with
+(`tools/compare_backend.py`): everything that belongs to the BAO measurement
+is in `rfisher.science.bao`, so `rfisher.forecast`, `rfisher.tolerance` and the
+other BAO modules are now `rfisher.science.bao.forecast` and so on, with no
+aliases; `rfisher.channel_fisher`, `build_table`, `read_table` and `tolerance`
+are still there. The derived model is one AFL-3.0 file,
+`science/bao/radiofisher.py` (the subpackage `rfisher/radiofisher/` is gone), with
 `LICENSE-AFL-3.0` and `NOTICE` at the root; the segmented quadrature is in
-`forecast.py`, the backend seam in `results.py`, the telescopes in
-`rfisher.telescopes`, the cosmologies in `cosmologies/` (was `inputs.py`)
-and the published inputs and the adaptive check in `validation.py`. All data
-files are in `rfisher/data`. The backend functions have PEP 8 names
+`forecast.py`, the backend seam in `results.py` and the published inputs and
+the adaptive check in `validation.py`, all in the same folder. The telescopes are in
+`rfisher.telescopes` and the cosmologies in `cosmologies/` (was `inputs.py`). The backend functions have PEP 8 names
 (`noise_power`, `signal_power`, `hubble_ratio`, `brightness_temperature`,
 `system_temperature`, `hi_density`, `hi_bias`, `growth_rate`, `simpson_fisher`,
 `simpson_grids`; `validation.adaptive_fisher`), with no aliases for the old
@@ -370,7 +377,7 @@ unchanged bit for bit; "What is not here" says where the rest of RadioFisher
 lives.
 
 2.0.0 (2026-12-14). The separate `radiofisher` package is no longer needed:
-its forecast lives in `rfisher.radiofisher` (see above). Every forecast output
+its forecast lives in `rfisher.radiofisher` (now `rfisher.science.bao.radiofisher`). Every forecast output
 is bit-identical to RFIsher 1.2.0 with RadioFisher 1.2.0
 (`tools/compare_backend.py`). The nominal arrays chord, hirax, kko, gbo and
 hcro are gone from `--telescope`. Tables record the backend subpackage and the

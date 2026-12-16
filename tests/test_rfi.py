@@ -4,8 +4,9 @@ from importlib import resources
 import numpy as np
 import pytest
 
-from rfisher import bands, residual, rfi, table
+from rfisher import bands, residual, rfi
 from rfisher.cli import main
+from rfisher.science.bao import table
 
 MOBILE = {
     "label": "mobile",
@@ -86,7 +87,7 @@ def test_a_bad_interferer_file_is_refused(tmp_path, changes, message):
 
 def test_a_new_interferer_runs_from_the_command_line(tmp_path, monkeypatch):
     """Its bands, of their own widths, with its own spectrum and with the flat template."""
-    from rfisher import figures
+    from rfisher.science.bao import figures
 
     monkeypatch.setitem(rfi.INTERFERERS, "mobile", rfi.read(add(tmp_path), "mobile"))
     args = ["table", "--out", str(tmp_path), "--rfi", "mobile", "--damping", "local", "--workers", "1"]

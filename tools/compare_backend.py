@@ -7,12 +7,12 @@ Run `compute` once on each checkout (with its src/ on PYTHONPATH), then
 `compare` the two files. `import radiofisher` is blocked, so nothing can
 reach an installed copy of the separate RadioFisher package. What is computed:
 
-  table      rfisher.table.build_table(): the 24 channels 14-37, survey damping
+  table      rfisher.science.bao.table.build_table(): the 24 channels 14-37, survey damping
   joint      the joint forecast over the CHIME Overview's 15 bins, as the
              dissertation's scripts/check_joint_forecast.py computes it: each bin's
              segmented Fisher matrix, mode volume and tolerance, the joint responses
              with s_NL shared and per bin, and the mode volume of every channel
-  overview   rfisher.overview.reference(): the reproduction of the CHIME
+  overview   rfisher.science.bao.overview.reference(): the reproduction of the CHIME
              Overview forecast, 15 bins and the 24 channels
   spline     the fitted smooth power and BAO template of both cosmologies
   direct     signal_power, noise_power, interferometer_response and fisher_integrands of
@@ -73,8 +73,9 @@ def plain(value):
 
 
 def joint_bin(edge):
-    from rfisher import forecast, residual, tolerance
+    from rfisher import residual
     from rfisher.bands import NU21_MHZ, Band
+    from rfisher.science.bao import forecast, tolerance
 
     lo, hi = edge
     band = Band(0, NU21_MHZ / (1 + hi), NU21_MHZ / (1 + lo))
@@ -94,7 +95,8 @@ def joint_bin(edge):
 
 
 def mode_volume_of(band):
-    from rfisher import forecast, residual
+    from rfisher import residual
+    from rfisher.science.bao import forecast
 
     p = forecast.prepare(band)
     return residual.normalization(p["cosmo"], p["expt"])["mode_volume"]
@@ -103,7 +105,7 @@ def mode_volume_of(band):
 def joint_response(bins, shared):
     """As scripts/check_joint_forecast.py of the dissertation: error of each bin's distance, bias of bin j per
     unit power in bin i over the error of bin j, and the shift of each s_NL per unit power in bin i."""
-    from rfisher.tolerance import DV_WEIGHTS, RESIDUAL
+    from rfisher.science.bao.tolerance import DV_WEIGHTS, RESIDUAL
 
     n, per = len(bins), PER + (() if shared else ("s_NL",))
     size = n * len(per) + (1 if shared else 0)
@@ -124,8 +126,9 @@ def joint_response(bins, shared):
 
 
 def historical(label):
-    from rfisher import cosmologies, telescopes, validation
-    from rfisher import radiofisher as rf
+    from rfisher import cosmologies, telescopes
+    from rfisher.science.bao import radiofisher as rf
+    from rfisher.science.bao import validation
 
     cosmo, expt = cosmologies.parameters("planck2018"), copy.deepcopy(telescopes.inputs("chime"))
     # the fixture's inputs: the published constants, table and year (validation.published)
@@ -143,8 +146,9 @@ def shelf(k, u, cn, cs):
 
 def compute():
     import rfisher
-    from rfisher import bands, cosmologies, forecast, overview, table
-    from rfisher import radiofisher as rf
+    from rfisher import bands, cosmologies
+    from rfisher.science.bao import forecast, overview, table
+    from rfisher.science.bao import radiofisher as rf
 
     data = fixture_paths()
     out = {"setup": {}}

@@ -26,10 +26,11 @@ from pathlib import Path
 import numpy as np
 import scipy
 
-from . import __version__, cosmologies, forecast, pk_cache, residual, telescopes
+from ... import __version__, cosmologies, pk_cache, residual, telescopes
+from ... import rfi as _rfi
+from ...bands import Band
 from . import damping as _damping
-from . import rfi as _rfi
-from .bands import Band
+from . import forecast
 from .results import DECLARED
 from .tolerance import FITTED, target_tolerance, tolerance
 
@@ -68,7 +69,7 @@ def _declaration(result: dict) -> dict:
     if missing:
         raise ValueError(
             f"the backend does not declare {missing}: a backend returns a 'declaration' with "
-            f"{list(DECLARED)} (see rfisher.results)"
+            f"{list(DECLARED)} (see rfisher.science.bao.results)"
         )
     if not isinstance(declared["power_units"], str) or not declared["power_units"]:
         raise ValueError("the backend must declare the units of the template amplitude (power_units)")
@@ -161,7 +162,7 @@ def _radiofisher_source() -> dict:
     """The backend subpackage and the RadioFisher release it was taken from (its commit is RFIsher's)."""
     from .radiofisher import SOURCE
 
-    return {"package": "rfisher.radiofisher", "derived_from": dict(SOURCE)}
+    return {"package": "rfisher.science.bao.radiofisher", "derived_from": dict(SOURCE)}
 
 
 def provenance(telescope: str = telescopes.DEFAULT_TELESCOPE, radiofisher: bool = True) -> dict:
@@ -385,7 +386,7 @@ def write_table(table: dict, out) -> list[Path]:
 
 def read_table(path=None) -> dict:
     """A written table, or the one shipped with the package."""
-    source = resources.files("rfisher.data").joinpath(TABLE) if path is None else Path(path)
+    source = resources.files(__package__).joinpath(TABLE) if path is None else Path(path)
     table = json.loads(source.read_text(), parse_constant=_refuse_constant)
     try:
         return validate_table(table)

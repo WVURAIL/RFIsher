@@ -35,7 +35,7 @@ def unit_power(k, mu, cn, cs):
 def _support(cosmo, expt, k_range=None):
     """The supported modes: the foreground cut kfg, the nonlinear scale knl (capped at k_range's kmax) and the
     transverse segments [lo, hi] of k_perp that a baseline samples, below sqrt(knl^2 - kfg^2)."""
-    from . import radiofisher as rf
+    from .science.bao import radiofisher as rf
 
     density = expt["n(x)"]
     knots, values = np.asarray(density.x), np.asarray(density.y)
@@ -296,7 +296,7 @@ def normalization(cosmo, expt, k_range=None):
     the nonlinear scale knl. k_range, the forecast's integration range
     (kmin, kmax), caps knl at kmax; kmin must not exceed kfg.
     """
-    from . import radiofisher as rf
+    from .science.bao import radiofisher as rf
 
     kfg, knl, lo, hi = _support(cosmo, expt, k_range)
     integral = np.sum(((knl**2 - lo**2) ** 1.5 - (knl**2 - hi**2) ** 1.5) / 3 - kfg * (hi**2 - lo**2) / 2)

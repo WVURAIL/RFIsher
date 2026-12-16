@@ -18,10 +18,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from rfisher import cosmologies, telescopes, validation
-from rfisher import radiofisher as rf
+from rfisher import cosmologies, telescopes
 from rfisher.cosmologies import pk_table_path
-from rfisher.radiofisher import mode_limits
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao import validation
+from rfisher.science.bao.radiofisher import mode_limits
 
 # The reference was recorded from RadioFisher at commit ae723f7 (P. Bull and P. G. Ferreira).
 DATA = Path(__file__).parent / "data"

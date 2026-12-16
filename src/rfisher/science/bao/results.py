@@ -21,9 +21,9 @@ with the keys of BackendResult:
                    template amplitude (power_units), where the forecast is valid (support) and how it
                    integrates (quadrature, or None); a table records these
 
-rfisher.forecast registers the backends; rfisher.forecast.radiofisher is the
+rfisher.science.bao.forecast registers the backends; rfisher.science.bao.forecast.radiofisher is the
 default. summarize_fisher below reduces any backend's matrix to a clean
-covariance and a first-order bias, and rfisher.tolerance turns that into the
+covariance and a first-order bias, and rfisher.science.bao.tolerance turns that into the
 residual limit of the channel.
 """
 

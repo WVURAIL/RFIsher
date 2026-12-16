@@ -1,5 +1,7 @@
 # Calculation and validation
 
+The BAO modules (forecast, radiofisher, tolerance, results, damping, overview, table, nonlinear) are in science/bao/.
+
 | Step | Implementation | Check |
 |---|---|---|
 | Fixed cosmology, instrument and exposure | cosmologies/; telescopes/ (chime.py, baselines.py) | Input checks; clean Overview reproduction |

@@ -5,9 +5,10 @@ import copy
 import numpy as np
 import pytest
 
-from rfisher import bands, forecast
-from rfisher import radiofisher as rf
-from rfisher.nonlinear import PARAMETERS, FiniteBAOModel, check_conventions
+from rfisher import bands
+from rfisher.science.bao import forecast
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao.nonlinear import PARAMETERS, FiniteBAOModel, check_conventions
 
 
 @pytest.fixture(scope="module")
@@ -165,7 +166,7 @@ def test_scaled_boundary_roundoff_stays_in_physical_domain(model, monkeypatch):
         assert np.isfinite(value) and np.isfinite(gradient).all()
         return SimpleNamespace(x=point, success=True, message="test boundary", nit=1, nfev=1)
 
-    monkeypatch.setattr("rfisher.nonlinear.minimize", at_damping_bound)
+    monkeypatch.setattr("rfisher.science.bao.nonlinear.minimize", at_damping_bound)
     fitted = m.fit(1e-10)
     assert fitted["theta"][1] == 0
     assert PARAMETERS[1] in fitted["active_bounds"]

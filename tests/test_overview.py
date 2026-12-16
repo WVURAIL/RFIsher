@@ -3,9 +3,10 @@
 import numpy as np
 import pytest
 
-from rfisher import cosmologies, overview, telescopes, validation
-from rfisher import radiofisher as rf
-from rfisher.tolerance import DV_WEIGHTS
+from rfisher import cosmologies, telescopes
+from rfisher.science.bao import overview, validation
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao.tolerance import DV_WEIGHTS
 
 NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "fs8", "bs8", "pk"]
 
@@ -172,8 +173,8 @@ def test_a_telescope_without_survey_bins_is_refused(monkeypatch):
 
 def test_the_clean_forecast_is_the_template_forecast_without_its_residual_row():
     """No interferer (template=None) takes the same path as a template and leaves out only the '_Pres' row."""
-    from rfisher import forecast
     from rfisher.bands import Band, RedshiftBin
+    from rfisher.science.bao import forecast
 
     band = RedshiftBin(1.2, 1.3)
     clean, names, p = forecast.band_fisher(band, cosmology="planck2018", baselines="all", template=None)

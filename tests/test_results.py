@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from rfisher.results import summarize_fisher
+from rfisher.science.bao.results import summarize_fisher
 
 NAMES = ("x", "y", "_Pres")
 FISHER = np.array([[4.0, 1.0], [1.0, 3.0]])

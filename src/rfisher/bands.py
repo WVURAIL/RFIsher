@@ -8,7 +8,7 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 
-from .radiofisher import NU21_MHZ
+from .science.bao.radiofisher import NU21_MHZ
 
 COLUMNS = ("channel", "low_mhz", "high_mhz")
 

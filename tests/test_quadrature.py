@@ -5,12 +5,13 @@ import copy
 import numpy as np
 import pytest
 
-from rfisher import cosmologies, forecast, telescopes, validation
-from rfisher import radiofisher as rf
+from rfisher import cosmologies, telescopes
 from rfisher.cosmologies import pk_table_path
-from rfisher.forecast import integrate_segments
-from rfisher.radiofisher import mode_limits
-from rfisher.results import summarize_fisher
+from rfisher.science.bao import forecast, validation
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao.forecast import integrate_segments
+from rfisher.science.bao.radiofisher import mode_limits
+from rfisher.science.bao.results import summarize_fisher
 
 FITTED = ("A", "s_NL", "aperp", "apar", "fs8", "bs8")
 DV = np.array([0, 0, 2 / 3, 1 / 3, 0, 0])  # ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par

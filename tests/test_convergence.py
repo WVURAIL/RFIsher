@@ -9,10 +9,11 @@ refined value.
 import numpy as np
 import pytest
 
-from rfisher import bands, forecast, overview, read_table
-from rfisher import radiofisher as rf
+from rfisher import bands, read_table
 from rfisher.bands import RedshiftBin
-from rfisher.tolerance import tolerance
+from rfisher.science.bao import forecast, overview
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao.tolerance import tolerance
 
 PRODUCTION = (forecast.RADIAL_ORDER, forecast.ANGULAR_ORDER)
 REFINED = (2 * forecast.RADIAL_ORDER, 2 * forecast.ANGULAR_ORDER)
@@ -85,7 +86,7 @@ def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
     cases, tools/independent_2026-12-14.json): the production orders against nested adaptive Gauss-Kronrod
     (validation.adaptive_fisher). Over the full range the production matrix is within 3.2e-9 of it, scaled to unit
     diagonal (2026-12-14); the bound is 1e-7."""
-    from rfisher import validation
+    from rfisher.science.bao import validation
 
     p = forecast.prepare(bands.channel(29))
     edges = forecast.radial_edges(p)

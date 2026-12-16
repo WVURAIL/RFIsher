@@ -1,9 +1,10 @@
 import numpy as np
 import pytest
 
-from rfisher import forecast, residual, rfi
+from rfisher import residual, rfi
 from rfisher.bands import channel
-from rfisher.forecast import segments
+from rfisher.science.bao import forecast
+from rfisher.science.bao.forecast import segments
 
 DTV, DTV_MODEL = rfi.entry("dtv").template, "dtv-coherent-flat-channel-v1"
 
@@ -34,7 +35,7 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
     from scipy.integrate import quad
     from scipy.interpolate import interp1d
 
-    from rfisher import radiofisher as rf
+    from rfisher.science.bao import radiofisher as rf
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
@@ -61,7 +62,7 @@ def test_temperature_normalization_matches_independent_integration(monkeypatch):
 def test_temperature_normalization_excludes_missing_baselines(monkeypatch):
     from scipy.interpolate import interp1d
 
-    from rfisher import radiofisher as rf
+    from rfisher.science.bao import radiofisher as rf
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.0, 1.0))
@@ -87,7 +88,7 @@ def line_of_sight(k, mu, cn, cs):
 
 
 def test_the_response_is_linear_in_the_template(shared):
-    from rfisher.tolerance import tolerance
+    from rfisher.science.bao.tolerance import tolerance
 
     unit = tolerance(*fisher(shared))
     twice = tolerance(*fisher(shared, template=doubled))
@@ -96,7 +97,7 @@ def test_the_response_is_linear_in_the_template(shared):
 
 
 def test_a_template_changes_the_bias_and_not_the_clean_forecast(shared):
-    from rfisher.tolerance import tolerance
+    from rfisher.science.bao.tolerance import tolerance
 
     flat = tolerance(*fisher(shared))
     radial = tolerance(*fisher(shared, template=line_of_sight))
@@ -118,7 +119,7 @@ def test_templates_are_recorded_by_name():
 def test_the_normalization_stops_at_the_end_of_the_integration_range(monkeypatch):
     from scipy.interpolate import interp1d
 
-    from rfisher import radiofisher as rf
+    from rfisher.science.bao import radiofisher as rf
 
     monkeypatch.setattr(rf, "system_temperature", lambda z, e: 55000.0)
     monkeypatch.setattr(rf, "mode_limits", lambda c, e: (0.2, 1.0))
@@ -163,7 +164,7 @@ def test_declared_breakpoints_put_a_narrow_shell_in_the_quadrature(orders):
 
 def test_a_narrow_shell_with_breakpoints_has_a_tolerance():
     # without them every node misses the shell (test above), the response is zero and the row unbounded
-    from rfisher import table
+    from rfisher.science.bao import table
 
     r = table.row(channel(29), template=declared_shell, damping="local")
     assert r["a_tol"] == pytest.approx(1.67607e-7, rel=1e-5)  # both edges inserted, RFIsher 3.0.0
@@ -310,7 +311,7 @@ def test_a_vanishing_channel_width_returns_the_flat_template(shared):
 @pytest.mark.parametrize("telescope, damping", [("chime", "survey"), ("chord", "local")])
 def test_the_table_command_runs_the_dtv_template(tmp_path, telescope, damping):
     from rfisher.cli import main
-    from rfisher.table import read_table
+    from rfisher.science.bao.table import read_table
 
     args = ["--telescope", telescope, "--damping", damping, "--template", "dtv", "--channels", "29"]
     main(["table", "--out", str(tmp_path), *args, "--workers", "1"])

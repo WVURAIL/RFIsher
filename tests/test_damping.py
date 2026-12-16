@@ -5,11 +5,12 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from rfisher import damping, overview, read_table
+from rfisher import read_table
 from rfisher.bands import channels
-from rfisher.table import build_table, row
+from rfisher.science.bao import damping, overview
+from rfisher.science.bao.table import build_table, row
+from rfisher.science.bao.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
 from rfisher.telescopes import chime
-from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
 
 NAMES = list(FITTED) + ["_Pres"]
 PER_BIN = [p for p in FITTED if p != "s_NL"]

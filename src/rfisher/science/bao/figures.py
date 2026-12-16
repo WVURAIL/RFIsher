@@ -8,9 +8,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from . import residual, rfi, telescopes
-from . import wvu_palette as wvu
-from .bands import NU21_MHZ
+from ... import residual, rfi, telescopes
+from ... import wvu_palette as wvu
+from ...bands import NU21_MHZ
 
 INK, MUTED, GRID, SURF = wvu.INK, wvu.MUTED, wvu.tint(wvu.SENECA_GRAY, 0.3), wvu.WHITE
 LINE = wvu.BLUE

@@ -3,7 +3,7 @@ import importlib
 import numpy as np
 import pytest
 
-from rfisher.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
+from rfisher.science.bao.tolerance import DV_WEIGHTS, FITTED, target_tolerance, tolerance
 
 NAMES = ["A", "b_HI", "Tb", "s_NL", "sigma8tot", "n_s", "f", "aperp", "apar", "fs8", "bs8", "pk", "_Pres"]
 
@@ -64,7 +64,7 @@ def test_a_fitted_parameter_without_information_is_refused():
 
 
 def test_the_explicit_module_and_function_imports():
-    module = importlib.import_module("rfisher.tolerance")
+    module = importlib.import_module("rfisher.science.bao.tolerance")
     exported = importlib.import_module("rfisher").tolerance  # what `from rfisher import tolerance` binds
     assert exported is module and not callable(exported)
     assert exported.FITTED == FITTED and exported.tolerance is tolerance

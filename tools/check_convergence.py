@@ -44,10 +44,11 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
 import numpy as np
 import scipy.integrate
 
-from rfisher import bands, cosmologies, forecast, overview, read_table, telescopes
-from rfisher import radiofisher as rf
+from rfisher import bands, cosmologies, read_table, telescopes
 from rfisher.bands import RedshiftBin
-from rfisher.tolerance import tolerance
+from rfisher.science.bao import forecast, overview
+from rfisher.science.bao import radiofisher as rf
+from rfisher.science.bao.tolerance import tolerance
 
 CHANNELS = (14, 21, 29, 36, 37)
 QUADRATURE = [(8, 16), (16, 32), (32, 64), (64, 128)]
@@ -252,7 +253,7 @@ INDEPENDENT = [("channel", 14), ("channel", 21), ("channel", 29), ("channel", 37
 
 def independent_one(case):
     """Production and doubled quadrature orders against the nested adaptive Gauss-Kronrod integral."""
-    from rfisher import validation
+    from rfisher.science.bao import validation
 
     start = time.time()
     p = prepared(case)
