@@ -45,7 +45,7 @@ def test_a_telescope_is_plain_data():
 
 # The nominal CHORD forecast of channel 29 with s_NL fitted on the channel alone, on the saved P(k) split of
 # record (as the CHIME table test); quadrature and linear-algebra roundoff are left between builds.
-CHORD_29 = {"sigma_dv": 0.010004273491713055, "a_tol": 1.6688397585185617e-09}
+CHORD_29 = {"sigma_dv": 0.0092862881884551, "a_tol": 7.123989812139462e-10}
 
 
 def test_chord_is_one_entry_with_its_nominal_inputs():
@@ -65,10 +65,17 @@ def test_chord_is_one_entry_with_its_nominal_inputs():
         telescopes.survey_z_edges("chord")
 
 
-def test_the_chord_table_rebuilds_exactly(tmp_path):
+def test_the_chord_table_rebuilds_and_holds_every_pair(tmp_path):
     from rfisher.telescopes import chord
 
-    assert chord.build(tmp_path / "nd.dat").read_bytes() == chord.table_file().read_bytes()
+    d, n = np.loadtxt(chord.table_file()).T
+    np.testing.assert_allclose(
+        np.loadtxt(chord.build(tmp_path / "nd.dat")), np.c_[d, n], rtol=1e-10, atol=0
+    )  # NumPy 1 sums in another order
+    assert (n * 2 * np.pi * d * (d[1] - d[0])).sum() == pytest.approx(528 * 527 / 2, rel=1e-12)
+    inside = (d > chord.DISH_DIAMETER_M) & (d < chord.longest_baseline_m())
+    assert (n[inside] > 0).all()  # no empty bin inside the array
+    assert not n[-2:].any()
 
 
 def test_a_dish_collects_its_own_area_and_sees_lambda_over_d():
@@ -115,6 +122,22 @@ def test_the_nominal_chord_forecast_of_channel_29():
     # the tolerances allow for roundoff between numerical stacks (1.2e-9 on sigma_dv with NumPy 1.26)
     assert t["sigma_dv"] == pytest.approx(CHORD_29["sigma_dv"], rel=1e-8, abs=0)
     assert t["a_tol"] == pytest.approx(CHORD_29["a_tol"], rel=1e-6, abs=0)
+
+
+def test_the_nominal_chord_forecast_is_stable_to_the_bin_width(tmp_path, monkeypatch):
+    """Spread over the aperture, the table gives the same forecast of channel 29 on bins twice as wide."""
+    from rfisher.bands import channel
+    from rfisher.science.bao.table import row
+    from rfisher.telescopes import chord
+
+    packaged = row(channel(29), telescope="chord", damping="local")
+    path = str(chord.build(tmp_path / "nd.dat", 2 * chord.BIN_WIDTH_M))
+    entry = telescopes.TELESCOPES["chord"]
+    replaced = entry._replace(experiment={**chord.CHORD, "n(d)": path}, baselines={"all": path})
+    monkeypatch.setitem(telescopes.TELESCOPES, "chord", replaced)
+    wider = row(channel(29), telescope="chord", damping="local")
+    assert wider["sigma_dv"] == pytest.approx(packaged["sigma_dv"], rel=1e-3)
+    assert wider["a_tol"] == pytest.approx(packaged["a_tol"], rel=1e-2)
 
 
 def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
