@@ -28,7 +28,9 @@ from rfisher.science.bao import limits
 RECORD = json.loads((Path(__file__).parent / "data" / "power_limits_6358b525.json").read_text())
 EXACT = bool(os.environ.get("RFISHER_EXACT"))
 RTOL = 0 if EXACT else 1e-7  # the forecast between builds, as test_shared.py
-FIT = 1e-9  # the first, well-conditioned fit of a search, in errors (the CPU against the GPU search of record)
+# the first, well-conditioned fit of a search, in errors and in the clean errors of each parameter: L-BFGS-B stops
+# at a scaled gradient of 1e-9, so on another build the ends move by a few 1e-9 (2.5e-15 on the machine of record)
+FIT = 1e-7
 LIMIT = 1e-6  # the fitted shift at a limit, in errors
 SLOW = pytest.mark.skipif(not os.environ.get("RFISHER_SLOW"), reason="a full search takes 10 to 40 min; RFISHER_SLOW=1")
 
