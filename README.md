@@ -23,7 +23,8 @@ power unchanged.
 
 ## Run
 
-RFIsher needs Python 3.12 or later.
+RFIsher needs Python 3.12 or later. Install it with `pip install rfisher`, or from a clone
+with `pip install -e .`.
 
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
@@ -59,6 +60,31 @@ not be interpreted in these units. The simple model assigns temperature Tsys*x t
 and distributes its squared amplitude uniformly over the supported forecast
 modes. Each row records the resulting coefficient in a = power_scale*x**2.
 This is a stated normalization assumption, not a measured sky calibration.
+
+## Your own forecast
+
+Any Fisher forecast gives a tolerance. Add the interference amplitude as one more parameter,
+`a`, whose derivative is the residual's power spectrum. RFIsher holds `a` at zero and reports how
+large it may grow before the target moves by one clean standard deviation:
+
+<!-- example: own-forecast -->
+```python
+import numpy as np
+import rfisher
+
+names = ["w0", "Om", "a"]  # your parameters, then the residual amplitude
+F = np.array([[40.0, -12.0, 3.0],
+              [-12.0, 90.0, -1.5],
+              [3.0, -1.5, 2.0]])  # your Fisher matrix, with the row and column of a
+
+result = rfisher.target_tolerance(F, names, {"w0": 1.0}, fitted=["w0", "Om"], residual="a")
+print(result["sigma"], result["a_tol"])  # clean error on w0; the a that shifts w0 by one error
+```
+
+The target is any weighted sum of the fitted parameters, such as `{"w0": 1.0, "Om": 0.5}`.
+Parameters left out of `fitted` are held fixed. A forecast that already gives the residual's
+projection B separately passes it as `bias_projection=B`, in the order of `names`, and leaves
+`a` out of F. Worked runs on CHIME, CHORD and HIRAX are in [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md).
 
 ## Other bands, residuals and targets
 
@@ -137,7 +163,7 @@ of the channel. RadioFisher's BAO forecast is the default backend, and others ar
 resolved to its function before the workers start, so workers started by
 spawn or forkserver (the Linux default from Python 3.14) import the function by
 name; a lambda or nested function is refused when there is more than one worker. For a single forecast,
-`rfisher.science.bao.tolerance.target_tolerance(F, names, weights, fitted,
+`rfisher.target_tolerance(F, names, weights, fitted,
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
 
@@ -367,6 +393,8 @@ The rest of the RadioFisher lineage is elsewhere:
 
 ## Release history
 
-1.0.1 (2026-12-18). Archive metadata for Zenodo (`.zenodo.json`) and a CI fix; the code and its numbers are unchanged.
+1.1.0 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
+per telescope (docs/EXAMPLES.md), publishing to PyPI, and archive metadata for Zenodo (`.zenodo.json`).
+No number changes.
 
 1.0.0 (2026-12-18). First release.
