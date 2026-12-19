@@ -126,9 +126,13 @@ def test_one_fit_of_the_channel_21_search():
     for got, want in zip(r["starts"], point["starts"], strict=True):
         assert got["start"] == want["start"]
         assert got["log_dv_shift"] / sigma == pytest.approx(want["log_dv_shift"] / sigma, abs=FIT)
-        assert got["objective"] == pytest.approx(want["objective"], rel=1e-12)
+        # 1e-8: SciPy's CODATA edition moves the model, and with it the objective, by about 1e-9
+        assert got["objective"] == pytest.approx(want["objective"], rel=1e-8)
         np.testing.assert_allclose((np.array(got["theta"]) - want["theta"]) / m.scale, 0, rtol=0, atol=FIT)
-    assert r["selected"]["start"] == point["selected"]
+    # the three starts end at one minimum, so which is kept is a tie broken by roundoff: compare the kept fit
+    assert r["selected"]["objective"] == min(f["objective"] for f in r["starts"])
+    kept = next(f for f in point["starts"] if f["start"] == point["selected"])
+    assert r["selected"]["log_dv_shift"] / sigma == pytest.approx(kept["log_dv_shift"] / sigma, abs=FIT)
     assert r["minimum_scaled_curvature_eigenvalue"] == pytest.approx(point["minimum_scaled_curvature_eigenvalue"], 1e-6)
     assert r["convergence"]["newton_step_dv_over_sigma"] < limits.STEP
     assert limits.accepted(r, sigma)
