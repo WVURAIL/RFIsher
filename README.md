@@ -129,7 +129,11 @@ r_nu / nu_line), about 0.37 MHz on CHIME's channel 29; a function must be
 smooth on the scale of the quadrature nodes (about 0.05 MHz there) and is
 refused when halving them moves the transform, so a narrow feature such as a
 line goes in as a table. `flat` is the noise-like case, the ideal example and
-the default; it belongs to no interferer and runs on the bands of any. `dtv` is a DTV channel, coherent across frequency with the same
+the default; it belongs to no interferer and runs on the bands of any. It fits most cases: interference reaches
+each baseline over a range of delays, from the arrival geometry and from reflections, which spreads its power
+along k_par toward flat; flat is exact for a residual noise-like across frequency and for a single narrow line;
+and it needs no spectrum, so the limits of different interferers and telescopes compare directly. It is
+idealized, not a worst case: run `--template dtv` beside it. `dtv` is a DTV channel, coherent across frequency with the same
 level across the channel (6 MHz for ATSC): a top-hat of depth r_nu * width /
 nu_line, whose power is sinc^2(k_par * depth / 2). The spectrum says nothing
 about k_perp, so the template is uniform there. Both templates, and any from
