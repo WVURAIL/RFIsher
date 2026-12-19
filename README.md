@@ -23,7 +23,7 @@ power unchanged.
 
 ## Run
 
-RFIsher needs Python 3.12 or later.
+RFIsher needs Python 3.12 or later. Install it from a clone with `pip install -e .`.
 
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
@@ -59,6 +59,36 @@ not be interpreted in these units. The simple model assigns temperature Tsys*x t
 and distributes its squared amplitude uniformly over the supported forecast
 modes. Each row records the resulting coefficient in a = power_scale*x**2.
 This is a stated normalization assumption, not a measured sky calibration.
+
+## Your own forecast
+
+Any Fisher forecast gives a tolerance. Add the interference amplitude as one more parameter,
+`a`, whose derivative is the residual's power spectrum. RFIsher holds `a` at zero and reports how
+large it may grow before the target moves by one clean standard deviation:
+
+<!-- example: own-forecast -->
+```python
+import numpy as np
+import rfisher
+
+names = ["w0", "Om", "a"]  # your parameters, then the residual amplitude
+# your Fisher matrix, with the row and column of a
+F = np.array(
+    [
+        [40.0, -12.0, 3.0],
+        [-12.0, 90.0, -1.5],
+        [3.0, -1.5, 2.0],
+    ]
+)
+
+result = rfisher.target_tolerance(F, names, {"w0": 1.0}, fitted=["w0", "Om"], residual="a")
+print(result["sigma"], result["a_tol"])  # clean error on w0; the a that shifts w0 by one error
+```
+
+The target is any weighted sum of the fitted parameters, such as `{"w0": 1.0, "Om": 0.5}`.
+Parameters left out of `fitted` are held fixed. A forecast that already gives the residual's
+projection B separately passes it as `bias_projection=B`, in the order of `names`, and leaves
+`a` out of F. Worked runs on CHIME, CHORD and HIRAX are in [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md).
 
 ## Other bands, residuals and targets
 
@@ -103,7 +133,11 @@ r_nu / nu_line), about 0.37 MHz on CHIME's channel 29; a function must be
 smooth on the scale of the quadrature nodes (about 0.05 MHz there) and is
 refused when halving them moves the transform, so a narrow feature such as a
 line goes in as a table. `flat` is the noise-like case, the ideal example and
-the default; it belongs to no interferer and runs on the bands of any. `dtv` is a DTV channel, coherent across frequency with the same
+the default; it belongs to no interferer and runs on the bands of any. It fits most cases: interference reaches
+each baseline over a range of delays, from the arrival geometry and from reflections, which spreads its power
+along k_par toward flat; flat is exact for a residual noise-like across frequency and for a single narrow line;
+and it needs no spectrum, so the limits of different interferers and telescopes compare directly. It is
+idealized, not a worst case: run `--template dtv` beside it. `dtv` is a DTV channel, coherent across frequency with the same
 level across the channel (6 MHz for ATSC): a top-hat of depth r_nu * width /
 nu_line, whose power is sinc^2(k_par * depth / 2). The spectrum says nothing
 about k_perp, so the template is uniform there. Both templates, and any from
@@ -137,7 +171,7 @@ of the channel. RadioFisher's BAO forecast is the default backend, and others ar
 resolved to its function before the workers start, so workers started by
 spawn or forkserver (the Linux default from Python 3.14) import the function by
 name; a lambda or nested function is refused when there is more than one worker. For a single forecast,
-`rfisher.science.bao.tolerance.target_tolerance(F, names, weights, fitted,
+`rfisher.target_tolerance(F, names, weights, fitted,
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
 
@@ -366,5 +400,9 @@ The rest of the RadioFisher lineage is elsewhere:
   sigma(D_V)).
 
 ## Release history
+
+1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
+per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).
+No number changes.
 
 1.0.0 (2026-12-18). First release.
