@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+title: "RFIsher: interference tolerances from science forecasts"
+authors:
+  - family-names: "Gormley"
+    given-names: "Dylan"
+    affiliation: "WVU Radio Astronomy Instrumentation Lab"
+version: "1.0.0"
+date-released: "2026-12-18"
+repository-code: "https://github.com/WVURAIL/RFIsher"
+license:
+  - "MIT"
+  - "AFL-3.0"   # src/rfisher/science/bao/radiofisher.py, hi_bias.csv and nx_CHIME_800.dat, derived from RadioFisher (NOTICE)
+references:
+  - type: article
+    title: "Late-time cosmology with 21cm intensity mapping experiments"
+    authors:
+      - family-names: "Bull"
+        given-names: "Philip"
+      - family-names: "Ferreira"
+        given-names: "Pedro G."
+      - family-names: "Patel"
+        given-names: "Prina"
+      - family-names: "Santos"
+        given-names: "Mario G."
+    journal: "The Astrophysical Journal"
+    volume: 803
+    start: 21
+    year: 2015
+    doi: "10.1088/0004-637X/803/1/21"
+  - type: article
+    title: "An Overview of CHIME, the Canadian Hydrogen Intensity Mapping Experiment"
+    authors:
+      - name: "CHIME Collaboration"
+    journal: "The Astrophysical Journal Supplement Series"
+    volume: 261
+    start: 29
+    year: 2022
+    doi: "10.3847/1538-4365/ac6fd9"
+  - type: article
+    title: "On the spatial distribution of neutral hydrogen in the Universe: bias and shot-noise of the H I power spectrum"
+    authors:
+      - family-names: "Castorina"
+        given-names: "Emanuele"
+      - family-names: "Villaescusa-Navarro"
+        given-names: "Francisco"
+    journal: "Monthly Notices of the Royal Astronomical Society"
+    volume: 471
+    start: 1788
+    year: 2017
+    doi: "10.1093/mnras/stx1599"

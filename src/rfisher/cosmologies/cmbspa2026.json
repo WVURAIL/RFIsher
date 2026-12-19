@@ -1,0 +1,15 @@
+{
+ "description": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
+ "source": "Omori et al. 2026, arXiv:2608.31136v1, Table 8, posterior means, flat LambdaCDM; N_eff is Planck 2018's",
+ "parameters": {
+  "h": 0.6832,
+  "ombh2": 0.022506,
+  "omch2": 0.11755,
+  "mnu": 0.06,
+  "N_eff": 3.046,
+  "ns": 0.9742,
+  "sigma_8": 0.8117
+ },
+ "pk_table": "pk_cmbspa2026.dat",
+ "fit_table": "pk_cmbspa2026_fit.dat"
+}

@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+out/
+# Coverage, lint and stray local output
+.coverage
+coverage.json
+.ruff_cache/
+/data/
+/*.pdf

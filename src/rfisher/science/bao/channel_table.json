@@ -1,0 +1,2250 @@
+{
+ "schema": "rfisher-channel-table-v3",
+ "inputs": {
+  "cosmology": "cmbspa2026",
+  "cosmology_description": "SPT-3G + ACT + Planck CMB with DESI DR2 BAO (Omori et al. 2026)",
+  "experiment": "CHIME (CHIME Overview), inter-cylinder baselines only",
+  "baselines": "inter-cylinder",
+  "retained_hours": 8766.0,
+  "residual": "flat-additive-power-v1",
+  "power_units": "mK^2",
+  "strength_normalization": "flat-temperature-variance-v1",
+  "fitted": [
+   "A",
+   "s_NL",
+   "aperp",
+   "apar",
+   "fs8",
+   "bs8"
+  ],
+  "damping": {
+   "mode": "survey",
+   "survey": "CHIME Overview redshift bins (CHIME Collaboration 2022, Table 2)",
+   "z_edges": [
+    0.8,
+    0.9,
+    1.0,
+    1.1,
+    1.2,
+    1.3,
+    1.4,
+    1.5,
+    1.6,
+    1.7,
+    1.8,
+    1.9,
+    2.04,
+    2.2,
+    2.355,
+    2.51
+   ],
+   "information": 21.270771500930685,
+   "sigma": 0.21682451263008315,
+   "bins": [
+    {
+     "z_min": 0.8,
+     "z_max": 0.8999999999999997,
+     "low_mhz": 747.581974614737,
+     "high_mhz": 789.1143065377778,
+     "information": 0.5441396220669734
+    },
+    {
+     "z_min": 0.8999999999999997,
+     "z_max": 1.0,
+     "low_mhz": 710.202875884,
+     "high_mhz": 747.581974614737,
+     "information": 1.0354075840883805
+    },
+    {
+     "z_min": 1.0,
+     "z_max": 1.1,
+     "low_mhz": 676.3836913180952,
+     "high_mhz": 710.202875884,
+     "information": 1.4910655382639426
+    },
+    {
+     "z_min": 1.1,
+     "z_max": 1.2000000000000002,
+     "low_mhz": 645.6389780763636,
+     "high_mhz": 676.3836913180952,
+     "information": 1.7881595741995628
+    },
+    {
+     "z_min": 1.2000000000000002,
+     "z_max": 1.2999999999999998,
+     "low_mhz": 617.56771816,
+     "high_mhz": 645.6389780763636,
+     "information": 1.9316263021937292
+    },
+    {
+     "z_min": 1.2999999999999998,
+     "z_max": 1.4,
+     "low_mhz": 591.8357299033333,
+     "high_mhz": 617.56771816,
+     "information": 1.9276824856658612
+    },
+    {
+     "z_min": 1.4,
+     "z_max": 1.5,
+     "low_mhz": 568.1623007072001,
+     "high_mhz": 591.8357299033333,
+     "information": 1.8373663372139317
+    },
+    {
+     "z_min": 1.5,
+     "z_max": 1.6,
+     "low_mhz": 546.3099045261539,
+     "high_mhz": 568.1623007072001,
+     "information": 1.6914130445678808
+    },
+    {
+     "z_min": 1.6,
+     "z_max": 1.6999999999999997,
+     "low_mhz": 526.0762043585186,
+     "high_mhz": 546.3099045261539,
+     "information": 1.524788471769961
+    },
+    {
+     "z_min": 1.6999999999999997,
+     "z_max": 1.7999999999999998,
+     "low_mhz": 507.2877684885715,
+     "high_mhz": 526.0762043585186,
+     "information": 1.357706038945378
+    },
+    {
+     "z_min": 1.7999999999999998,
+     "z_max": 1.9,
+     "low_mhz": 489.79508681655176,
+     "high_mhz": 507.2877684885715,
+     "information": 1.2052071859979563
+    },
+    {
+     "z_min": 1.9,
+     "z_max": 2.04,
+     "low_mhz": 467.2387341342105,
+     "high_mhz": 489.79508681655176,
+     "information": 1.4622746558046695
+    },
+    {
+     "z_min": 2.04,
+     "z_max": 2.2,
+     "low_mhz": 443.8767974275,
+     "high_mhz": 467.2387341342105,
+     "information": 1.3950435044044647
+    },
+    {
+     "z_min": 2.2,
+     "z_max": 2.355,
+     "low_mhz": 423.3698216894188,
+     "high_mhz": 443.8767974275,
+     "information": 1.1292239349724333
+    },
+    {
+     "z_min": 2.355,
+     "z_max": 2.51,
+     "low_mhz": 404.6740033527066,
+     "high_mhz": 423.3698216894188,
+     "information": 0.9496672207755605
+    }
+   ]
+  },
+  "tolerance_on": "D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par",
+  "quadrature": {
+   "radial_order": 8,
+   "angular_order": 16,
+   "bao_derivative_step": 1e-07
+  },
+  "declaration": {
+   "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+   "power_units": "mK^2",
+   "support": {
+    "frequency_mhz": [
+     400.0,
+     800.0
+    ],
+    "k_mpc": [
+     1e-07,
+     1.0
+    ],
+    "mu": [
+     0.0,
+     1.0
+    ],
+    "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+    "k_breaks": [],
+    "mu_breaks": []
+   },
+   "quadrature": {
+    "radial_order": 8,
+    "angular_order": 16,
+    "bao_derivative_step": 1e-07
+   }
+  }
+ },
+ "provenance": {
+  "rfisher": {
+   "version": "1.0.0",
+   "commit": null
+  },
+  "radiofisher": {
+   "package": "rfisher.science.bao.radiofisher",
+   "derived_from": {
+    "url": "https://github.com/philbull/RadioFisher",
+    "commit": "fe25f969de9a700c5697168ba9e0d2645c55ed81"
+   }
+  },
+  "pk_table": {
+   "name": "pk_cmbspa2026.dat",
+   "sha256": "4703b937f8bb1c6a80391a9e0e91f6ee9b3d44d3291a312495e7dbba41501c81"
+  },
+  "baseline_density": {
+   "name": "nd_CHIME_inter.dat",
+   "sha256": "bbaf6f781c0a4b23080ac81912fbf2ced378651b96040ab3f88754ffb984fbb7"
+  },
+  "python": "3.12.16",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1"
+ },
+ "channels": [
+  {
+   "channel": 14,
+   "role": "dtv",
+   "low_mhz": 470.0,
+   "high_mhz": 476.0,
+   "z_min": 1.984045696991597,
+   "z_max": 2.0221398973787235,
+   "z_center": 2.00309279718516,
+   "sigma_dv": 0.015916451522189734,
+   "bias_dv_per_unit_a": 57146791.53488804,
+   "response_dv": 3590422868.766792,
+   "a_tol": 2.785187251059014e-10,
+   "dilations": {
+    "sigma": [
+     0.027082052035206337,
+     0.035506312889548225
+    ],
+    "bias_per_unit_a": [
+     107640949.82865006,
+     -43841525.052635975
+    ],
+    "response": [
+     3974623107.9062304,
+     -1234752963.198872
+    ],
+    "covariance": [
+     [
+      0.0007334375424376237,
+      -0.00047861189080926234
+     ],
+     [
+      -0.00047861189080926234,
+      0.0012606982550104984
+     ]
+    ],
+    "correlation": -0.49773289048003644
+   },
+   "condition": 9.037096551461829,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 84035760.50865598,
+    "temperature_mK": 55000.0,
+    "power_scale": 35.99658028546567,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.8887531882022,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.3820183127284843,
+    "prior_sigma": 0.2187981979383986
+   },
+   "damping_prior_information": 20.8887531882022,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 50.45715543400729
+  },
+  {
+   "channel": 15,
+   "role": "dtv",
+   "low_mhz": 476.0,
+   "high_mhz": 482.0,
+   "z_min": 1.94689989993361,
+   "z_max": 1.984045696991597,
+   "z_center": 1.9654727984626035,
+   "sigma_dv": 0.016115645547005543,
+   "bias_dv_per_unit_a": 30470597.078485753,
+   "response_dv": 1890746293.073411,
+   "a_tol": 5.288916887809938e-10,
+   "dilations": {
+    "sigma": [
+     0.027793384341684116,
+     0.03595853871715093
+    ],
+    "bias_per_unit_a": [
+     54820661.74349907,
+     -18229532.251540873
+    ],
+    "response": [
+     1972435636.8245459,
+     -506959762.60142195
+    ],
+    "covariance": [
+     [
+      0.0007724722131645719,
+      -0.0005113697691901632
+     ],
+     [
+      -0.0005113697691901632,
+      0.001293016506672842
+     ]
+    ],
+    "correlation": -0.5116719181448145
+   },
+   "condition": 9.104270061482302,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 83945246.62625565,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.03539356395038,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.88085964563387,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.3899118552968166,
+    "prior_sigma": 0.21883954991641172
+   },
+   "damping_prior_information": 20.88085964563387,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 53.052151704992866
+  },
+  {
+   "channel": 16,
+   "role": "dtv",
+   "low_mhz": 482.0,
+   "high_mhz": 488.0,
+   "z_min": 1.9106675241147544,
+   "z_max": 1.94689989993361,
+   "z_center": 1.9287837120241822,
+   "sigma_dv": 0.016232388981654453,
+   "bias_dv_per_unit_a": 2087669.6020544786,
+   "response_dv": 128611358.71090351,
+   "a_tol": 7.775363000773751e-09,
+   "dilations": {
+    "sigma": [
+     0.028292446641806974,
+     0.03638714761185801
+    ],
+    "bias_per_unit_a": [
+     -3397835.927983308,
+     13058680.662130054
+    ],
+    "response": [
+     -120096928.02468412,
+     358881679.911465
+    ],
+    "covariance": [
+     [
+      0.0008004625369794948,
+      -0.0005386151476948728
+     ],
+     [
+      -0.0005386151476948726,
+      0.0013240245113271439
+     ]
+    ],
+    "correlation": -0.5231907354701192
+   },
+   "condition": 9.36351834101402,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 83770926.64473115,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.11038007050934,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.873252799291738,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.39751870163894654,
+    "prior_sigma": 0.21887942216844086
+   },
+   "damping_prior_information": 20.873252799291738,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 53.30161642600433
+  },
+  {
+   "channel": 17,
+   "role": "dtv",
+   "low_mhz": 488.0,
+   "high_mhz": 494.0,
+   "z_min": 1.8753152869797574,
+   "z_max": 1.9106675241147544,
+   "z_center": 1.8929914055472559,
+   "sigma_dv": 0.016145636689197534,
+   "bias_dv_per_unit_a": -21299949.98278889,
+   "response_dv": -1319238775.9499087,
+   "a_tol": 7.580128921543843e-10,
+   "dilations": {
+    "sigma": [
+     0.028228260198854768,
+     0.03666690155000806
+    ],
+    "bias_per_unit_a": [
+     -52349750.35914409,
+     40799650.76992152
+    ],
+    "response": [
+     -1854515651.7038178,
+     1112710620.3472638
+    ],
+    "covariance": [
+     [
+      0.0007968346738542482,
+      -0.0005464165269497305
+     ],
+     [
+      -0.0005464165269497306,
+      0.0013444616692779834
+     ]
+    ],
+    "correlation": -0.5279168234195225
+   },
+   "condition": 9.672724831853827,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 83505606.0471623,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.225112818072844,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.86598819309956,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4047833078311247,
+    "prior_sigma": 0.21891752087761518
+   },
+   "damping_prior_information": 20.86598819309956,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 52.88138837700535
+  },
+  {
+   "channel": 18,
+   "role": "dtv",
+   "low_mhz": 494.0,
+   "high_mhz": 500.0,
+   "z_min": 1.840811503536,
+   "z_max": 1.8753152869797574,
+   "z_center": 1.8580633952578787,
+   "sigma_dv": 0.015857748281744487,
+   "bias_dv_per_unit_a": -33604713.53600563,
+   "response_dv": -2119135260.5017405,
+   "a_tol": 4.718905954890456e-10,
+   "dilations": {
+    "sigma": [
+     0.0275784145090142,
+     0.03677376230802906
+    ],
+    "bias_per_unit_a": [
+     -78020514.86476745,
+     55226889.121517986
+    ],
+    "response": [
+     -2829042795.0187597,
+     1501801438.1808283
+    ],
+    "covariance": [
+     [
+      0.0007605689468310051,
+      -0.0005328429391267266
+     ],
+     [
+      -0.0005328429391267267,
+      0.001352309594287419
+     ]
+    ],
+    "correlation": -0.5254021621886231
+   },
+   "condition": 9.846615657995946,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 83141061.07913724,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.38394748318974,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.85899481645732,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.411776684473367,
+    "prior_sigma": 0.21895421594346326
+   },
+   "damping_prior_information": 20.85899481645732,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 53.14548029299476
+  },
+  {
+   "channel": 19,
+   "role": "dtv",
+   "low_mhz": 500.0,
+   "high_mhz": 506.0,
+   "z_min": 1.8071259916363638,
+   "z_max": 1.840811503536,
+   "z_center": 1.8239687475861819,
+   "sigma_dv": 0.015474807830456528,
+   "bias_dv_per_unit_a": -32889747.54880574,
+   "response_dv": -2125373569.038721,
+   "a_tol": 4.705055217433079e-10,
+   "dilations": {
+    "sigma": [
+     0.026617099460024808,
+     0.036793025913261695
+    ],
+    "bias_per_unit_a": [
+     -75100298.78062052,
+     51531354.914823815
+    ],
+    "response": [
+     -2821505735.1914225,
+     1400573984.762961
+    ],
+    "covariance": [
+     [
+      0.000708469983664853,
+      -0.0005080948985018327
+     ],
+     [
+      -0.0005080948985018326,
+      0.0013537267558539467
+     ]
+    ],
+    "correlation": -0.5188222594142671
+   },
+   "condition": 9.787414701175454,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 82667789.21198434,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.592245042903194,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.8521585453466,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4186129555840843,
+    "prior_sigma": 0.21899010449945788
+   },
+   "damping_prior_information": 20.8521585453466,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 51.79264984600013
+  },
+  {
+   "channel": 20,
+   "role": "dtv",
+   "low_mhz": 506.0,
+   "high_mhz": 512.0,
+   "z_min": 1.7742299839218751,
+   "z_max": 1.8071259916363638,
+   "z_center": 1.7906779877791195,
+   "sigma_dv": 0.015113683151943478,
+   "bias_dv_per_unit_a": -21527064.226670906,
+   "response_dv": -1424342697.2929976,
+   "a_tol": 7.020782301201301e-10,
+   "dilations": {
+    "sigma": [
+     0.02567649911974862,
+     0.0368357572853312
+    ],
+    "bias_per_unit_a": [
+     -47875299.94927756,
+     31169407.218542397
+    ],
+    "response": [
+     -1864557147.218529,
+     846172564.8017215
+    ],
+    "covariance": [
+     [
+      0.0006592826070464516,
+      -0.000484548169303394
+     ],
+     [
+      -0.000484548169303394,
+      0.0013568730147838308
+     ]
+    ],
+    "correlation": -0.5123084806234425
+   },
+   "condition": 9.523353290678767,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 82074665.65065561,
+    "temperature_mK": 55000.0,
+    "power_scale": 36.85668380149942,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.845427994148796,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.42534350678189026,
+    "prior_sigma": 0.2190254553004818
+   },
+   "damping_prior_information": 20.845427994148796,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 45.89777964500536
+  },
+  {
+   "channel": 21,
+   "role": "dtv",
+   "low_mhz": 512.0,
+   "high_mhz": 518.0,
+   "z_min": 1.7420960458841699,
+   "z_max": 1.7742299839218751,
+   "z_center": 1.7581630149030225,
+   "sigma_dv": 0.014829880883018242,
+   "bias_dv_per_unit_a": -3265703.68686476,
+   "response_dv": -220211053.11805508,
+   "a_tol": 4.5410981230987545e-09,
+   "dilations": {
+    "sigma": [
+     0.024930906245738193,
+     0.03695874638317612
+    ],
+    "bias_per_unit_a": [
+     -3959140.86200576,
+     -1878829.3365827596
+    ],
+    "response": [
+     -158804530.52855045,
+     -50835851.33282594
+    ],
+    "covariance": [
+     [
+      0.0006215500862337877,
+      -0.0004682052440276239
+     ],
+     [
+      -0.00046820524402762387,
+      0.0013659489342159343
+     ]
+    ],
+    "correlation": -0.5081371837599696
+   },
+   "condition": 9.130385448162777,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 81348454.96979992,
+    "temperature_mK": 55000.0,
+    "power_scale": 37.1857093183025,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.838837312332643,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4319341885980421,
+    "prior_sigma": 0.21906008806204513
+   },
+   "damping_prior_information": 20.838837312332643,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 49.74468517700734
+  },
+  {
+   "channel": 22,
+   "role": "dtv",
+   "low_mhz": 518.0,
+   "high_mhz": 524.0,
+   "z_min": 1.7106979995572522,
+   "z_max": 1.7420960458841699,
+   "z_center": 1.726397022720711,
+   "sigma_dv": 0.014631003905568866,
+   "bias_dv_per_unit_a": 18098359.129207663,
+   "response_dv": 1236986829.2030904,
+   "a_tol": 8.084160448533106e-10,
+   "dilations": {
+    "sigma": [
+     0.024414257711281834,
+     0.03717050497834105
+    ],
+    "bias_per_unit_a": [
+     48463385.87926402,
+     -42631694.37090505
+    ],
+    "response": [
+     1985044413.4891343,
+     -1146922658.0522969
+    ],
+    "covariance": [
+     [
+      0.0005960559795928844,
+      -0.0004598184702883678
+     ],
+     [
+      -0.0004598184702883678,
+      0.0013816464403448767
+     ]
+    ],
+    "correlation": -0.5066924422995664
+   },
+   "condition": 8.689696863867875,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 80473088.6418798,
+    "temperature_mK": 55000.0,
+    "power_scale": 37.59020625468736,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.83249657331651,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4382749276141755,
+    "prior_sigma": 0.21909342293303735
+   },
+   "damping_prior_information": 20.83249657331651,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 52.63276064599631
+  },
+  {
+   "channel": 23,
+   "role": "dtv",
+   "low_mhz": 524.0,
+   "high_mhz": 530.0,
+   "z_min": 1.6800108523924528,
+   "z_max": 1.7106979995572522,
+   "z_center": 1.6953544259748525,
+   "sigma_dv": 0.014503734435488835,
+   "bias_dv_per_unit_a": 39497034.409845516,
+   "response_dv": 2723232046.582512,
+   "a_tol": 3.672107197970655e-10,
+   "dilations": {
+    "sigma": [
+     0.02409287333773666,
+     0.03745843493663108
+    ],
+    "bias_per_unit_a": [
+     102449637.473084,
+     -86408171.71663147
+    ],
+    "response": [
+     4252279752.4783883,
+     -2306774745.4694595
+    ],
+    "covariance": [
+     [
+      0.0005804665456682221,
+      -0.00045794392934951243
+     ],
+     [
+      -0.00045794392934951254,
+      0.0014031343479018238
+     ]
+    ],
+    "correlation": -0.5074275943001022
+   },
+   "condition": 8.276664781330688,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 79428541.36282165,
+    "temperature_mK": 55000.0,
+    "power_scale": 38.08454679007766,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.826537142458605,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4442343584720796,
+    "prior_sigma": 0.21912476704719808
+   },
+   "damping_prior_information": 20.826537142458605,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 48.012365258997306
+  },
+  {
+   "channel": 24,
+   "role": "dtv",
+   "low_mhz": 530.0,
+   "high_mhz": 536.0,
+   "z_min": 1.6500107309104477,
+   "z_max": 1.6800108523924528,
+   "z_center": 1.6650107916514503,
+   "sigma_dv": 0.014418688220935765,
+   "bias_dv_per_unit_a": 56133083.702260636,
+   "response_dv": 3893078402.2887783,
+   "a_tol": 2.5686613437121903e-10,
+   "dilations": {
+    "sigma": [
+     0.023871957972681927,
+     0.03778905640027638
+    ],
+    "bias_per_unit_a": [
+     146159269.7697221,
+     -123919288.43266228
+    ],
+    "response": [
+     6122634345.158478,
+     -3279237436.3641415
+    ],
+    "covariance": [
+     [
+      0.0005698703774494922,
+      -0.00045910179082706806
+     ],
+     [
+      -0.00045910179082706806,
+      0.0014280127836232693
+     ]
+    ],
+    "correlation": -0.5089263038830043
+   },
+   "condition": 7.966147423299288,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 78188965.49878162,
+    "temperature_mK": 55000.0,
+    "power_scale": 38.6883236106652,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.821114050766656,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.44965745016402847,
+    "prior_sigma": 0.21915330193568086
+   },
+   "damping_prior_information": 20.821114050766656,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 53.16117131400097
+  },
+  {
+   "channel": 25,
+   "role": "dtv",
+   "low_mhz": 536.0,
+   "high_mhz": 542.0,
+   "z_min": 1.6206748187601479,
+   "z_max": 1.6500107309104477,
+   "z_center": 1.6353427748352978,
+   "sigma_dv": 0.014352962489604885,
+   "bias_dv_per_unit_a": 64751832.44364807,
+   "response_dv": 4511391462.95021,
+   "a_tol": 2.2166110128382725e-10,
+   "dilations": {
+    "sigma": [
+     0.023674871509010983,
+     0.03813654367205598
+    ],
+    "bias_per_unit_a": [
+     170844406.42295736,
+     -147433315.51497048
+    ],
+    "response": [
+     7216275972.519286,
+     -3865932811.9186683
+    ],
+    "covariance": [
+     [
+      0.00056049954096818,
+      -0.0004605815842678273
+     ],
+     [
+      -0.00046058158426782737,
+      0.0014543959632506332
+     ]
+    ],
+    "correlation": -0.5101261753719764
+   },
+   "condition": 7.784550900504615,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 76719304.92421147,
+    "temperature_mK": 55000.0,
+    "power_scale": 39.429450032013456,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.816331649939013,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.45443985099167095,
+    "prior_sigma": 0.21917847492869344
+   },
+   "damping_prior_information": 20.816331649939013,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 53.04471197800012
+  },
+  {
+   "channel": 26,
+   "role": "dtv",
+   "low_mhz": 542.0,
+   "high_mhz": 548.0,
+   "z_min": 1.5919812988467155,
+   "z_max": 1.6206748187601479,
+   "z_center": 1.6063280588034317,
+   "sigma_dv": 0.014289552662891407,
+   "bias_dv_per_unit_a": 62953997.94792568,
+   "response_dv": 4405596132.579514,
+   "a_tol": 2.2698403800679107e-10,
+   "dilations": {
+    "sigma": [
+     0.023443119317263894,
+     0.03848228420426778
+    ],
+    "bias_per_unit_a": [
+     169352384.05915403,
+     -149842774.27453104
+    ],
+    "response": [
+     7223969718.673069,
+     -3893811850.64667
+    ],
+    "covariance": [
+     [
+      0.0005495798433234716,
+      -0.00046037093328050034
+     ],
+     [
+      -0.00046037093328050045,
+      0.0014808861975780375
+     ]
+    ],
+    "correlation": -0.510307151782964
+   },
+   "condition": 7.702995238401595,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 74968290.52112138,
+    "temperature_mK": 55000.0,
+    "power_scale": 40.35039319921192,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.812252507357666,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4585189935730176,
+    "prior_sigma": 0.21919995305667728
+   },
+   "damping_prior_information": 20.812252507357666,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 48.564440490998095
+  },
+  {
+   "channel": 27,
+   "role": "dtv",
+   "low_mhz": 548.0,
+   "high_mhz": 554.0,
+   "z_min": 1.5639092992202168,
+   "z_max": 1.5919812988467155,
+   "z_center": 1.5779452990334661,
+   "sigma_dv": 0.0142133205778731,
+   "bias_dv_per_unit_a": 50885916.322376825,
+   "response_dv": 3580156800.346472,
+   "a_tol": 2.793173751225713e-10,
+   "dilations": {
+    "sigma": [
+     0.02311530188906134,
+     0.03880366886150005
+    ],
+    "bias_per_unit_a": [
+     140633881.5971502,
+     -128610014.22716992
+    ],
+    "response": [
+     6084016651.484928,
+     -3314377686.455656
+    ],
+    "covariance": [
+     [
+      0.0005343171814224427,
+      -0.0004562067765395502
+     ],
+     [
+      -0.0004562067765395502,
+      0.0015057247171129486
+     ]
+    ],
+    "correlation": -0.5086152439579934
+   },
+   "condition": 7.656829280587672,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 72850452.40514265,
+    "temperature_mK": 55000.0,
+    "power_scale": 41.52342092780826,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.808927410486927,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.46184409044375974,
+    "prior_sigma": 0.21921746553940671
+   },
+   "damping_prior_information": 20.808927410486927,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 44.3406405949936
+  },
+  {
+   "channel": 28,
+   "role": "dtv",
+   "low_mhz": 554.0,
+   "high_mhz": 560.0,
+   "z_min": 1.5364388424428572,
+   "z_max": 1.5639092992202168,
+   "z_center": 1.550174070831537,
+   "sigma_dv": 0.014122361400790453,
+   "bias_dv_per_unit_a": 31562755.186442375,
+   "response_dv": 2234948836.862067,
+   "a_tol": 4.474375357084366e-10,
+   "dilations": {
+    "sigma": [
+     0.022671812445524332,
+     0.03909000705264558
+    ],
+    "bias_per_unit_a": [
+     91244280.90496328,
+     -87800296.25059944
+    ],
+    "response": [
+     4024569324.759738,
+     -2246105919.918405
+    ],
+    "covariance": [
+     [
+      0.0005140110795650321,
+      -0.00044727578645629605
+     ],
+     [
+      -0.00044727578645629605,
+      0.001528028651375881
+     ]
+    ],
+    "correlation": -0.5046884885877573
+   },
+   "condition": 7.590968943098762,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 70171066.94926071,
+    "temperature_mK": 55000.0,
+    "power_scale": 43.10893551308428,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.806374796527304,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4643967044033819,
+    "prior_sigma": 0.2192309123893846
+   },
+   "damping_prior_information": 20.806374796527304,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 47.17472717999772
+  },
+  {
+   "channel": 29,
+   "role": "dtv",
+   "low_mhz": 560.0,
+   "high_mhz": 566.0,
+   "z_min": 1.5095507981766785,
+   "z_max": 1.5364388424428572,
+   "z_center": 1.5229948203097678,
+   "sigma_dv": 0.014047647666927763,
+   "bias_dv_per_unit_a": 9388037.360674197,
+   "response_dv": 668299603.1268893,
+   "a_tol": 1.4963348703502538e-09,
+   "dilations": {
+    "sigma": [
+     0.022232901612161036,
+     0.039391386407232526
+    ],
+    "bias_per_unit_a": [
+     31821361.771398053,
+     -35478611.46077351
+    ],
+    "response": [
+     1431273448.9857268,
+     -900669275.6124825
+    ],
+    "covariance": [
+     [
+      0.0004943019140960329,
+      -0.0004382153336751913
+     ],
+     [
+      -0.0004382153336751913,
+      0.0015516813230839032
+     ]
+    ],
+    "correlation": -0.5003687258435096
+   },
+   "condition": 7.486343736575071,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 66507562.134691335,
+    "temperature_mK": 55000.0,
+    "power_scale": 45.48354958303478,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.804691253795678,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4660802471350072,
+    "prior_sigma": 0.21923978243552464
+   },
+   "damping_prior_information": 20.804691253795678,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 51.86942766100401
+  },
+  {
+   "channel": 30,
+   "role": "dtv",
+   "low_mhz": 566.0,
+   "high_mhz": 572.0,
+   "z_min": 1.483226838755245,
+   "z_max": 1.5095507981766785,
+   "z_center": 1.4963888184659617,
+   "sigma_dv": 0.014034580978638174,
+   "bias_dv_per_unit_a": -11996574.973723017,
+   "response_dv": -854786829.1887605,
+   "a_tol": 1.1698823213608179e-09,
+   "dilations": {
+    "sigma": [
+     0.022018386517548158,
+     0.0398062878290584
+    ],
+    "bias_per_unit_a": [
+     -28245684.510546345,
+     20501644.099923637
+    ],
+    "response": [
+     -1282822630.4427516,
+     515035317.7358461
+    ],
+    "covariance": [
+     [
+      0.00048480934483614645,
+      -0.0004377631902152143
+     ],
+     [
+      -0.0004377631902152143,
+      0.0015845405507298432
+     ]
+    ],
+    "correlation": -0.49946156139427167
+   },
+   "condition": 7.354511841681836,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 62909365.14974009,
+    "temperature_mK": 55000.0,
+    "power_scale": 48.08505049764435,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.803911480360103,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4668600205705824,
+    "prior_sigma": 0.21924389117624385
+   },
+   "damping_prior_information": 20.803911480360103,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 52.76058866499807
+  },
+  {
+   "channel": 31,
+   "role": "dtv",
+   "low_mhz": 572.0,
+   "high_mhz": 578.0,
+   "z_min": 1.4574493975224914,
+   "z_max": 1.483226838755245,
+   "z_center": 1.4703381181388682,
+   "sigma_dv": 0.014109799888175546,
+   "bias_dv_per_unit_a": -30647010.492094964,
+   "response_dv": -2172037217.7480783,
+   "a_tol": 4.603972675186379e-10,
+   "dilations": {
+    "sigma": [
+     0.02219496139749195,
+     0.04042487331024834
+    ],
+    "bias_per_unit_a": [
+     -83418849.17356524,
+     74896666.87084557
+    ],
+    "response": [
+     -3758458853.773525,
+     1852737207.0169997
+    ],
+    "covariance": [
+     [
+      0.0004926163114361579,
+      -0.0004532143879837581
+     ],
+     [
+      -0.000453214387983758,
+      0.001634170382149629
+     ]
+    ],
+    "correlation": -0.5051270514262484
+   },
+   "condition": 7.216988183813462,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 59500028.32644764,
+    "temperature_mK": 55000.0,
+    "power_scale": 50.840311930664974,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.804154337772577,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4666171631581093,
+    "prior_sigma": 0.21924261150011193
+   },
+   "damping_prior_information": 20.804154337772577,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 49.70140659499157
+  },
+  {
+   "channel": 32,
+   "role": "dtv",
+   "low_mhz": 578.0,
+   "high_mhz": 584.0,
+   "z_min": 1.4322016297397262,
+   "z_max": 1.4574493975224914,
+   "z_center": 1.4448255136311088,
+   "sigma_dv": 0.014258575468399554,
+   "bias_dv_per_unit_a": -45591494.82975153,
+   "response_dv": -3197478943.867379,
+   "a_tol": 3.127463910021847e-10,
+   "dilations": {
+    "sigma": [
+     0.02274206969494466,
+     0.04126585141470413
+    ],
+    "bias_per_unit_a": [
+     -130423127.08728883,
+     124071769.68532306
+    ],
+    "response": [
+     -5734883800.671871,
+     3006645093.5049157
+    ],
+    "covariance": [
+     [
+      0.0005172017340097204,
+      -0.0004854786648817276
+     ],
+     [
+      -0.00048547866488172765,
+      0.0017028704929804392
+     ]
+    ],
+    "correlation": -0.5173081882164834
+   },
+   "condition": 7.090822926681294,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 56268702.892048456,
+    "temperature_mK": 55000.0,
+    "power_scale": 53.759902832725054,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.805459779248874,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4653117216818121,
+    "prior_sigma": 0.21923573318809317
+   },
+   "damping_prior_information": 20.805459779248874,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 52.072001164997346
+  },
+  {
+   "channel": 33,
+   "role": "dtv",
+   "low_mhz": 584.0,
+   "high_mhz": 590.0,
+   "z_min": 1.407467375877966,
+   "z_max": 1.4322016297397262,
+   "z_center": 1.4198345028088462,
+   "sigma_dv": 0.014418171076878143,
+   "bias_dv_per_unit_a": -56116946.285811946,
+   "response_dv": -3892098795.790022,
+   "a_tol": 2.569307852826534e-10,
+   "dilations": {
+    "sigma": [
+     0.02337367981745123,
+     0.042221359006266106
+    ],
+    "bias_per_unit_a": [
+     -166390548.91555962,
+     164430258.97368342
+    ],
+    "response": [
+     -7118714306.650564,
+     3894480491.480158
+    ],
+    "covariance": [
+     [
+      0.000546328908208727,
+      -0.0005242514685879468
+     ],
+     [
+      -0.0005242514685879468,
+      0.001782643156336008
+     ]
+    ],
+    "correlation": -0.5312272651460695
+   },
+   "condition": 6.987439061761017,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 53205241.65717719,
+    "temperature_mK": 55000.0,
+    "power_scale": 56.85530045124678,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.807925296583846,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.4628462043468389,
+    "prior_sigma": 0.2192227442546553
+   },
+   "damping_prior_information": 20.807925296583846,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 48.90140206999786
+  },
+  {
+   "channel": 34,
+   "role": "dtv",
+   "low_mhz": 590.0,
+   "high_mhz": 596.0,
+   "z_min": 1.3832311271275168,
+   "z_max": 1.407467375877966,
+   "z_center": 1.3953492515027415,
+   "sigma_dv": 0.014504582936093302,
+   "bias_dv_per_unit_a": -61825513.88087744,
+   "response_dv": -4262481324.2323856,
+   "a_tol": 2.3460513347353756e-10,
+   "dilations": {
+    "sigma": [
+     0.02364734044964222,
+     0.04306721431356507
+    ],
+    "bias_per_unit_a": [
+     -189483671.0664359,
+     193490800.49023947
+    ],
+    "response": [
+     -8012895634.921295,
+     4492763313.676753
+    ],
+    "covariance": [
+     [
+      0.000559196710341285,
+      -0.0005495313636864008
+     ],
+     [
+      -0.0005495313636864006,
+      0.001854784948730544
+     ]
+    ],
+    "correlation": -0.5395893865625496
+   },
+   "condition": 6.912785960988169,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 50300148.31871418,
+    "temperature_mK": 55000.0,
+    "power_scale": 60.138987679178435,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.811521744715943,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.45924975621474107,
+    "prior_sigma": 0.21920380144730936
+   },
+   "damping_prior_information": 20.811521744715943,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 42.91572982200887
+  },
+  {
+   "channel": 35,
+   "role": "dtv",
+   "low_mhz": 596.0,
+   "high_mhz": 602.0,
+   "z_min": 1.3594779929701,
+   "z_max": 1.3832311271275168,
+   "z_center": 1.3713545600488084,
+   "sigma_dv": 0.014487782965311186,
+   "bias_dv_per_unit_a": -63142738.7187306,
+   "response_dv": -4358343776.264207,
+   "a_tol": 2.294449569228701e-10,
+   "dilations": {
+    "sigma": [
+     0.023314978255011623,
+     0.043640168887405024
+    ],
+    "bias_per_unit_a": [
+     -200367026.52710304,
+     211305836.8980143
+    ],
+    "response": [
+     -8593918653.303207,
+     4842003188.466102
+    ],
+    "covariance": [
+     [
+      0.0005435882110316648,
+      -0.0005474386218495609
+     ],
+     [
+      -0.0005474386218495608,
+      0.0019044643405212332
+     ]
+    ],
+    "correlation": -0.5380392966568041
+   },
+   "condition": 6.861575885776004,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 47544530.86401636,
+    "temperature_mK": 55000.0,
+    "power_scale": 63.62456301550014,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.816221088812412,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.45455041211827374,
+    "prior_sigma": 0.21917905698887707
+   },
+   "damping_prior_information": 20.816221088812412,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 46.397300254990114
+  },
+  {
+   "channel": 36,
+   "role": "dtv",
+   "low_mhz": 602.0,
+   "high_mhz": 608.0,
+   "z_min": 1.3361936706710527,
+   "z_max": 1.3594779929701,
+   "z_center": 1.3478358318205763,
+   "sigma_dv": 0.01442456783140146,
+   "bias_dv_per_unit_a": -62075516.37757203,
+   "response_dv": -4303457621.963354,
+   "a_tol": 2.3237129021472107e-10,
+   "dilations": {
+    "sigma": [
+     0.02256310580438129,
+     0.04400289809386501
+    ],
+    "bias_per_unit_a": [
+     -204533547.40404686,
+     222840545.67537764
+    ],
+    "response": [
+     -9064955382.353907,
+     5064224297.227518
+    ],
+    "covariance": [
+     [
+      0.0005090937435397047,
+      -0.0005250041501783929
+     ],
+     [
+      -0.0005250041501783929,
+      0.0019362550406590692
+     ]
+    ],
+    "correlation": -0.528789199264306
+   },
+   "condition": 6.817040745735721,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 44930058.71151909,
+    "temperature_mK": 55000.0,
+    "power_scale": 67.32686505981475,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.821855234930215,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.44891626600046863,
+    "prior_sigma": 0.2191494013610085
+   },
+   "damping_prior_information": 20.821855234930215,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 51.32123616900935
+  },
+  {
+   "channel": 37,
+   "role": "control",
+   "low_mhz": 608.0,
+   "high_mhz": 614.0,
+   "z_min": 1.3133644165602605,
+   "z_max": 1.3361936706710527,
+   "z_center": 1.3247790436156566,
+   "sigma_dv": 0.014406336047391057,
+   "bias_dv_per_unit_a": -59987624.93451491,
+   "response_dv": -4163975124.3605404,
+   "a_tol": 2.401551330481518e-10,
+   "dilations": {
+    "sigma": [
+     0.021863082973526213,
+     0.04439545489058222
+    ],
+    "bias_per_unit_a": [
+     -206096662.92900732,
+     232230451.0544699
+    ],
+    "response": [
+     -9426697194.470135,
+     5230951042.777441
+    ],
+    "covariance": [
+     [
+      0.0004779943971072918,
+      -0.0005037628346444142
+     ],
+     [
+      -0.0005037628346444143,
+      0.001970956414941721
+     ]
+    ],
+    "correlation": -0.51901057973645
+   },
+   "condition": 6.771695258843163,
+   "normalization": {
+    "model": "flat-temperature-variance-v1",
+    "mode_volume": 42448923.25836496,
+    "temperature_mK": 55000.0,
+    "power_scale": 71.26211380176517,
+    "relation": "a = power_scale * x**2"
+   },
+   "damping": {
+    "mode": "survey",
+    "prior_information": 20.82841798642033,
+    "survey_information": 21.270771500930685,
+    "channel_information": 0.44235351451035365,
+    "prior_sigma": 0.2191148731416722
+   },
+   "damping_prior_information": 20.82841798642033,
+   "residual": {
+    "model": "flat-additive-power-v1",
+    "power_units": "mK^2"
+   },
+   "declaration": {
+    "model": "RadioFisher BAO Fisher forecast (radiofisher.prepare_bin, direct BAO derivative)",
+    "power_units": "mK^2",
+    "support": {
+     "frequency_mhz": [
+      400.0,
+      800.0
+     ],
+     "k_mpc": [
+      1e-07,
+      1.0
+     ],
+     "mu": [
+      0.0,
+      1.0
+     ],
+     "template_symmetry": "even in mu: evaluated at |mu|, half domain doubled",
+     "k_breaks": [],
+     "mu_breaks": []
+    },
+    "quadrature": {
+     "radial_order": 8,
+     "angular_order": 16,
+     "bao_derivative_step": 1e-07
+    }
+   },
+   "seconds": 52.23837660699792
+  }
+ ]
+}
