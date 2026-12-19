@@ -367,6 +367,6 @@ The rest of the RadioFisher lineage is elsewhere:
 
 ## Release history
 
-1.0.1 (RELEASE_DATE). Archive metadata for Zenodo (`.zenodo.json`) and a CI fix; the code and its numbers are unchanged.
+1.0.1 (2026-12-18). Archive metadata for Zenodo (`.zenodo.json`) and a CI fix; the code and its numbers are unchanged.
 
 1.0.0 (2026-12-18). First release.
