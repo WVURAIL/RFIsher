@@ -1,5 +1,7 @@
 # RFIsher
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25407989.svg)](https://doi.org/10.5281/zenodo.25407989)
+
 RFIsher computes the first-order BAO distance bias from additive residual
 power, by default flat DTV power: F delta_theta = B, with residual power replacing one model derivative
 in B (Amara & Refregier, 2008, equations 7-8). The clean covariance is unchanged.
@@ -305,6 +307,9 @@ The nonlinear module is a focused local BAO-model validation helper, separate
 from table generation. See docs/PAPER_CODE_MAP.md.
 
 ## Credits and licences
+
+To cite RFIsher, cite its archive on Zenodo, doi:10.5281/zenodo.25407989, which resolves to the
+latest release; each release also has its own DOI there (1.0.1: doi:10.5281/zenodo.25407990).
 
 The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
