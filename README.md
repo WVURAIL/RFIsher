@@ -23,8 +23,7 @@ power unchanged.
 
 ## Run
 
-RFIsher needs Python 3.12 or later. Install it with `pip install rfisher`, or from a clone
-with `pip install -e .`.
+RFIsher needs Python 3.12 or later. Install it from a clone with `pip install -e .`.
 
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
@@ -397,8 +396,8 @@ The rest of the RadioFisher lineage is elsewhere:
 
 ## Release history
 
-1.1.0 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
-per telescope (docs/EXAMPLES.md), publishing to PyPI, and archive metadata for Zenodo (`.zenodo.json`).
+1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
+per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).
 No number changes.
 
 1.0.0 (2026-12-18). First release.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rfisher"
-version = "1.1.0"
+version = "1.0.1"
 description = "Interference tolerances from science forecasts: the residual power each channel of a 21 cm survey tolerates."
 readme = "README.md"
 requires-python = ">=3.12"
