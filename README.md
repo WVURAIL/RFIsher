@@ -163,7 +163,7 @@ projection B in the order of names.
   (a 22 x 24 grid of 6 m dishes) and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m
   apart), not designs of record. A dish array's table can spread each baseline over the uv coverage of its
   two apertures (`telescopes.baselines.build_aperture`), so that no bin inside the array is empty and the
-  forecast does not depend on the bin width; hirax's is built that way. A telescope without
+  forecast does not depend on the bin width; chord's and hirax's are built that way. A telescope without
   survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
 - A cosmology is one file, `cosmologies/NAME.json`, with its description, its source, its parameters and its
   P(k) table (a file in `data/` or an absolute path, built with `pk_cache.build_pk_cache`, which needs the
@@ -346,6 +346,16 @@ Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
 and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;
 `--telescope chord` adds the nominal CHORD and the dish interferometer mode.
 Dish forecasts count no baseline shorter than one dish, as in RadioFisher.
+
+CHORD's baseline table (`nd_CHORD.dat`) spreads every pair over the uv
+coverage of its two apertures, as HIRAX's does. Counted at their lengths, the
+6.3 m x 8.5 m grid's baselines left 302 of the 652 bins between 6 and 236 m
+empty, so the forecast gave those modes no weight and the CHORD limits moved
+with the bin width. Every CHORD number changes (channel 29: sigma(D_V)/D_V
+1.000% to 0.929%, a_tol 1.67e-9 to 7.12e-10 mK^2). `chord.py` now states the
+inputs without a published value: the sources give 512 dishes on a 22 x 24
+grid that is not fully populated (every point is filled here), and the 6.3 m
+and 8.5 m spacings are not found in a published source.
 
 `--telescope hirax` adds a nominal HIRAX (`telescopes/hirax.py`: the planned
 1024 dishes of 6 m on a 32 x 32 grid 7 m apart, 400 to 800 MHz in 1024
