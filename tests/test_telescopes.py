@@ -133,7 +133,7 @@ def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
 
 
 # The nominal HIRAX forecast of South African channel 34 (574 to 582 MHz) with s_NL fitted on the channel alone,
-# from the flat template on the packaged table; as CHORD_29, roundoff is left between builds.
+# on the saved P(k) split of record and the packaged table; as CHORD_29, roundoff is left between builds.
 HIRAX_34 = {"sigma_dv": 0.008890142293245617, "a_tol": 6.37288911194751e-10}
 
 
@@ -183,11 +183,23 @@ def _hirax_row(tmp_path, monkeypatch, width=None):
     return row(band, telescope="hirax", damping="local")
 
 
+def test_the_nominal_hirax_forecast_of_channel_34():
+    from rfisher import cosmologies, rfi
+    from rfisher.science.bao import damping, forecast
+    from rfisher.science.bao.tolerance import tolerance
+
+    (band,) = [b for b in rfi.bands("dvbt2_za") if b.channel == 34]
+    F, names, _ = forecast.channel_fisher(
+        band, cosmo=cosmologies.cosmology(frozen=True), expt=telescopes.experiment(telescope="hirax")
+    )
+    t = tolerance(F, names, damping.LOCAL["prior_information"])
+    assert t["sigma_dv"] == pytest.approx(HIRAX_34["sigma_dv"], rel=1e-8, abs=0)
+    assert t["a_tol"] == pytest.approx(HIRAX_34["a_tol"], rel=1e-6, abs=0)
+
+
 def test_the_nominal_hirax_forecast_is_stable_to_the_bin_width(tmp_path, monkeypatch):
     """Spread over the aperture, the table gives the same forecast on bins twice as wide."""
     packaged = _hirax_row(tmp_path, monkeypatch)
-    assert packaged["sigma_dv"] == pytest.approx(HIRAX_34["sigma_dv"], rel=1e-8, abs=0)
-    assert packaged["a_tol"] == pytest.approx(HIRAX_34["a_tol"], rel=1e-6, abs=0)
     wider = _hirax_row(tmp_path, monkeypatch, width=2 * telescopes.hirax.BIN_WIDTH_M)
     assert wider["sigma_dv"] == pytest.approx(packaged["sigma_dv"], rel=1e-3)
     assert wider["a_tol"] == pytest.approx(packaged["a_tol"], rel=1e-2)
