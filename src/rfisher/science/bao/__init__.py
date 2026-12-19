@@ -6,6 +6,8 @@
     damping     the survey's information on the damping s_NL
     tolerance   the residual power that shifts the distance by one standard error
     nonlinear   the same shift from a finite-amplitude fit
+    limits      the searched power limit: the largest power whose finite fit stays within the criterion
+    shared      the one-error tolerance of a survey redshift bin, shared among the channels in it
     table       one row per band; channel_table.json is the shipped table
     figures     the plates and summaries of a table
     overview    the CHIME Overview forecast, reproduced

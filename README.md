@@ -7,9 +7,13 @@ in B (Amara & Refregier, 2008, equations 7-8). The clean covariance is unchanged
 The residual template is P_DTV = 1 mK^2 at every forecast mode. Its amplitude
 a is additive covariance power in mK^2. The response is bias / sigma per mK^2,
 and a_tol = 1 / abs(response_dv). These are local first-order model tolerances:
-the table ends there. A power limit (a finite fit at the limiting power, a
-tolerance shared among the channels of a redshift bin) is computed downstream
-of this package, by the dissertation's scripts. A zero response has no
+the table ends there. The power limit of a channel is the smaller of two
+library calls, not part of the table: the searched limit
+(`rfisher.science.bao.limits.channel_limit`), the largest power at which a
+finite-amplitude fit shifts the distance by less than zeta errors, and the
+shared tolerance (`rfisher.science.bao.shared.shared_tolerances`), the
+one-error tolerance of a survey redshift bin split among the channels in it.
+A zero response has no
 tolerance: the row records `"a_tol": null` and `"unbounded": true`, and the
 JSON is strict (no Infinity).
 
@@ -150,6 +154,7 @@ projection B in the order of names.
 | `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
+| `science/bao/limits.py`, `shared.py` | the power limit: the finite-amplitude search of a channel, and the tolerance shared among the channels of a redshift bin |
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
 
