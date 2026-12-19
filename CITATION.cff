@@ -5,8 +5,8 @@ authors:
   - family-names: "Gormley"
     given-names: "Dylan"
     affiliation: "WVU Radio Astronomy Instrumentation Lab"
-version: "1.0.0"
-date-released: "2026-12-18"
+version: "1.0.1"
+date-released: "RELEASE_DATE"
 repository-code: "https://github.com/WVURAIL/RFIsher"
 license:
   - "MIT"
