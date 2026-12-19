@@ -137,6 +137,57 @@ name; a lambda or nested function is refused when there is more than one worker.
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
 
+## Adapting the tolerance to other science
+
+The BAO case holds the distance bias to zeta clean errors. A zero-mean residual is held to the growth of the
+error that such a bias gives: the square of the root-mean-square error is the variance plus the squared bias
+(Amara & Refregier 2008, Eq. 10), so the allowed growth is sqrt(1 + zeta^2) - 1, 41% at zeta = 1
+(`adapt.allowance`). `rfisher.science.adapt` carries that allowance to two measurements that see a noise-like
+residual only through the system temperature. It gives closed forms, not forecasts: a starting point for a pulsar
+or FRB group to replace with its own model.
+
+A residual that is noise-like across frequency and time adds its temperature T_sys * x to the system
+temperature, T_eff = T_sys (1 + x), with x the level of the schema v3 normalization above.
+
+- Pulsar timing. A radiometer-limited arrival time has an uncertainty of about the pulse width over the S/N,
+  and its fractional error grows in proportion to T_rec + T_sky (Lorimer 2008, Living Rev. Relativ. 11, 8,
+  Sec. 4.1, Eq. 8 of arXiv:0811.0762). Every timing-model error then grows by g = x (`timing_growth`), and the
+  tolerance is x <= sqrt(1 + zeta^2) - 1 = 0.41 at zeta = 1 (`timing_tolerance`). Assumed: no pulse jitter,
+  scintillation or red noise, which do not scale with T_sys.
+- FRB counts. The detection threshold in fluence scales with T_rec + T_sky at a fixed S/N threshold (Lorimer
+  2008, Sec. 3.1.1, Eq. 3). With N(>F) proportional to F^alpha the count falls as (1 + x)^alpha, and an error
+  that scales as N^(-1/2) grows by g = (1 + x)^(-alpha/2) - 1 (`count_growth`). The tolerance is
+  x <= (1 + zeta^2)^(-1/alpha) - 1 (`count_tolerance`): 0.64 at zeta = 1 for the CHIME/FRB Catalog 1 index
+  alpha = -1.40 (CHIME/FRB Collaboration 2021, ApJS 257, 59, abstract; `CHIMEFRB_CATALOG1_ALPHA`) and 0.59 for
+  the Euclidean -3/2 (`EUCLIDEAN_ALPHA`). At alpha = -2 it is the timing case. Assumed: count-limited errors,
+  equal information per burst, a noise-like residual and no false triggers. A real-time search also sees a
+  residual through its false-trigger rate, which this leaves out.
+
+Both forms take x as the rise of the effective system temperature of the measurement. A residual in part of a
+wideband measurement's band, such as one 6 MHz television channel of CHIME's 400 MHz, raises it less, and how much
+depends on how the channels are weighted (`band_rise`, `band_tolerance`; flat source and T_sys across the band).
+With inverse-variance weights an infinitely strong residual counts as removing its channels: one 6 MHz channel
+raises T_eff by at most 0.76%, far below either allowance. With uniform weights the rise has no bound, and one
+channel reaches the timing allowance at x = 7.2.
+
+    from rfisher.science import adapt
+
+    adapt.timing_tolerance(zeta=1.0)             # 0.414
+    adapt.count_tolerance(alpha=-1.40, zeta=1.0)  # 0.641
+    adapt.band_tolerance(adapt.timing_tolerance(), fraction=6 / 400, weighting="uniform")  # 7.23
+
+For another measurement, or a better model of these two, compute the measurement's own Fisher matrix without and
+with the residual's noise and compare the growth with the allowance:
+
+    g = adapt.fisher_growth(F_clean, F_residual, names, {"f0": 1.0})  # sigma_residual / sigma_clean - 1
+    g <= adapt.allowance(zeta=1.0)
+
+A residual that biases the fit rather than adding noise goes through the same seam as the BAO case:
+`target_tolerance(F, names, weights, fitted=names, bias_projection=B)` with B = J^T N^-1 r, the projection of the
+residual's template r through the measurement's Jacobian J and noise covariance N, gives the amplitude at which
+the bias reaches one error (`tests/test_adapt.py` has a toy timing fit of each). A forecast of FRB dispersion
+measures as a Fisher backend is in development (draft PR #25, `frb-backend`).
+
 ## Layout
 
 | Module | What it holds |
@@ -150,6 +201,7 @@ projection B in the order of names.
 | `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
+| `science/adapt.py` | the allowance carried to pulsar timing and FRB counts in closed form, and the error growth from any Fisher matrix |
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
 
@@ -275,6 +327,11 @@ The rest of the RadioFisher lineage is elsewhere:
   behind `chime-update`.
 
 ## Changes
+
+Next release. `rfisher.science.adapt`: the allowance sqrt(1 + zeta^2) - 1, its closed forms for radiometer-limited
+pulsar timing and count-limited FRB science, the rise of the system temperature from a residual in part of the
+band, and the error growth from any pair of Fisher matrices (README, "Adapting the tolerance to other science").
+No forecast number changes.
 
 3.0.0 (unreleased). Every forecast number changes: the forecast uses the SI
 speed of light (299792.458 km/s, was 300000), the measured 21 cm frequency
