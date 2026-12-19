@@ -1,6 +1,7 @@
 """The interferers, by name: one JSON file each in this folder, with its bands in a CSV file beside it.
 
-    dtv  ATSC digital television in North America, 6 MHz channels 14 to 36 and channel 37, the control
+    dtv       ATSC digital television in North America, 6 MHz channels 14 to 36 and channel 37, the control
+    dvbt2_za  DVB-T2 digital television in South Africa, 8 MHz UHF channels 21 to 48 (470 to 694 MHz), in HIRAX's band
 
 To add one, add its files: every NAME.json here is an interferer (INTERFERERS). The same service on other bands, as in
 another country, is another interferer. A file holds

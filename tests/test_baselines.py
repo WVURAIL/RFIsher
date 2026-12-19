@@ -129,3 +129,39 @@ def test_invalid_density_files_are_refused(tmp_path, rows):
 def test_build_needs_an_output_path():
     with pytest.raises(TypeError):
         baselines.build()
+
+
+def test_the_aperture_kernel_is_the_pupil_autocorrelation():
+    x, y, w = baselines.aperture_kernel(6.0)
+    r = np.hypot(x, y)
+    assert w.sum() == pytest.approx(1.0, rel=1e-14) and r.max() < 6.0 and (w > 0).all()
+    assert w[r < 1].mean() > w[r > 5].mean()  # peaked on the baseline, zero at one diameter
+    assert np.average(x, weights=w) == pytest.approx(0.0, abs=1e-12)
+    with pytest.raises(ValueError, match="dish diameter"):
+        baselines.aperture_kernel(0.0)
+
+
+def test_aperture_density_keeps_every_pair_and_fills_the_bins():
+    """Each pair is counted once, spread over one dish diameter about its length, so no bin inside the array
+    is empty, where the point count leaves gaps between the grid's lengths."""
+    layout = {"rows": 4, "columns": 5, "row_spacing_m": 7.0, "column_spacing_m": 7.0, "min_baseline_m": 6.0}
+    d = (np.arange(90) + 0.5) * 0.5
+    spread = baselines.aperture_density(d, **layout, dish_diameter_m=6.0)
+    point = baselines.grid_density(d, **layout)
+    width = d[1] - d[0]
+    pairs = 20 * 19 / 2
+    for n in (spread, point):
+        assert (n * 2 * np.pi * d * width).sum() == pytest.approx(pairs, rel=1e-12)
+    inside = (d > 6) & (d < np.hypot(21, 28))
+    assert (spread[inside] > 0).all() and (point[inside] == 0).any()
+    assert not spread[d > np.hypot(21, 28) + 6].any()  # nothing beyond the coverage of the longest pair
+    with pytest.raises(ValueError, match="one dish diameter past the longest baseline"):
+        baselines.aperture_density(d[:80], **layout, dish_diameter_m=6.0)
+
+
+def test_a_small_aperture_tends_to_the_point_count():
+    """On bins much wider than the dish, spreading moves almost no pair out of its bin."""
+    layout = {"rows": 3, "columns": 3, "row_spacing_m": 60.0, "column_spacing_m": 60.0}  # no length near a bin edge
+    d = (np.arange(3) + 0.5) * 100.0
+    spread = baselines.aperture_density(d, **layout, dish_diameter_m=0.01, min_baseline_m=0.0)
+    np.testing.assert_allclose(spread, baselines.grid_density(d, **layout), rtol=1e-12)

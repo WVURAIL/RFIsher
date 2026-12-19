@@ -1,3 +1,4 @@
+import itertools
 import json
 from importlib import resources
 
@@ -31,13 +32,25 @@ def add(folder, **changes):
 def test_every_file_is_an_interferer_with_a_source():
     folder = resources.files("rfisher.rfi")
     names = sorted(p.name.removesuffix(".json") for p in folder.iterdir() if p.name.endswith(".json"))
-    assert names == list(rfi.INTERFERERS) == ["dtv"]
+    assert names == list(rfi.INTERFERERS) == ["dtv", "dvbt2_za"]
     assert all(json.loads(folder.joinpath(f"{n}.json").read_text())["source"] for n in names)
 
 
 def test_dtv_is_the_default():
     assert rfi.bands() == rfi.bands("dtv") == bands.channels()
     assert residual.template_name(rfi.entry().template) == "dtv-coherent-flat-channel-v1"
+
+
+def test_south_african_dvb_t2_is_the_8_mhz_uhf_channels_of_470_to_694_mhz():
+    from rfisher.telescopes import hirax
+
+    za = rfi.bands("dvbt2_za")
+    assert [b.channel for b in za] == list(range(21, 49))
+    assert all(b.high_mhz - b.low_mhz == 8.0 and b.role == "dvbt2_za" for b in za)
+    assert all(a.high_mhz == b.low_mhz for a, b in itertools.pairwise(za))  # contiguous
+    assert (za[0].low_mhz, za[-1].high_mhz) == (470.0, 694.0)
+    assert hirax.BAND_LOW_MHZ <= za[0].low_mhz and za[-1].high_mhz <= hirax.BAND_HIGH_MHZ  # inside HIRAX's band
+    assert residual.template_name(rfi.entry("dvbt2_za").template) == "dvbt2-coherent-flat-channel-v1"
 
 
 def test_an_unknown_interferer_is_refused(tmp_path, capsys):
