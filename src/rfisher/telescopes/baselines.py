@@ -73,3 +73,79 @@ def build(path: str | os.PathLike, d: ArrayLike, layout: dict, inter_row_only: b
     path = Path(path)
     np.savetxt(path, np.c_[d, grid_density(d, **layout, inter_row_only=inter_row_only)])
     return path
+
+
+APERTURE_SAMPLES = 120  # kernel samples per dish diameter, each way (aperture_density)
+
+
+def aperture_kernel(
+    dish_diameter_m: float, samples: int = APERTURE_SAMPLES
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The uv coverage of one dish pair about its baseline: points (x, y) [m] and weights that sum to one.
+
+    A pair of dishes of diameter D measures the uv plane over the autocorrelation of their apertures, a disc of
+    radius D about the baseline. For uniform illumination it is (2/pi)(arccos s - s sqrt(1 - s^2)) at s = r / D
+    (the optical transfer function of a circular pupil), sampled here at the centers of a square grid of
+    ``samples`` cells per D.
+    """
+    if not np.isfinite(dish_diameter_m) or dish_diameter_m <= 0:
+        raise ValueError("the dish diameter must be finite and positive")
+    step = 2 * dish_diameter_m / samples
+    axis = (np.arange(samples) + 0.5) * step - dish_diameter_m
+    x, y = (a.ravel() for a in np.meshgrid(axis, axis, indexing="ij"))
+    s = np.hypot(x, y) / dish_diameter_m
+    inside = s < 1
+    x, y, s = x[inside], y[inside], s[inside]
+    weight = np.arccos(s) - s * np.sqrt(1 - s**2)
+    return x, y, weight / weight.sum()
+
+
+def aperture_density(
+    d: ArrayLike,
+    rows: int,
+    columns: int,
+    row_spacing_m: float,
+    column_spacing_m: float,
+    dish_diameter_m: float,
+    min_baseline_m: float | None = None,
+) -> np.ndarray:
+    """n(d) [m^-2] of a filled grid of dishes, every baseline spread over the uv coverage of its two apertures.
+
+    grid_density counts a baseline at its length alone. On a regular grid that leaves most narrow bins empty
+    between the grid's discrete lengths, and the forecast gives the modes there no weight, so the result
+    depends on the bin width. Here each pair of dishes covers the disc of radius one dish diameter about its
+    baseline (aperture_kernel), as it does on the sky, and the table counts the share of that disc in each
+    annulus of the bins. Every pair is counted once: the table holds every pair at least ``min_baseline_m``
+    long (by default one dish diameter), and their coverage reaches to one diameter past the longest baseline.
+    The bins are uniform and start at zero (d at their centers), as in grid_density.
+    """
+    min_baseline_m = dish_diameter_m if min_baseline_m is None else min_baseline_m
+    d = np.asarray(d, dtype=float)
+    grid_density(d, rows, columns, row_spacing_m, column_spacing_m, min_baseline_m=min_baseline_m)  # checks d, layout
+    width = d[1] - d[0]
+    edges = np.r_[d - width / 2, d[-1] + width / 2]
+    e = np.arange(rows)
+    n = np.arange(columns)
+    row_offset, column_offset = np.meshgrid(e, n, indexing="ij")
+    # ordered pairs at each offset |e|, |n|: the four sign combinations share one length
+    pairs = np.outer((rows - e) * np.where(e > 0, 2, 1), (columns - n) * np.where(n > 0, 2, 1)).astype(float)
+    length = np.hypot(row_offset * row_spacing_m, column_offset * column_spacing_m)
+    keep = (length > 0) & (length >= min_baseline_m)
+    lengths, index = np.unique(length[keep], return_inverse=True)
+    weights = np.bincount(index, weights=pairs[keep])
+    if lengths[-1] + dish_diameter_m > edges[-1]:
+        raise ValueError("the bins must reach one dish diameter past the longest baseline")
+    x, y, kernel = aperture_kernel(dish_diameter_m)
+    counts = np.zeros(d.size)
+    for b, w in zip(lengths, weights, strict=True):  # the coverage is round, so only the length matters
+        counts += w * np.histogram(np.hypot(b + x, y), bins=edges, weights=kernel)[0]
+    if not np.isclose(counts.sum(), weights.sum(), rtol=1e-12):
+        raise ValueError("the bins must hold every baseline's coverage")
+    return counts / (2 * np.pi * d * width) / 2
+
+
+def build_aperture(path: str | os.PathLike, d: ArrayLike, layout: dict, dish_diameter_m: float) -> Path:
+    """Write the aperture-spread density of ``layout`` (aperture_density) at the bin centers d [m] to ``path``."""
+    path = Path(path)
+    np.savetxt(path, np.c_[d, aperture_density(d, **layout, dish_diameter_m=dish_diameter_m)])
+    return path

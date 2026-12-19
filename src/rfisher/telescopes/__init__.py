@@ -4,6 +4,7 @@
            analyses use (the default) or on all baselines, as the Overview's
            forecast does (chime.py)
     chord  a nominal CHORD, a grid of 6 m dishes, on all baselines; no survey bins (chord.py)
+    hirax  a nominal HIRAX, the planned 32 x 32 grid of 6 m dishes, on all baselines; no survey bins (hirax.py)
 
 A telescope is one entry in TELESCOPES: a Telescope with its description, the
 keys the backend reads (radiofisher.prepare_bin: the geometry, T_sys(z), the
@@ -20,7 +21,7 @@ from typing import NamedTuple
 from scipy.constants import Julian_year, hour, mega
 
 from ..bands import NU21_MHZ
-from . import chime, chord
+from . import chime, chord, hirax
 
 RETAINED_HOURS = Julian_year / hour  # one retained (Julian) year of kept data, 8766 h
 
@@ -49,6 +50,7 @@ TELESCOPES = {
         chime.SURVEY_Z_EDGES,
     ),
     "chord": Telescope("CHORD (nominal)", chord.CHORD, {"all": chord.CHORD["n(d)"]}),
+    "hirax": Telescope("HIRAX (nominal, 1024 dishes)", hirax.HIRAX, {"all": hirax.HIRAX["n(d)"]}),
 }
 DEFAULT_TELESCOPE = "chime"
 

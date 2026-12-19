@@ -4,23 +4,32 @@ These values are nominal. They are not the design of record of the CHORD
 collaboration, and no CHORD forecast of its own is reproduced here.
 
     layout    22 x 24 grid of 6 m dishes, 6.3 m apart east-west and 8.5 m
-              north-south, every grid point filled (the layout of the CHORD
-              HI-galaxy forecasts, arXiv:2607.24903); baselines shorter than
-              one dish diameter are dropped
+              north-south, every grid point filled (528 dishes); baselines
+              shorter than one dish diameter are dropped
     band      300 to 1500 MHz in 6144 channels (arXiv:2603.03520)
     T_sys     30 K at every frequency, an assumption
     sky       31,000 deg^2, the CHIME Overview's area, an assumption
+
+No published value. arXiv:2603.03520 gives 512 dishes on a 22 x 24 grid that
+is not fully populated; which points are empty is not given, so every point
+is filled here (528 dishes, 3% more). The 6.3 m and 8.5 m spacings are not
+found in a published source; the CHORD HI-galaxy forecasts (arXiv:2607.24903)
+were cited for them, but their abstract gives no layout.
 
 The survey settings shared by every telescope (the retained time, the 21 cm
 line, k_NL,0) are telescopes.SURVEY. CHORD has no survey bins here, so its
 channel table fits s_NL on each channel alone (--damping local).
 
-Baseline table. nd_CHORD.dat holds every pair at least one dish diameter long
-(baselines.grid_density) on bins of 300/850 m, from zero to two empty bins
-beyond the longest baseline. The baselines of exactly 102 m and 126 m lie on
-bin edges, and rounding puts them in the lower bin. The forecast starts the
-table at one dish diameter (radiofisher.prepare_bin), as RadioFisher does for
-dishes.
+Baseline table. nd_CHORD.dat spreads every pair at least one dish diameter
+long over the uv coverage of its two apertures, a disc of radius one diameter
+(baselines.aperture_density), on bins of 300/850 m from zero to two empty
+bins beyond the coverage of the longest baseline. Counted at their lengths
+alone (baselines.grid_density), the grid's baselines leave 302 of the 652
+bins between 6 and 236 m empty, the forecast gives the modes there no weight,
+and the limits move with the bin width; spread over the aperture, no bin
+inside the array is empty and the limits do not depend on the bin width
+(tests/test_telescopes.py). The forecast starts the table at one dish
+diameter (radiofisher.prepare_bin), as RadioFisher does for dishes.
 """
 
 import math
@@ -42,7 +51,7 @@ LAYOUT = {
     "column_spacing_m": COLUMN_SPACING_M,
     "min_baseline_m": DISH_DIAMETER_M,  # baselines shorter than a dish are dropped
 }
-BIN_WIDTH_M = 300 / 850  # above
+BIN_WIDTH_M = 300 / 850  # CHIME's bins (chime.py); the limits do not depend on it
 FILE = "nd_CHORD.dat"
 
 T_SYS_K = 30  # system temperature [K]
@@ -52,19 +61,26 @@ SKY_AREA_DEG2 = 31_000
 
 
 def table_file() -> Path:
-    """The baseline table (every pair at least one dish diameter long)."""
+    """The baseline table (every pair at least one dish diameter long, spread over the aperture)."""
     return Path(str(resources.files("rfisher.data").joinpath(FILE)))
 
 
-def bin_centers_m() -> np.ndarray:
-    """The centers (i + 1/2) BIN_WIDTH_M of the table's bins, to two empty bins beyond the longest baseline [m]."""
-    span = math.hypot((ROWS - 1) * ROW_SPACING_M, (COLUMNS - 1) * COLUMN_SPACING_M)
-    return (np.arange(math.ceil(span / BIN_WIDTH_M) + 2) + 0.5) * BIN_WIDTH_M
+def longest_baseline_m() -> float:
+    """The grid's diagonal [m]."""
+    return math.hypot((ROWS - 1) * ROW_SPACING_M, (COLUMNS - 1) * COLUMN_SPACING_M)
 
 
-def build(path=None) -> Path:
-    """Regenerate the baseline table from the layout (by default over the packaged file)."""
-    return baselines.build(table_file() if path is None else path, bin_centers_m(), LAYOUT)
+def bin_centers_m(width: float = BIN_WIDTH_M) -> np.ndarray:
+    """The centers (i + 1/2) width of the bins, to two empty bins beyond the longest baseline's coverage [m]."""
+    reach = longest_baseline_m() + DISH_DIAMETER_M
+    return (np.arange(math.ceil(reach / width) + 2) + 0.5) * width
+
+
+def build(path=None, width: float = BIN_WIDTH_M) -> Path:
+    """Regenerate the baseline table from the layout (by default over the packaged file), on bins of ``width``."""
+    return baselines.build_aperture(
+        table_file() if path is None else path, bin_centers_m(width), LAYOUT, DISH_DIAMETER_M
+    )
 
 
 # The telescope as the forecast reads it (radiofisher.prepare_bin); telescopes.SURVEY completes it
