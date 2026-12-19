@@ -7,6 +7,7 @@ authors:
     affiliation: "WVU Radio Astronomy Instrumentation Lab"
 version: "1.0.1"
 date-released: "2026-12-19"
+doi: "10.5281/zenodo.25407989"
 repository-code: "https://github.com/WVURAIL/RFIsher"
 license:
   - "MIT"
