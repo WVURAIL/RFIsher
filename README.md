@@ -72,9 +72,14 @@ import numpy as np
 import rfisher
 
 names = ["w0", "Om", "a"]  # your parameters, then the residual amplitude
-F = np.array([[40.0, -12.0, 3.0],
-              [-12.0, 90.0, -1.5],
-              [3.0, -1.5, 2.0]])  # your Fisher matrix, with the row and column of a
+# your Fisher matrix, with the row and column of a
+F = np.array(
+    [
+        [40.0, -12.0, 3.0],
+        [-12.0, 90.0, -1.5],
+        [3.0, -1.5, 2.0],
+    ]
+)
 
 result = rfisher.target_tolerance(F, names, {"w0": 1.0}, fitted=["w0", "Om"], residual="a")
 print(result["sigma"], result["a_tol"])  # clean error on w0; the a that shifts w0 by one error

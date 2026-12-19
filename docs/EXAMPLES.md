@@ -41,8 +41,10 @@ table = json.load(open(sys.argv[1]))
 for row in table["channels"]:
     norm = row["normalization"]
     x = math.sqrt(row["a_tol"] / norm["power_scale"])
-    print(f"channel {row['channel']}: sigma(D_V)/D_V = {row['sigma_dv']:.4f}, "
-          f"a_tol = {row['a_tol']:.3g} mK^2, residual up to {x:.2e} of Tsys ({x * norm['temperature_mK']:.3f} mK)")
+    print(
+        f"channel {row['channel']}: sigma(D_V)/D_V = {row['sigma_dv']:.4f}, "
+        f"a_tol = {row['a_tol']:.3g} mK^2, residual up to {x:.2e} of Tsys ({x * norm['temperature_mK']:.3f} mK)"
+    )
 ```
 
 | Telescope | Channel | sigma(D_V)/D_V | a_tol (mK^2) | x (of Tsys) | Residual (mK) |
