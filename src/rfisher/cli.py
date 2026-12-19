@@ -22,7 +22,7 @@ def main(argv=None):
         "--template", help="residual template: flat, an interferer's name or package.module:function (default: flat)"
     )
     t.add_argument("--target", help="also give the tolerance on dv, aperp, apar or fs8")
-    t.add_argument("--telescope", default="chime", help="telescope: chime or chord (default: chime)")
+    t.add_argument("--telescope", default="chime", help="telescope: chime, chord or hirax (default: chime)")
     t.add_argument("--backend", default="radiofisher", help="Fisher backend (default: radiofisher)")
     t.add_argument(
         "--damping",

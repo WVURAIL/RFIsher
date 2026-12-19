@@ -1,5 +1,6 @@
 """The telescope registry: experiment() is a copy of a telescope's plain description with the retained hours set."""
 
+import numpy as np
 import pytest
 from scipy.constants import Julian_year, hour, mega
 
@@ -129,3 +130,64 @@ def test_the_table_command_runs_chord_with_local_damping(tmp_path, capsys):
     assert t["provenance"]["baseline_density"]["name"] == "nd_CHORD.dat"
     (r,) = t["channels"]
     assert r["channel"] == 29 and r["sigma_dv"] > 0
+
+
+# The nominal HIRAX forecast of South African channel 34 (574 to 582 MHz) with s_NL fitted on the channel alone,
+# from the flat template on the packaged table; as CHORD_29, roundoff is left between builds.
+HIRAX_34 = {"sigma_dv": 0.008890142293245617, "a_tol": 6.37288911194751e-10}
+
+
+def test_hirax_is_one_entry_with_its_nominal_inputs():
+    from rfisher.telescopes import hirax
+
+    assert telescopes.TELESCOPES["hirax"].experiment is hirax.HIRAX
+    expt = telescopes.experiment(telescope="hirax")
+    assert expt["mode"] == "idish" and expt["Ndish"] == 32 * 32 and expt["Ddish"] == 6
+    assert [expt["Tsys_tot(z)"](z) for z in (0, 1, 2.5)] == [50e3] * 3
+    assert (expt["survey_numax"] - expt["survey_dnutot"], expt["survey_numax"]) == (400, 800)
+    assert expt["dnu"] == 400 / 1024 and expt["Sarea"] == pytest.approx(15_000 * (np.pi / 180) ** 2, rel=1e-15)
+    assert expt["ttot"] == telescopes.experiment()["ttot"] and expt["n(d)"] == str(hirax.table_file())
+    assert telescopes.describe("hirax") == "HIRAX (nominal, 1024 dishes), all baselines"
+    with pytest.raises(ValueError, match="'hirax' has no survey bins"):
+        telescopes.survey_z_edges("hirax")
+
+
+def test_the_hirax_table_rebuilds_and_holds_every_pair(tmp_path):
+    from rfisher.telescopes import hirax
+
+    d, n = np.loadtxt(hirax.table_file()).T
+    np.testing.assert_allclose(np.loadtxt(hirax.build(tmp_path / "nd.dat")), np.c_[d, n], rtol=1e-12, atol=0)
+    width = d[1] - d[0]
+    assert width == hirax.BIN_WIDTH_M
+    assert (n * 2 * np.pi * d * width).sum() == pytest.approx(1024 * 1023 / 2, rel=1e-12)
+    inside = (d > hirax.DISH_DIAMETER_M) & (d < hirax.longest_baseline_m())
+    assert (n[inside] > 0).all()  # no empty bin inside the array
+    assert not n[-2:].any()
+
+
+def _hirax_row(tmp_path, monkeypatch, width=None):
+    """The table row of HIRAX channel 34, on the packaged table or on one rebuilt on bins of ``width``."""
+    from rfisher import rfi
+    from rfisher.science.bao.table import row
+    from rfisher.telescopes import hirax
+
+    if width is not None:
+        path = str(hirax.build(tmp_path / f"nd_{width}.dat", width))
+        entry = telescopes.TELESCOPES["hirax"]
+        monkeypatch.setitem(
+            telescopes.TELESCOPES,
+            "hirax",
+            entry._replace(experiment={**hirax.HIRAX, "n(d)": path}, baselines={"all": path}),
+        )
+    (band,) = [b for b in rfi.bands("dvbt2_za") if b.channel == 34]
+    return row(band, telescope="hirax", damping="local")
+
+
+def test_the_nominal_hirax_forecast_is_stable_to_the_bin_width(tmp_path, monkeypatch):
+    """Spread over the aperture, the table gives the same forecast on bins twice as wide."""
+    packaged = _hirax_row(tmp_path, monkeypatch)
+    assert packaged["sigma_dv"] == pytest.approx(HIRAX_34["sigma_dv"], rel=1e-8, abs=0)
+    assert packaged["a_tol"] == pytest.approx(HIRAX_34["a_tol"], rel=1e-6, abs=0)
+    wider = _hirax_row(tmp_path, monkeypatch, width=2 * telescopes.hirax.BIN_WIDTH_M)
+    assert wider["sigma_dv"] == pytest.approx(packaged["sigma_dv"], rel=1e-3)
+    assert wider["a_tol"] == pytest.approx(packaged["a_tol"], rel=1e-2)

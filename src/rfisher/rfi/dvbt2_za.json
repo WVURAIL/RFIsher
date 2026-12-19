@@ -1,0 +1,9 @@
+{
+ "label": "DVB-T2 (ZA)",
+ "description": "DVB-T2 digital television in South Africa: 8 MHz UHF channels 21 to 48 (470 to 694 MHz)",
+ "source": "Bands: the ITU Region 1 UHF raster of the GE06 plan, channel N from 470 + 8 (N - 21) MHz (channel 21 centred at 474 MHz: Wikipedia, Television channel frequencies, DVB-T/T2 table), with television in 470 to 694 MHz as in ICASA's Radio Frequency Spectrum Assignment Plan for the Frequency Band 470 to 694 MHz (Government Gazette 43341, 2020-05-22); 694 to 862 MHz is assigned to mobile (IMT700 and IMT800, ICASA assignment plans for 703 to 788 MHz and 791 to 862 MHz, Government Gazette 47788, 2022). Standard: DVB-T2, chosen by the Department of Communications on 14 January 2011 (secondary: Wikipedia, DVB-T2 and Television in South Africa). Spectrum: OFDM, taken as a constant level across the whole 8 MHz channel; the occupied bandwidth of EN 302 755 for 8 MHz channels and the carrier mode South Africa uses are not confirmed from a read source, so no narrower top-hat is used",
+ "bands": "dvbt2_za.csv",
+ "spectrum": "level",
+ "coherent": true,
+ "model": "dvbt2-coherent-flat-channel-v1"
+}

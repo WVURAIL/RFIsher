@@ -109,7 +109,7 @@ their tolerances compare directly. A template that depends on the channel
 carries a `bind(cosmo, expt, k_range)` function, which `forecast.prepare`
 calls with the prepared channel. A template is passed in Python as `template=`
 or on the command line as `--template flat`, `--template dtv` or `--template
-package.module:function`; both shipped templates run on CHIME and on CHORD.
+package.module:function`; the shipped templates run on CHIME, CHORD and HIRAX.
 
 The D_V tolerance is always computed. With `--target`, each row also gives
 the tolerance on aperp, apar or fs8, and `target_tolerance` accepts any
@@ -145,10 +145,10 @@ projection B in the order of names.
 | `science/bao/radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
 | `science/bao/results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `science/bao/forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
-| `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD) and `baselines.py` (the baseline-density builder) |
+| `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD), `hirax.py` (the nominal HIRAX) and `baselines.py` (the baseline-density builder) |
 | `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
 | `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
-| `rfi/` | the interferers, one JSON file each (`dtv`) with its bands in a CSV file: the spectrum, its source and the bands |
+| `rfi/` | the interferers, one JSON file each (`dtv`, `dvbt2_za`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
@@ -159,8 +159,11 @@ projection B in the order of names.
   dict of the keys `telescopes/chime.py` and `telescopes/chord.py` list (mode `icyl` or `idish`, geometry,
   T_sys(z), band, area, channel width), its baseline tables by selection (`'n(d)'` files in meters, built
   with `telescopes.baselines.build`; the first selection is the default) and its survey bins, if it has
-  them. `--telescope` selects it. chime and chord are shipped; chord is a nominal CHORD
-  (a 22 x 24 grid of 6 m dishes), not a design of record. A telescope without
+  them. `--telescope` selects it. chime, chord and hirax are shipped; chord is a nominal CHORD
+  (a 22 x 24 grid of 6 m dishes) and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m
+  apart), not designs of record. A dish array's table can spread each baseline over the uv coverage of its
+  two apertures (`telescopes.baselines.build_aperture`), so that no bin inside the array is empty and the
+  forecast does not depend on the bin width; hirax's is built that way. A telescope without
   survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
 - A cosmology is one file, `cosmologies/NAME.json`, with its description, its source, its parameters and its
   P(k) table (a file in `data/` or an absolute path, built with `pk_cache.build_pk_cache`, which needs the
@@ -343,6 +346,17 @@ Each telescope is one entry in `telescopes.TELESCOPES` (`telescopes.EXPERIMENTS`
 and `SURVEY_Z_EDGES` are folded into it), with its own baseline selections;
 `--telescope chord` adds the nominal CHORD and the dish interferometer mode.
 Dish forecasts count no baseline shorter than one dish, as in RadioFisher.
+
+`--telescope hirax` adds a nominal HIRAX (`telescopes/hirax.py`: the planned
+1024 dishes of 6 m on a 32 x 32 grid 7 m apart, 400 to 800 MHz in 1024
+channels, a 50 K target system temperature and 15,000 deg^2, each with its
+source). Its baseline table spreads every pair over the uv coverage of its
+two apertures (`baselines.aperture_density`), so no bin inside the array is
+empty and the forecast is stable to the bin width. `--rfi dvbt2_za` adds
+South African DVB-T2 television, the 8 MHz UHF channels 21 to 48 (470 to
+694 MHz), all inside HIRAX's band:
+
+    rfisher table --out out/hirax --telescope hirax --rfi dvbt2_za --damping local
 
 The code is formatted with `ruff format` (ruff 0.17, pinned in the test extra;
 CI runs `ruff format --check`); aligned tables and inline data keep their

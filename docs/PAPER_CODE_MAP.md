@@ -5,7 +5,7 @@ The BAO modules (forecast, radiofisher, tolerance, results, damping, overview, t
 | Step | Implementation | Check |
 |---|---|---|
 | Fixed cosmology, instrument and exposure | cosmologies/; telescopes/ (chime.py, baselines.py) | Input checks; clean Overview reproduction |
-| Channels and the interferer's spectrum | rfi/ (dtv.json, dtv.csv); bands.py | Band list; sinc^2 of a level channel |
+| Channels and the interferer's spectrum | rfi/ (dtv.json, dtv.csv; dvbt2_za.json, dvbt2_za.csv for HIRAX); bands.py | Band list; sinc^2 of a level channel |
 | Flat unit additive residual in mK^2 | residual.unit_power | Noise independence and grid-invariant normalization |
 | Clean Fisher matrix and residual projection | radiofisher.py (the model); forecast.py (the quadrature) | Quadrature convergence; upstream reference |
 | Six-parameter solve and distance projection | tolerance.py; results.py | Known-answer covariance and bias tests |
