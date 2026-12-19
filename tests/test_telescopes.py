@@ -69,7 +69,9 @@ def test_the_chord_table_rebuilds_and_holds_every_pair(tmp_path):
     from rfisher.telescopes import chord
 
     d, n = np.loadtxt(chord.table_file()).T
-    np.testing.assert_allclose(np.loadtxt(chord.build(tmp_path / "nd.dat")), np.c_[d, n], rtol=1e-10, atol=0)  # NumPy 1 sums in another order
+    np.testing.assert_allclose(
+        np.loadtxt(chord.build(tmp_path / "nd.dat")), np.c_[d, n], rtol=1e-10, atol=0
+    )  # NumPy 1 sums in another order
     assert (n * 2 * np.pi * d * (d[1] - d[0])).sum() == pytest.approx(528 * 527 / 2, rel=1e-12)
     inside = (d > chord.DISH_DIAMETER_M) & (d < chord.longest_baseline_m())
     assert (n[inside] > 0).all()  # no empty bin inside the array
