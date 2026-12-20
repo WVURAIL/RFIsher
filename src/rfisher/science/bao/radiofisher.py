@@ -595,8 +595,8 @@ def dish_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.nda
     The exponent is RadioFisher's, the inverse power transfer of a Gaussian
     response whose field (voltage) pattern has FWHM theta_B, and of a channel
     whose field response has FWHM dnu, the convention of interferometer_response.
-    Bull et al. (2015), eq. 5, write B_perp^-2 with theta_B the FWHM of the
-    power pattern, which doubles the transverse exponent.
+    Bull et al. (2015), eq. 5, write B_perp^-2, the inverse power transfer for
+    a power pattern of FWHM theta_B, which doubles the transverse exponent.
     """
     q, y = np.broadcast_arrays(q, y)
     nu = expt["nu_line"] / (1 + cosmo["z"])
