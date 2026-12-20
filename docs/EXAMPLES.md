@@ -2,7 +2,7 @@
 
 Each run below forecasts a few channels and writes `channel_table.json` and `channel_table.csv`
 in its output folder. A channel takes one to two minutes on one worker. Channel 37 is the
-control channel, which has no TV signal. The numbers are what RFIsher 1.0.1 prints, and they agree
+control channel, which has no TV signal. The numbers are what RFIsher 1.0.2 prints, and they agree
 bit for bit with the shipped CHIME table and the CHORD and HIRAX tables of the RFIsher paper.
 
 ## CHIME: North American TV (ATSC, 6 MHz)
