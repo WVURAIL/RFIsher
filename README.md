@@ -25,7 +25,7 @@ power unchanged.
 
 ## Run
 
-RFIsher needs Python 3.12 or later. Install it from a clone with `pip install -e .`.
+RFIsher needs Python 3.12 or later. Install it from PyPI with `pip install rfisher`, or from a clone with `pip install -e .` to work on the code.
 
     rfisher table --out out/table --workers 4
     rfisher figures --table out/table/channel_table.json --out out/figures
