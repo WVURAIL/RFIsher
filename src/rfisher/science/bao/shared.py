@@ -167,8 +167,8 @@ def shared_tolerances(
         bins      per survey bin: z, mhz, the joint error sigma_joint, the counted channels that overlap it and
                   their number M_b
         channels  per channel: its bins, the power per unit power it puts in each survey bin, its response
-                  per mK^2 in every bin under both dampings, and for a counted channel the shared tolerance
-                  under both dampings ("shared", "own": tolerance_mK2, bin, per_bin_mK2)
+                  per mK^2 in every bin under both dampings, and for a counted channel inside a bin the shared
+                  tolerance under both dampings ("shared", "own": tolerance_mK2, bin, per_bin_mK2)
     """
     channels = _bands.channels() if channels is None else list(channels)
     weights = bin_target(target)
@@ -198,7 +198,7 @@ def shared_tolerances(
             "bin_power_per_unit_power": power[c.channel].tolist(),
             "response_per_mK2": {k: R[k].tolist() for k in DAMPINGS},
         }
-        if c.role == counted:
+        if c.role == counted and row["bins"]:
             row.update({k: share(R[k], power[c.channel], counts, zeta) for k in DAMPINGS})
         rows.append(row)
     return {
