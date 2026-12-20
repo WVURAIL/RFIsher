@@ -11,7 +11,8 @@ modifications. This file is the only AFL-3.0 code in RFIsher.
 
 One path of RadioFisher is kept: one redshift bin, the Kaiser redshift-space
 signal, the noise of a cylinder or dish interferometer, of dishes in single-dish
-(autocorrelation) mode or of both modes combined (MODES), and the BAO-shift dilations. One
+(autocorrelation) mode or of both modes combined (MODES), the optional residual of foreground
+subtraction (foreground_power, off unless ``expt['epsilon_fg']`` is set), and the BAO-shift dilations. One
 hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
@@ -21,10 +22,11 @@ module knows no telescope and imports nothing from RFIsher.
         signal_power                     HI signal power, C_S
         noise_power                      thermal noise power, C_N (system_temperature, interferometer_response,
                                          dish_response)
+        foreground_power                 residual foreground power, C_F, in C_tot when expt['epsilon_fg'] is set
         expt['P_res']                    extra row '_Pres' = dP / C_tot (enters only here)
     rfisher.science.bao.results.summarize_fisher     clean covariance and first-order bias
 
-The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
+The residual never enters C_tot = C_S + C_N (+ C_F), so the Fisher matrix and
 its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F
 is inverted.
@@ -62,6 +64,7 @@ __all__ = [
     "BRIGHTNESS_PREFACTOR_MK",
     "EXP_OVERFLOW_VAL",
     "FIDUCIAL_MODEL",
+    "FOREGROUNDS",
     "HI_BIAS_TABLE",
     "INF_NOISE",
     "LIGHT_SPEED_KM_S",
@@ -84,6 +87,7 @@ __all__ = [
     "dish_response",
     "fbao_derivative",
     "fisher_integrands",
+    "foreground_power",
     "growth_factor",
     "growth_index_rate",
     "growth_rate",
@@ -106,6 +110,7 @@ __all__ = [
     "simpson_grids",
     "spline_pk_nobao",
     "system_temperature",
+    "total_power",
     "wavelength_m",
 ]
 
@@ -672,6 +677,51 @@ def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarr
     return noise
 
 
+# The foreground components of RadioFisher's residual foreground power (its cosmo['foregrounds']), the four of
+# Bull et al. (2015), Table 1, from Santos, Cooray & Knox (2005), ApJ 625, 575: extragalactic point sources,
+# extragalactic free-free, Galactic synchrotron and Galactic free-free. A is the amplitude [mK^2] at the angular
+# scale l_p and the frequency nu_p [MHz], nx the angular index, and mx the frequency index of (nu / nu_p)^mx, the
+# negative of the paper's m_X in (nu_p / nu)^m_X.
+FOREGROUNDS = {
+    "A": (57.0, 0.014, 700.0, 0.088),
+    "nx": (1.1, 1.0, 2.4, 3.0),
+    "mx": (-2.07, -2.10, -2.80, -2.15),
+    "l_p": 1000.0,
+    "nu_p": 130.0,
+}
+
+
+def foreground_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
+    """Residual foreground power C_F [mK^2]: what foreground subtraction leaves, as a sum of smooth spectra.
+
+        C_F(q) = epsilon_FG^2 sum_X A_X (l_p / (2 pi q))^nx_X (nu / nu_p)^mx_X
+
+    (Bull et al. 2015, eq. 7), with epsilon_FG = ``expt['epsilon_fg']`` (1 is no subtraction) and the components
+    ``cosmo['foregrounds']``, FOREGROUNDS if not given. nu is the bin center's frequency. It is smooth across
+    frequency, so it does not depend on y, and it adds to the noise in C_tot (total_power); at q = 0 each
+    component is INF_NOISE, as in RadioFisher. This models the sky foregrounds that subtraction leaves behind,
+    not the interference residual of ``expt['P_res']``, which is separate.
+    """
+    foregrounds = cosmo.get("foregrounds", FOREGROUNDS)
+    q, y = np.broadcast_arrays(q, y)
+    nu = expt["nu_line"] / (1 + cosmo["z"])
+    q_safe = np.where(q == 0, 1e-100, q)  # RadioFisher's stand-in, masked below
+    power = 0
+    for amplitude, nx, mx in zip(foregrounds["A"], foregrounds["nx"], foregrounds["mx"], strict=True):
+        component = amplitude * (foregrounds["l_p"] / (2 * np.pi * q_safe)) ** nx * (nu / foregrounds["nu_p"]) ** mx
+        power = power + np.where(q == 0, INF_NOISE, component)
+    return expt["epsilon_fg"] ** 2 * power
+
+
+def total_power(q: ArrayLike, y: ArrayLike, cs: np.ndarray, cn: np.ndarray, cosmo: dict, expt: dict) -> np.ndarray:
+    """C_tot = C_S + C_N, plus the residual foreground power C_F (foreground_power) when ``expt['epsilon_fg']`` is
+    set, from the signal and noise powers ``cs`` and ``cn`` at (q, y)."""
+    ctot = cs + cn
+    if "epsilon_fg" in expt:
+        ctot = ctot + foreground_power(q, y, cosmo, expt)
+    return ctot
+
+
 def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
     """HI signal power C_S in redshift space (Kaiser) [mK^2].
 
@@ -708,7 +758,8 @@ def fisher_integrands(
 ) -> tuple[list[np.ndarray], list[str]]:
     """Return the Fisher integrands, one row per parameter, on the (k, mu) grid.
 
-    Each row is d ln C_S / d theta * C_S / C_tot. The parameters are, in
+    Each row is d ln C_S / d theta * C_S / C_tot, with C_tot = C_S + C_N
+    (+ C_F, total_power). The parameters are, in
     order, A, s_NL, aperp, apar, fs8, bs8 and, when expt['P_res'] is set,
     _Pres. A callable expt['P_res'](k, mu, cn, cs) receives |mu|, so only
     residuals even in mu are supported. Only the BAO-shift dilation terms are
@@ -742,7 +793,7 @@ def fisher_integrands(
     bias = cosmo["bHI"]
     cs = signal_power(q, y, cosmo, expt)
     cn = noise_power(q, y, cosmo, expt)
-    ctot = cs + cn
+    ctot = total_power(q, y, cs, cn, cosmo, expt)
     fraction = cs / ctot
     amplitude = cosmo["fbao"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
     bao = cosmo["A"] * cosmo["dfbao_dk"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
@@ -838,6 +889,7 @@ POSITIVE_INPUTS = (
     "npol",
     "effic",
     "k_nl0",
+    "epsilon_fg",
 )
 
 
