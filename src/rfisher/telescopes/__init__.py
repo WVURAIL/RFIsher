@@ -39,8 +39,9 @@ A telescope file is JSON:
                       Sarea           the survey area [rad^2], deg^2 times (pi / 180)^2
                     and optionally effic (aperture efficiency, 0.7 if not given), npol (polarizations,
                     2), kfg_fac (foreground-cut factor, 1), k_nl0 (the nonlinear scale at z = 0
-                    [Mpc^-1], SURVEY's 0.14) and retained_hours (the retained time [h], SURVEY's
-                    Julian year, 8766 h)
+                    [Mpc^-1], SURVEY's 0.14), retained_hours (the retained time [h], SURVEY's
+                    Julian year, 8766 h) and epsilon_fg (the amplitude of the residual of foreground
+                    subtraction, radiofisher.foreground_power; without it there is none)
     baselines       baseline selection -> its n(d) table in meters (baselines.py), a path relative to the
                     telescope file or absolute; the first selection is the default. Every mode but
                     "dish" needs it, and "dish" refuses it: dishes in single-dish mode have no baselines
@@ -106,7 +107,7 @@ OPTIONAL_FILE_KEYS = {"source", "survey_z_edges"}
 EXPERIMENT_KEYS = {"mode", "Ndish", "Nbeam", "Ddish", "Tsys_K", "survey_numax", "survey_dnutot", "dnu", "Sarea"}
 CYLINDER_KEYS = {"Ncyl", "cyl_area"}  # required for mode "icyl", refused for "idish"
 OWN_SURVEY_KEYS = {"k_nl0", "retained_hours"}  # survey settings a telescope may set for itself
-OPTIONAL_EXPERIMENT_KEYS = {"effic", "npol", "kfg_fac"} | OWN_SURVEY_KEYS
+OPTIONAL_EXPERIMENT_KEYS = {"effic", "npol", "kfg_fac", "epsilon_fg"} | OWN_SURVEY_KEYS
 
 
 def _number(value) -> bool:

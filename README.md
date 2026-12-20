@@ -142,6 +142,19 @@ The observing modes are RadioFisher's (Bull et al. 2015, Section 2.2), with its 
 (`dish_response` at fe25f96) to 5e-14, and that of `combined` the inverse-noise sum of RadioFisher's two modes
 (`tests/test_single_dish.py`); RadioFisher itself leaves the combined mode unimplemented.
 
+The residual of foreground subtraction is RadioFisher's optional foreground term (Bull et al. 2015, Section 2.3
+and Table 1): what the subtraction of the sky's smooth foregrounds leaves, a sum of smooth spectra added to the noise,
+
+    C_F(q) = epsilon_fg^2 sum_X A_X (l_p / (2 pi q))^n_X (nu_p / nu)^m_X,
+
+over extragalactic point sources and free-free and Galactic synchrotron and free-free (`radiofisher.FOREGROUNDS`,
+from Santos et al. 2005; in Python another set in `cosmo["foregrounds"]`). It is off unless the experiment sets
+`epsilon_fg`, the fraction of the foreground amplitude left (1 is no subtraction; Bull et al. suggest that
+epsilon_fg below about 1e-5 is needed). As in RadioFisher, epsilon_fg is a setting of the survey, beside `k_nl0`,
+and the components are the sky's. This term is not RFIsher's interference residual: the interferer's power enters
+only the first-order bias (`expt["P_res"]`), while C_F is a covariance that widens the clean errors. Its value
+matches RadioFisher's `Cfg` at fe25f96 (`tests/test_foreground.py`).
+
 `baselines` gives each baseline selection's n(d) table in meters (`telescopes/baselines.py` describes the format),
 a path relative to the file or absolute; the first is the default. `telescopes.baselines.build_aperture` makes the
 table of a grid of dishes from its layout, each baseline spread over the uv coverage of its two apertures, so that
@@ -530,8 +543,7 @@ The rest of the RadioFisher lineage is elsewhere:
 - The original RadioFisher, about 33,000 lines of Python: the other
   experiments, galaxy surveys and CMB priors, the full parameter set, curved
   and w0-wa backgrounds, the switches for the RSD, volume and other dilation
-  derivatives (`use`), the foreground residual `epsilon_fg`, and the plotting
-  scripts.
+  derivatives (`use`), and the plotting scripts.
   `philbull/RadioFisher`, last commit fe25f96 (2020-11-24).
 - The published CHIME Overview pipeline: the CHIME configuration, the baseline
   scripts and the forecast and plotting scripts (`chime2021/`).
@@ -603,6 +615,12 @@ autocorrelations, the inverse noise powers added), in a telescope file (validate
 `telescopes.write`) or in Python; `radiofisher.dish_response` is RadioFisher's single-dish beam. The noise matches
 RadioFisher's at fe25f96 (`tests/data/single_dish_fe25f96.json`, made by `tools/single_dish_reference.py`). An
 example single-dish file in `docs/examples`. The `icyl` and `idish` numbers do not change.
+
+Also unreleased: RadioFisher's residual of foreground subtraction, `radiofisher.foreground_power`, a covariance
+added to the noise when a telescope's experiment sets `epsilon_fg` (in a telescope file or in Python), with the
+foreground components of Bull et al. (2015), Table 1 (`radiofisher.FOREGROUNDS`). It matches RadioFisher's `Cfg`
+at fe25f96 (`tests/data/foreground_fe25f96.json`, made by `tools/foreground_reference.py`). Off by default, so
+every number stays the same.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).

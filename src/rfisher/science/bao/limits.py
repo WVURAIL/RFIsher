@@ -105,7 +105,7 @@ def finite_model(
                         k[keep],
                         mu[keep],
                         w[keep] * p["Vfac"],
-                        (cs / (cs + cn))[keep],
+                        (cs / rf.total_power(q, y, cs, cn, c, e))[keep],
                         np.asarray(ds[names.index("_Pres")])[keep],
                         np.stack([ds[names.index(n)][keep] for n in PARAMETERS], axis=1),
                     )
