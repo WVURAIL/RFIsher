@@ -24,8 +24,12 @@ overlap(c, b) M_c / M_b in bin b. With one s_NL per bin ("own" damping) the
 joint fit falls apart into the bins alone; that response is recorded beside
 the shared one as a check.
 
-Counted channels are the bands of role "dtv"; another role (the control,
+Counted channels are the bands of role "dtv" (``counted`` names another
+role, such as an interferer file's name); another role (the control,
 channel 37) gets its responses but no count and no shared tolerance.
+
+``telescope`` and ``cosmology`` take a name, a file or an object, as
+table.build_table does; a telescope without survey bins needs ``edges``.
 """
 
 import itertools
@@ -124,11 +128,24 @@ def share(response, bin_power, counts, zeta: float = 1.0) -> dict:
     return {"tolerance_mK2": values[i], "bin": own[i], "per_bin_mK2": dict(zip(map(str, own), values, strict=True))}
 
 
-def shared_tolerances(channels=None, *, zeta: float = 1.0, edges=None, workers: int | None = None, **options) -> dict:
+def shared_tolerances(
+    channels=None,
+    *,
+    zeta: float = 1.0,
+    edges=None,
+    workers: int | None = None,
+    counted: str = COUNTED,
+    telescope=None,
+    cosmology=None,
+    **options,
+) -> dict:
     """The shared tolerance of every counted channel (by default the DTV channels 14 to 36, with the control 37).
 
-    edges are the survey's redshift edges (default: the default telescope's survey bins). ``options`` (cosmo,
-    expt) go to forecast.prepare for the bins and the channels. Returns
+    edges are the survey's redshift edges (default: the telescope's survey bins). counted is the role of the
+    channels that share a bin's tolerance. telescope (a name, a telescope file or a telescopes.Telescope) and
+    cosmology (a name, a cosmology file or a cosmologies.Cosmology) set the forecast's expt and cosmo, as
+    forecast.prepare_named; ``options`` (cosmo, expt) go to forecast.prepare for the bins and the channels in
+    their place. Returns
 
         zeta
         bins      per survey bin: z, mhz, the joint error sigma_joint, the counted channels that overlap it and
@@ -138,7 +155,11 @@ def shared_tolerances(channels=None, *, zeta: float = 1.0, edges=None, workers: 
                   under both dampings ("shared", "own": tolerance_mK2, bin, per_bin_mK2)
     """
     channels = _bands.channels() if channels is None else list(channels)
-    edges = telescopes.survey_z_edges() if edges is None else edges
+    if not any(c.role == counted for c in channels):
+        raise ValueError(f"no channel has the counted role {counted!r}; give counted= the role of the channels")
+    options = forecast.chosen(dict(options, telescope=telescope, cosmology=cosmology))
+    if edges is None:
+        edges = telescopes.survey_z_edges(telescopes.DEFAULT_TELESCOPE if telescope is None else telescope)
     survey = survey_bands(edges)
     bins = _map(partial(bin_forecast, **options), survey, workers)
     sigma, shared_response, _ = joint_response(bins, shared=True)
@@ -148,7 +169,7 @@ def shared_tolerances(channels=None, *, zeta: float = 1.0, edges=None, workers: 
         c.channel: np.array([overlap(c, b) * m / b["mode_volume"] for b in bins])
         for c, m in zip(channels, volumes, strict=True)
     }
-    holders = [[c.channel for c in channels if c.role == COUNTED and overlap(c, b) > 0] for b in bins]
+    holders = [[c.channel for c in channels if c.role == counted and overlap(c, b) > 0] for b in bins]
     counts = [len(h) for h in holders]
     rows = []
     for c in channels:
@@ -160,7 +181,7 @@ def shared_tolerances(channels=None, *, zeta: float = 1.0, edges=None, workers: 
             "bin_power_per_unit_power": power[c.channel].tolist(),
             "response_per_mK2": {k: R[k].tolist() for k in DAMPINGS},
         }
-        if c.role == COUNTED:
+        if c.role == counted:
             row.update({k: share(R[k], power[c.channel], counts, zeta) for k in DAMPINGS})
         rows.append(row)
     return {

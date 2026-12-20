@@ -37,9 +37,9 @@ from importlib import resources
 from pathlib import Path
 
 import numpy as np
-from scipy.constants import kilo
 
 from . import baselines
+from .temperature import SystemTemperature
 
 ROWS, ROW_SPACING_M = 22, 6.3  # east-west
 COLUMNS, COLUMN_SPACING_M = 24, 8.5  # north-south
@@ -89,7 +89,7 @@ CHORD = {
     "Ndish": ROWS * COLUMNS,  # dishes, every grid point filled
     "Nbeam": 1,
     "Ddish": DISH_DIAMETER_M,  # dish diameter [m]
-    "Tsys_tot(z)": lambda z: T_SYS_K * kilo,  # total system temperature [mK]
+    "Tsys_tot(z)": SystemTemperature(T_SYS_K),  # total system temperature, a function of z [mK]
     "survey_dnutot": BAND_HIGH_MHZ - BAND_LOW_MHZ,  # bandwidth of the whole survey [MHz]
     "survey_numax": BAND_HIGH_MHZ,  # top of the survey band [MHz]
     "dnu": (BAND_HIGH_MHZ - BAND_LOW_MHZ) / CHANNELS,  # channel width [MHz]

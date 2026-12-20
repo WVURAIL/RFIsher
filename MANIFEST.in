@@ -1,3 +1,5 @@
 # The source distribution carries the whole test suite, with its shared fixture.
 include tests/*.py
 include tests/data/*.json
+# The example files of one's own telescope, cosmology and interferer, which the tests read.
+include docs/examples/*.json docs/examples/*.csv docs/examples/*.dat
