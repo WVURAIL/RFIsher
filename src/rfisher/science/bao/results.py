@@ -6,8 +6,14 @@ plain functions and plain data, with no framework:
     backend(band, template, telescope) -> BackendResult
         band       an rfisher.bands.Band, the channel's frequency range
         template   the interferer: f(k, mu, cn, cs) -> residual power at each mode (rfisher.residual)
-        telescope  a name in rfisher.telescopes.TELESCOPES; telescopes.experiment() gives its plain
+        telescope  a name in rfisher.telescopes.TELESCOPES or an rfisher.telescopes.Telescope (a
+                   telescope file, read); telescopes.experiment(telescope=telescope) gives its plain
                    description (a dict)
+
+A table in another cosmology than the default also passes cosmology=, a name in
+rfisher.cosmologies.COSMOLOGIES or an rfisher.cosmologies.Cosmology (a cosmology file, read);
+cosmologies.cosmology(cosmology) gives the fiducial. A backend that takes no cosmology keyword
+forecasts in its own cosmology only, and the table refuses another for it.
 
 A backend is a module-level function (importable by name, so worker
 processes started by spawn or forkserver can load it). It returns a dict
@@ -48,8 +54,8 @@ class BackendResult(TypedDict):
 
 
 # backend(band, template, telescope): band is an rfisher.bands.Band, template a residual template
-# (rfisher.residual.Template) and telescope a name in rfisher.telescopes.TELESCOPES
-type Backend = Callable[[Any, Callable[..., np.ndarray], str], BackendResult]
+# (rfisher.residual.Template) and telescope a name in rfisher.telescopes.TELESCOPES or an rfisher.telescopes.Telescope
+type Backend = Callable[[Any, Callable[..., np.ndarray], Any], BackendResult]
 
 
 def _names(values: Iterable[str], label: str) -> tuple[str, ...]:

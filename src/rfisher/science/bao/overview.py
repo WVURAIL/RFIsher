@@ -22,8 +22,8 @@ is set up and integrated as a channel of the table is, with the segmented
 quadrature at the same orders. What is the Overview's own is here: its bins
 (the telescope's survey bins, telescopes.survey_z_edges), which parameters
 vary per bin and which are shared, and the combination into
-sigma(D_V)/D_V. Another telescope with survey bins, or another cosmology,
-is a different name.
+sigma(D_V)/D_V. Another telescope with survey bins and an "all" baseline
+selection, or another cosmology, is a different name or file.
 """
 
 import itertools
@@ -32,7 +32,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from ... import telescopes
+from ... import cosmologies, telescopes
 from ...bands import RedshiftBin, channels
 from . import forecast as rfisher_forecast
 from .results import summarize_fisher
@@ -113,7 +113,7 @@ def forecast(
     if any(other != names for _, other in results):
         raise ValueError("the bins' matrices name different parameters")
     out = combine([F for F, _ in results], names)
-    out["cosmology"] = cosmology
+    out["cosmology"] = cosmologies.label(cosmology)
     out["bins"] = [
         {"z_min": b.z_min, "z_max": b.z_max, "z_center": b.z_center, "nu_low_mhz": b.low_mhz, "nu_high_mhz": b.high_mhz}
         for b in (RedshiftBin(lo, hi) for lo, hi in bins)
@@ -130,7 +130,7 @@ def reference(
     for row, b in zip(dtv["bins"], bands, strict=True):
         row["channel"] = b.channel
     return {
-        "cosmology": cosmology,
+        "cosmology": cosmologies.label(cosmology),
         "overview_bins": forecast(overview_bins(telescope), workers, cosmology, telescope),
         "channels": dtv,
         "method": __doc__.split("\n\n")[1].replace("\n", " "),

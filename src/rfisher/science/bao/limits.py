@@ -75,10 +75,10 @@ def finite_model(
     """The finite model of one band on the segmented quadrature at ``orders`` (radial, angular).
 
     The modes are those of the forecast (forecast.quadrature_segments) where the noise is finite. ``options``
-    (cosmo, expt) go to forecast.prepare. damping_information is the Gaussian prior on s_NL (Mpc^-4), the
-    damping_prior_information of the band's table row.
+    (cosmo, expt) go to forecast.prepare, or telescope and cosmology (forecast.chosen) set them. damping_information
+    is the Gaussian prior on s_NL (Mpc^-4), the damping_prior_information of the band's table row.
     """
-    p = forecast.prepare(band, template=template, **options)
+    p = forecast.prepare(band, template=template, **forecast.chosen(options))
     c, e = p["cosmo"], p["expt"]
     blocks = []
     for k, mu, w in forecast.quadrature_segments(p, *orders):
@@ -225,7 +225,8 @@ def search_limit(
     """The searched power limit of one band (the module text gives the search).
 
     a_tol, sigma_dv and damping_information are those of the band's table row; ``options`` (cosmo, expt,
-    template) go to forecast.prepare. Returns:
+    template) go to forecast.prepare. telescope and cosmology (a name, a file or an object, as
+    forecast.prepare_named takes them) set expt and cosmo: give the table's own. Returns:
 
         power_limit_mK2        the searched limit: fraction * reference_tolerance
         fraction               its fraction of the reference tolerance zeta a_tol (1 when the search reaches it)
@@ -243,6 +244,7 @@ def search_limit(
         seconds
     """
     start = time.monotonic()
+    options = forecast.chosen(options)
     reference = zeta * a_tol
     model = finite_model(band, COARSE, damping_information=damping_information, **options)
     scan = []
@@ -334,7 +336,8 @@ def _band(row: dict) -> Band:
 
 def channel_limit(channel: int, table=None, *, zeta: float = 1.0, **options) -> dict:
     """search_limit for a channel of a table (by default the shipped table), with the row's a_tol, sigma_dv and
-    damping prior."""
+    damping prior. ``options`` are search_limit's: a table of another telescope or cosmology takes them again as
+    telescope= and cosmology=."""
     row = _row(channel, table)
     return search_limit(
         _band(row),
@@ -367,6 +370,7 @@ def fit_ladder(
     magnitude of the shift over the refits, "bias_at_limit_over_sigma", and the change between the last two
     fits, "order_change_over_sigma".
     """
+    options = forecast.chosen(options)
     reference = zeta * a_tol
     fraction = power / reference
     model = finite_model(band, COARSE, damping_information=damping_information, **options)

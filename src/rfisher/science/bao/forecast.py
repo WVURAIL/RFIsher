@@ -29,7 +29,9 @@ then puts a segment boundary there; without one, a feature narrower than
 the node spacing can fall between every node and get no weight at all.
 """
 
+import inspect
 import itertools
+import os
 from collections.abc import Callable, Iterable, Iterator
 
 import numpy as np
@@ -264,20 +266,43 @@ def channel_fisher(band: Band | RedshiftBin, **kwargs):
 def prepare_named(
     band: Band | RedshiftBin,
     *,
-    telescope: str = telescopes.DEFAULT_TELESCOPE,
-    cosmology: str = cosmologies.DEFAULT_COSMOLOGY,
+    telescope: str | os.PathLike | telescopes.Telescope = telescopes.DEFAULT_TELESCOPE,
+    cosmology: str | os.PathLike | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
     baselines: str | None = None,
     template=residual.unit_power,
 ) -> dict:
-    """Prepare one band with the three choices made by name: the telescope (and its baselines) from the registry
-    (telescopes.TELESCOPES), the cosmology (cosmologies.COSMOLOGIES) and the interferer, a residual template or None
-    for the clean forecast."""
+    """Prepare one band with three choices: the telescope (and its baselines), the cosmology and the interferer, a
+    residual template or None for the clean forecast.
+
+    The telescope is a name in telescopes.TELESCOPES, the path of a telescope file or a telescopes.Telescope; the
+    cosmology a name in cosmologies.COSMOLOGIES, the path of a cosmology file or a cosmologies.Cosmology.
+    """
     return prepare(
         band,
         cosmo=cosmologies.cosmology(cosmology),
         expt=telescopes.experiment(baselines=baselines, telescope=telescope),
         template=template,
     )
+
+
+def chosen(options: dict) -> dict:
+    """forecast.prepare's keywords from a study's options: ``telescope`` (with ``baselines``) becomes expt and
+    ``cosmology`` becomes cosmo, as prepare_named takes them; None is the default, and the other options are kept.
+
+    A telescope and an expt, or a cosmology and a cosmo, are refused together.
+    """
+    options = dict(options)
+    telescope, baselines, cosmology = (options.pop(key, None) for key in ("telescope", "baselines", "cosmology"))
+    if telescope is not None or baselines is not None:
+        if "expt" in options:
+            raise ValueError("give a telescope or an expt, not both")
+        telescope = telescopes.DEFAULT_TELESCOPE if telescope is None else telescope
+        options["expt"] = telescopes.experiment(baselines=baselines, telescope=telescope)
+    if cosmology is not None:
+        if "cosmo" in options:
+            raise ValueError("give a cosmology or a cosmo, not both")
+        options["cosmo"] = cosmologies.cosmology(cosmology)
+    return options
 
 
 def band_fisher(
@@ -292,7 +317,9 @@ def band_fisher(
     return F, names, p
 
 
-def declaration(template=residual.unit_power, telescope: str = telescopes.DEFAULT_TELESCOPE) -> dict:
+def declaration(
+    template=residual.unit_power, telescope: str | os.PathLike | telescopes.Telescope = telescopes.DEFAULT_TELESCOPE
+) -> dict:
     """What a row of the RadioFisher backend is: its model, amplitude units, support and quadrature."""
     expt = telescopes.experiment(telescope=telescope)
     high = float(expt["survey_numax"])
@@ -312,13 +339,16 @@ def declaration(template=residual.unit_power, telescope: str = telescopes.DEFAUL
 
 
 def radiofisher(
-    band: Band, template=residual.unit_power, telescope: str = telescopes.DEFAULT_TELESCOPE
+    band: Band,
+    template=residual.unit_power,
+    telescope: str | telescopes.Telescope = telescopes.DEFAULT_TELESCOPE,
+    cosmology: str | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
 ) -> BackendResult:
     """The RadioFisher backend: F, its names and the bin details a table row records (results.BackendResult).
 
     Another backend is a module-level function with the same signature and return (results.py).
     """
-    F, names, p = band_fisher(band, telescope=telescope, template=template)
+    F, names, p = band_fisher(band, telescope=telescope, cosmology=cosmology, template=template)
     return {
         "F": F,
         "names": names,
@@ -332,3 +362,32 @@ def radiofisher(
 
 BACKENDS: dict[str, Backend] = {"radiofisher": radiofisher}
 DEFAULT_BACKEND = "radiofisher"
+
+
+def is_default_cosmology(cosmology) -> bool:
+    """Whether ``cosmology`` is the default's name, which a backend is not passed (results.py)."""
+    return isinstance(cosmology, str) and cosmology == cosmologies.DEFAULT_COSMOLOGY
+
+
+def call(backend, band, template, telescope, cosmology=cosmologies.DEFAULT_COSMOLOGY) -> BackendResult:
+    """The result of a backend (a name in BACKENDS or a function) for one band; a cosmology other than the default
+    goes to it as cosmology= (results.py)."""
+    fisher = BACKENDS[backend] if isinstance(backend, str) else backend
+    if is_default_cosmology(cosmology):
+        return fisher(band, template, telescope)
+    return fisher(band, template, telescope, cosmology=cosmology)
+
+
+def check_backend_cosmology(backend, cosmology) -> None:
+    """Refuse a cosmology other than the default for a backend that takes no cosmology keyword."""
+    if is_default_cosmology(cosmology):
+        return
+    fisher = BACKENDS.get(backend) if isinstance(backend, str) else backend
+    try:
+        inspect.signature(fisher).bind(None, None, None, cosmology=None)
+    except TypeError:
+        raise ValueError(
+            "the backend takes no cosmology keyword, so it forecasts in its own cosmology only (results.py)"
+        ) from None
+    except ValueError:  # a callable without a signature: it is left to the call
+        pass

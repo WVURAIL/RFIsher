@@ -16,7 +16,7 @@ Overview forecast does.
 
     rfisher table --out out/chord --telescope chord --channels 29,37 --damping local --workers 2
 
-CHORD's configuration is nominal: `src/rfisher/telescopes/chord.py` lists its sources and
+CHORD's configuration is nominal: the module `rfisher.telescopes.chord` lists its sources and
 assumptions. CHORD and HIRAX have no survey bins here, so they fit s_NL on each channel alone
 (`--damping local`).
 
@@ -59,8 +59,40 @@ These are first-order tolerances. The power limit of a channel also takes the fi
 search (`rfisher.science.bao.limits.channel_limit`) and the tolerance shared by the channels of a
 redshift bin (`rfisher.science.bao.shared.shared_tolerances`); see the README.
 
-## Other telescopes and interferers
+## Your own telescope, cosmology or interferer
 
-A telescope is a dict in `src/rfisher/telescopes/`, and an interferer is a channel plan in
-`src/rfisher/rfi/`; the README's "Adding a telescope, a cosmology or an interferer" says what each
-needs. For a forecast from another Fisher code, see "Your own forecast" in the README.
+`docs/examples` holds one file of each kind: `telescope.json` (an 8 x 8 grid of 6 m dishes, with its baseline
+table `nd_telescope.dat`), `cosmology.json` (Planck 2018, the shipped planck2018 as a file) and `interferer.json`
+(three 8 MHz channels from 600 to 624 MHz, with its bands in `interferer.csv`). Copy the folder, put the P(k) table
+the cosmology names beside it, and give the files in place of shipped names:
+
+    cp -r docs/examples my
+    python -c "import shutil; from rfisher import cosmologies; shutil.copy(cosmologies.pk_table_path('planck2018'), 'my')"
+    rfisher table --out out/mine --telescope my/telescope.json --cosmology my/cosmology.json \
+        --rfi my/interferer.json --template my/interferer.json --channels 1,2 --damping local --workers 2
+
+The table records each file by its name and SHA-256. The README's "Your own telescope, cosmology or interferer"
+gives the keys of each file; nothing inside the installed package is edited.
+
+The baseline table is made from the layout. Each pair of dishes at least one diameter apart is spread over the uv
+coverage of its two apertures, on bins of 0.5 m from zero to two empty bins past the longest baseline's coverage:
+
+```python
+import numpy as np
+from rfisher.telescopes import baselines
+
+layout = {"rows": 8, "columns": 8, "row_spacing_m": 7.0, "column_spacing_m": 7.0, "min_baseline_m": 6.0}
+d = (np.arange(153) + 0.5) * 0.5  # the longest baseline, 69.3 m, covers to 75.3 m
+baselines.build_aperture("my/nd_telescope.dat", d, layout, dish_diameter_m=6.0)
+```
+
+To start from a shipped telescope, write it out as a file, with its baseline table beside it, and edit the file:
+
+```python
+from rfisher import telescopes
+
+telescopes.write("hirax", "my/hirax.json")
+```
+
+A P(k) table for another cosmology is made with `rfisher.pk_cache.build_pk_cache`, which needs the optional camb
+(`pip install "rfisher[pk]"`). For a forecast from another Fisher code, see "Your own forecast" in the README.

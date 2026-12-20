@@ -23,6 +23,11 @@ Quadrature weights supply the integration measure. Do not divide by the
 number of numerical grid points. Refining that grid must leave the residual
 power unchanged.
 
+Two routes take your own inputs and leave the installed package as it is: a Fisher matrix of your own gives a
+tolerance in one call ([Your own forecast](#your-own-forecast)), and a telescope, cosmology or interferer of your
+own, each a JSON file, runs the whole method: the table, the searched limit and the shared tolerance
+([Your own telescope, cosmology or interferer](#your-own-telescope-cosmology-or-interferer)).
+
 ## Run
 
 RFIsher needs Python 3.12 or later. Install it from PyPI with `pip install rfisher`, or from a clone with `pip install -e .` to work on the code.
@@ -92,10 +97,96 @@ Parameters left out of `fitted` are held fixed. A forecast that already gives th
 projection B separately passes it as `bias_projection=B`, in the order of `names`, and leaves
 `a` out of F. Worked runs on CHIME, CHORD and HIRAX are in [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md).
 
+## Your own telescope, cosmology or interferer
+
+Each is a JSON file of your own, kept anywhere. `--telescope`, `--cosmology` and `--rfi` take its path in place of
+a shipped name (chime, chord, hirax; cmbspa2026, planck2018; dtv, dvbt2_za), and so do `telescope=`, `cosmology=`
+and `rfi=` in Python. A telescope file, `docs/examples/telescope.json`:
+
+<!-- example: telescope-file -->
+```json
+{
+ "description": "Example array: 8 x 8 grid of 6 m dishes, 7 m apart",
+ "source": "An illustration of the file format, not a real telescope; docs/EXAMPLES.md builds its baseline table",
+ "experiment": {
+  "mode": "idish",
+  "Ndish": 64,
+  "Nbeam": 1,
+  "Ddish": 6.0,
+  "Tsys_K": 50,
+  "survey_numax": 800.0,
+  "survey_dnutot": 400.0,
+  "dnu": 0.390625,
+  "Sarea": 4.5693
+ },
+ "baselines": {
+  "all": "nd_telescope.dat"
+ }
+}
+```
+
+    rfisher table --out out/mine --telescope my/telescope.json --rfi my/interferer.json --damping local
+
+`experiment` holds the keys the forecast reads (`radiofisher.prepare_bin`), in its units: `mode`, `idish` for
+dishes or `icyl` for cylinders (which also give `Ncyl` and the illuminated area of one, `cyl_area` [m^2]); `Ndish`,
+the receivers (dishes, or the feeds of all cylinders); `Nbeam`, beams per receiver; `Ddish`, the dish diameter or
+the cylinder width [m]; `Tsys_K`, the total system temperature [K], a number or a table
+`{"frequency_mhz": [...], "kelvin": [...]}` interpolated linearly, which must cover the band; the band, from
+`survey_numax - survey_dnutot` to `survey_numax` [MHz]; the channel width `dnu` [MHz]; and the sky area `Sarea`
+[rad^2], here 15,000 deg^2 times (pi/180)^2. `effic` (aperture efficiency, 0.7), `npol` (polarizations, 2) and
+`kfg_fac` (foreground-cut factor, 1) are optional. The retained time (one Julian year), the 21 cm line and k_NL,0
+are those of every telescope (`telescopes.SURVEY`).
+
+`baselines` gives each baseline selection's n(d) table in meters (`telescopes/baselines.py` describes the format),
+a path relative to the file or absolute; the first is the default. `telescopes.baselines.build_aperture` makes the
+table of a grid of dishes from its layout, each baseline spread over the uv coverage of its two apertures, so that
+no bin inside the array is empty and the forecast does not depend on the bin width (chord's and hirax's are made
+that way; docs/EXAMPLES.md makes the example's); `telescopes.baselines.build` counts each baseline at its length.
+`survey_z_edges`, optional, are the survey's redshift bin edges, for the survey prior on the damping. A telescope
+without them needs `--damping local`, so that each channel fits its own s_NL, and cannot run `rfisher overview`.
+
+`telescopes.load(path)` reads and checks a file: a missing or unknown key, a missing baseline table, a T_sys table
+or survey bins outside the band are refused with the file's name. `telescopes.write("hirax", "my/hirax.json")`
+writes a shipped telescope as a file, with a copy of its baseline table beside it, to start one's own from. In
+Python a telescope can also be a `telescopes.Telescope(description, experiment, baselines, survey_z_edges)`, its
+`"Tsys_tot(z)"` a `telescopes.SystemTemperature` so that worker processes receive it. chime, chord and hirax are
+shipped; chord is a nominal CHORD (a 22 x 24 grid of 6 m dishes) and hirax a nominal HIRAX (the planned 32 x 32
+grid of 6 m dishes, 7 m apart), not designs of record.
+
+- A cosmology file has the form of the shipped ones (`cosmologies/planck2018.json`): its description, its source,
+  its parameters (h, ombh2, ns, sigma_8, N_eff, mnu [eV] and either omch2 or omega_M_0) and its P(k) table, a path
+  relative to the file or absolute. `pk_cache.build_pk_cache` makes the table (it needs the optional camb,
+  `pip install "rfisher[pk]"`), and a table made for other parameters is refused. The model is flat LambdaCDM:
+  `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
+- An interferer file has the form of the shipped ones (`rfi/dvbt2_za.json`): its label, its description, its
+  source, its bands (a CSV of channel, low_mhz, high_mhz and an optional role, relative to the file), its spectrum
+  (`level` or a two-column file) and whether it is coherent across frequency. The bands may have any widths and
+  leave gaps. Its file's name, NAME.json, names it: NAME is the role of its bands. `--rfi FILE` forecasts its bands
+  and `--template FILE` uses its spectrum; without the second, the template is `flat`. A template written
+  directly in k is a function f(k, mu, cn, cs); one that depends on the channel also carries `bind(cosmo, expt,
+  k_range)`, which returns the channel's template.
+
+A table records each file by its name and SHA-256 (`provenance`), beside the baseline and P(k) tables the forecast
+read. The power limit takes the same files again:
+
+```python
+from rfisher import build_table, rfi
+from rfisher.science.bao import limits, shared
+
+mine = {"telescope": "my/telescope.json", "cosmology": "my/cosmology.json"}
+table = build_table(rfi="my/interferer.json", damping="local", workers=4, **mine)
+searched = limits.channel_limit(2, table, **mine)  # the searched limit of channel 2
+# the tolerance shared in survey bins z = 1.2 to 1.3 to 1.4, among the bands of role "interferer"
+bins = shared.shared_tolerances(rfi.bands("my/interferer.json"), edges=(1.2, 1.3, 1.4), counted="interferer", **mine)
+```
+
+[docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md) runs the example files of
+`docs/examples`.
+
 ## Other bands, residuals and targets
 
-The DTV study is the default case. `--rfi NAME` forecasts the bands of another
-interferer of the `rfi/` folder. Any other set of channels is given as a CSV
+The DTV study is the default case. `--rfi` forecasts the bands of another
+interferer, a shipped name or a file of your own. Any other set of channels is given as a CSV
 with the columns channel, low_mhz and high_mhz and an optional role, and it
 is passed with `--bands`. Every band must lie below the 21 cm rest frequency
 and inside the telescope's band (CHIME: 400 to 800 MHz). With the survey
@@ -166,13 +257,15 @@ model, the units of the template amplitude, its support and its quadrature
 (`forecast.radiofisher` lists the keys). A table made by another backend
 records that declaration in place of RadioFisher's cosmology, experiment and
 quadrature. The seam is plain functions and plain data: the telescope is a
-dict (below), the interferer is the template f(k, mu, cn, cs), and
+dict (`telescopes.experiment(telescope=telescope)`), the interferer is the template f(k, mu, cn, cs), and
 `tolerance.tolerance(F, names)` turns any backend's F into the residual limit
 of the channel. RadioFisher's BAO forecast is the default backend, and others are added to
 `forecast.BACKENDS` or passed to `build_table` as `backend=`. A name is
 resolved to its function before the workers start, so workers started by
 spawn or forkserver (the Linux default from Python 3.14) import the function by
-name; a lambda or nested function is refused when there is more than one worker. For a single forecast,
+name; a lambda or nested function is refused when there is more than one worker. A table in a cosmology other
+than the default passes it to the backend as `cosmology=`, and refuses it for a backend without that keyword
+(`results.py`). For a single forecast,
 `rfisher.target_tolerance(F, names, weights, fitted,
 bias_projection=B)` takes the Fisher matrix F without the residual and the
 projection B in the order of names.
@@ -236,7 +329,7 @@ measures as a Fisher backend is in development (draft PR #25, `frb-backend`).
 | `science/bao/radiofisher.py` | the BAO Fisher model derived from RadioFisher (AFL-3.0): background, HI signal, instrument noise, the integrands of one bin, and the published code's background and Simpson grid as its last section (validation only). It imports nothing from RFIsher and knows no telescope |
 | `science/bao/results.py` | the backend seam: `BackendResult`, `Backend`, `DECLARED`, and `summarize_fisher` |
 | `science/bao/forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
-| `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD), `hirax.py` (the nominal HIRAX) and `baselines.py` (the baseline-density builder) |
+| `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`) and telescope files (`load`, `write`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD), `hirax.py` (the nominal HIRAX), `baselines.py` (the baseline-density builder) and `temperature.py` (T_sys as data, `SystemTemperature`) |
 | `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
 | `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`, `dvbt2_za`) with its bands in a CSV file: the spectrum, its source and the bands |
@@ -246,35 +339,10 @@ measures as a Fisher backend is in development (draft PR #25, `frb-backend`).
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
 
-## Adding a telescope, a cosmology or an interferer
-
-- A telescope is one entry in `telescopes.TELESCOPES`: a `telescopes.Telescope` with its description, a
-  dict of the keys `telescopes/chime.py` and `telescopes/chord.py` list (mode `icyl` or `idish`, geometry,
-  T_sys(z), band, area, channel width), its baseline tables by selection (`'n(d)'` files in meters, built
-  with `telescopes.baselines.build`; the first selection is the default) and its survey bins, if it has
-  them. `--telescope` selects it. chime, chord and hirax are shipped; chord is a nominal CHORD
-  (a 22 x 24 grid of 6 m dishes) and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m
-  apart), not designs of record. A dish array's table can spread each baseline over the uv coverage of its
-  two apertures (`telescopes.baselines.build_aperture`), so that no bin inside the array is empty and the
-  forecast does not depend on the bin width; chord's and hirax's are built that way. A telescope without
-  survey bins needs `--damping local` (each channel fits its own s_NL) and cannot run `rfisher overview`.
-- A cosmology is one file, `cosmologies/NAME.json`, with its description, its source, its parameters and its
-  P(k) table (a file in `data/` or an absolute path, built with `pk_cache.build_pk_cache`, which needs the
-  optional camb). Nothing else is edited: every file in the folder is listed by name. `forecast.band_fisher(..., cosmology=NAME)`
-  and `rfisher overview --cosmology NAME` use it; the channel table uses the default cosmology. The model
-  is flat LambdaCDM: `radiofisher.check_flat_lcdm` refuses curvature and w0-wa dark energy.
-- An interferer is one file, `rfi/NAME.json`, with its label, its description, its source, its spectrum
-  (`level` or a two-column file) and whether it is coherent across frequency, and its bands in a CSV file
-  beside it. The bands may have any widths and leave gaps. Nothing else is edited. `--rfi NAME` forecasts its
-  bands and `--template NAME` uses its spectrum; without the second, the template is `flat`. The same service in
-  another country, with other bands, is another file. A template written directly
-  in k is a function f(k, mu, cn, cs); one that depends on the channel also carries `bind(cosmo, expt,
-  k_range)`, which returns the channel's template.
-
 ## A forecast with three choices: the CHIME Overview
 
-One call forecasts one band with three choices made by name: the telescope, the cosmology and the
-interferer. The CHIME Overview reproduction (`overview.py`, `rfisher overview`) is that call with CHIME on
+One call forecasts one band with three choices, each a shipped name or a file of your own: the telescope, the
+cosmology and the interferer. The CHIME Overview reproduction (`overview.py`, `rfisher overview`) is that call with CHIME on
 all its baselines, Planck 2018 and no interferer, over the Overview's 15 redshift bins:
 
 ```python
@@ -405,6 +473,14 @@ The rest of the RadioFisher lineage is elsewhere:
   sigma(D_V)).
 
 ## Release history
+
+Unreleased. A telescope, cosmology or interferer of your own, as a JSON file kept anywhere: `--telescope`,
+`--cosmology` (also on `rfisher table`) and `--rfi` take its path, as do `telescope=`, `cosmology=` and `rfi=` of
+`build_table`, `forecast.band_fisher`, the searched limit (`limits.channel_limit`) and the shared tolerance
+(`shared.shared_tolerances`, with `counted=` for the role of the counted bands). `telescopes.load` reads and checks
+a telescope file and `telescopes.write` writes one; T_sys is a `telescopes.SystemTemperature`, so a telescope
+reaches worker processes as data. A table records such files by name and SHA-256. Example files in
+`docs/examples`. No number changes.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).
