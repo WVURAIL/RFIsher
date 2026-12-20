@@ -2,106 +2,63 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25407989.svg)](https://doi.org/10.5281/zenodo.25407989)
 
-RFIsher computes the first-order BAO distance bias from additive residual
-power, by default flat DTV power: F delta_theta = B, with residual power replacing one model derivative
-in B (Amara & Refregier, 2008, equations 7-8). The clean covariance is unchanged.
+RFIsher computes how much residual radio interference each frequency channel of a 21 cm intensity-mapping survey
+tolerates before it biases the survey's baryon acoustic oscillation (BAO) distance by more than its statistical
+error. The residual enters a Fisher forecast as one more parameter, and RFIsher solves for the power that shifts the
+fitted distance by zeta errors.
 
-The residual template is P_DTV = 1 mK^2 at every forecast mode. Its amplitude
-a is additive covariance power in mK^2. The response is bias / sigma per mK^2,
-and a_tol = 1 / abs(response_dv). These are local first-order model tolerances:
-the table ends there. The power limit of a channel is the smaller of two
-library calls, not part of the table: the searched limit
-(`rfisher.science.bao.limits.channel_limit`), the largest power at which a
-finite-amplitude fit shifts the distance by less than zeta errors, and the
-shared tolerance (`rfisher.science.bao.shared.shared_tolerances`), the
-one-error tolerance of a survey redshift bin split among the channels in it.
-A zero response has no
-tolerance: the row records `"a_tol": null` and `"unbounded": true`, and the
-JSON is strict (no Infinity).
+## Quick start
 
-Quadrature weights supply the integration measure. Do not divide by the
-number of numerical grid points. Refining that grid must leave the residual
-power unchanged.
+RFIsher needs Python 3.12 or later.
 
-Two routes take your own inputs and leave the installed package as it is: a Fisher matrix of your own gives a
-tolerance in one call ([Your own forecast](#your-own-forecast)), and a telescope, cosmology or interferer of your
-own, each a JSON file, runs the whole method: the table, the searched limit and the shared tolerance
-([Your own telescope, cosmology or interferer](#your-own-telescope-cosmology-or-interferer)).
-
-## Run
-
-RFIsher needs Python 3.12 or later. Install it from PyPI with `pip install rfisher`, or from a clone with `pip install -e .` to work on the code.
-
+    pip install rfisher
     rfisher table --out out/table --workers 4
-    rfisher figures --table out/table/channel_table.json --out out/figures
-    rfisher overview --out out/reference
-    python -m pytest -q
 
-The table uses the adopted cosmology, inter-cylinder baselines, six fitted
-parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,766 retained
-hours (a Julian year). The Overview command repeats the clean reference forecast on the same
-segmented quadrature as the table (its test compares with this package's own
-result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
-Each channel shares the damping s_NL with the survey, as the CHIME Overview
-forecast shares it across its bins: the channel takes the rest of the survey's
-information on s_NL as a prior (docs/SHARED_DAMPING.md). `--damping local` fits
-s_NL on each channel alone, as the table did before.
+The command forecasts CHIME (the CHIME Overview's telescope, on its inter-cylinder baselines, one retained year) in
+each 6 MHz ATSC television channel, 14 to 36, and channel 37, the control, with a flat residual. It writes
+`out/table/channel_table.csv`, one line per channel:
 
-The last printed digits of the table depend on the smooth and oscillatory parts RadioFisher fits to the
-P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
-the near-cancelling channels 16 and 21. The fitted parts of record are shipped
-(`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
-`cosmologies.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
-so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
-moved to CODATA 2022); the table's provenance records the SciPy version. The P(k) tables cover flat LambdaCDM only
-(w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
+| Column | What it holds |
+|---|---|
+| `channel`, `role` | the channel number and its role (`dtv`, or `control` for channel 37) |
+| `low_mhz`, `high_mhz` | the band [MHz] |
+| `z_center` | the redshift of the 21 cm line at the band center |
+| `sigma_dv` | sigma_d, the forecast fractional error of the volume distance D_V |
+| `response_dv` | R_c, the first-order shift of ln alpha_V in errors per mK^2 of residual power, signed (D_V moves the other way) |
+| `a_tol` | the first-order tolerance zeta / abs(R_c) [mK^2], the residual power that shifts D_V by zeta errors |
+| `damping_prior_information` | the rest of the survey's information on the damping s_NL, the channel's prior [Mpc^-4] |
 
-The baseline density is the packaged inter-cylinder table in meters, n(d), converted to x = u / nu with the
-forecast's speed of light and interpolated linearly between its knots. The
-physical pairs start at 22 m; the interpolation gives the bin below 22 m a small positive weight, as the
-published density does. The dissertation reports the sensitivity to that convention.
+`out/table/channel_table.json` holds the same rows and more: each fitted parameter's clean error, first-order shift
+per mK^2 and response (`parameters`), the shelf level of `a_tol` (`shelf_tolerance`, and in dB as
+`shelf_tolerance_db`), the inputs and the provenance. The shelf level x is the interferer's brightness temperature
+as a fraction of the system temperature, `a = f_c * power_scale * x**2`, with `power_scale` = T_sys^2 / M_c, M_c
+the channel's mode volume (`normalization` in each row), and f_c the coupling below.
 
-Schema v3 identifies the additive-power normalization. Earlier tables must
-not be interpreted in these units. The simple model assigns temperature Tsys*x to the retained shelf ratio x
-and distributes its squared amplitude uniformly over the supported forecast
-modes. Each row records the resulting coefficient in a = power_scale*x**2.
-This is a stated normalization assumption, not a measured sky calibration.
+The choices of a run are options:
 
-## Your own forecast
+- `--zeta` (default 1): the error budget, the number of statistical errors a tolerance allows the distance to
+  shift. Every tolerance scales with it.
+- `--hours` (default: the telescope's, one Julian year, 8766 h): the retained hours of data. The statistical error
+  falls with exposure while a steady residual stays, so a tolerance holds at the exposure it was computed for.
+- `--coupling` (default 1): f_c, the fraction of the interferer's power T_int^2 = (T_sys x)^2 that reaches the
+  map, 0 < f_c <= 1. Interference that adds coherently over the integration keeps all of it (1); one whose phase is
+  random from day to day, averaged over N days, keeps about 1/N. The levels rise as x_tol = x_lim / sqrt(f_c), by
+  5 log10(1/f_c) dB.
+- `--telescope`, `--cosmology`, `--rfi`: a shipped name or a file of your own (the next section); `--channels`
+  picks channels; `--target apar` also gives the tolerance on another parameter.
 
-Any Fisher forecast gives a tolerance. Add the interference amplitude as one more parameter,
-`a`, whose derivative is the residual's power spectrum. RFIsher holds `a` at zero and reports how
-large it may grow before the target moves by one clean standard deviation:
+The table gives first-order tolerances. The power limit of a channel is the smaller of two library calls: the
+searched limit (`rfisher.science.bao.limits.channel_limit`), the largest power at which a finite-amplitude fit
+shifts the distance by less than zeta errors, and the shared tolerance
+(`rfisher.science.bao.shared.shared_tolerances`), the tolerance of a survey redshift bin split among the channels
+in it. Both take `zeta=` and `target=` (a name in `tolerance.TARGETS`, dv, aperp, apar or fs8, or a mapping of
+fitted parameter to weight); `residual.shelf_level(power, power_scale, coupling)` turns a power into a level.
 
-<!-- example: own-forecast -->
-```python
-import numpy as np
-import rfisher
+## Your own telescope
 
-names = ["w0", "Om", "a"]  # your parameters, then the residual amplitude
-# your Fisher matrix, with the row and column of a
-F = np.array(
-    [
-        [40.0, -12.0, 3.0],
-        [-12.0, 90.0, -1.5],
-        [3.0, -1.5, 2.0],
-    ]
-)
-
-result = rfisher.target_tolerance(F, names, {"w0": 1.0}, fitted=["w0", "Om"], residual="a")
-print(result["sigma"], result["a_tol"])  # clean error on w0; the a that shifts w0 by one error
-```
-
-The target is any weighted sum of the fitted parameters, such as `{"w0": 1.0, "Om": 0.5}`.
-Parameters left out of `fitted` are held fixed. A forecast that already gives the residual's
-projection B separately passes it as `bias_projection=B`, in the order of `names`, and leaves
-`a` out of F. Worked runs on CHIME, CHORD and HIRAX are in [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md).
-
-## Your own telescope, cosmology or interferer
-
-Each is a JSON file of your own, kept anywhere. `--telescope`, `--cosmology` and `--rfi` take its path in place of
-a shipped name (chime, chord, hirax; cmbspa2026, planck2018; dtv, dvbt2_za), and so do `telescope=`, `cosmology=`
-and `rfi=` in Python. A telescope file, `docs/examples/telescope.json`:
+A telescope, a cosmology or an interferer of your own is a JSON file, kept anywhere. `--telescope`, `--cosmology`
+and `--rfi` take its path in place of a shipped name (chime, chord, hirax; cmbspa2026, planck2018; dtv, dvbt2_za),
+and so do `telescope=`, `cosmology=` and `rfi=` in Python. A telescope file, `docs/examples/telescope.json`:
 
 <!-- example: telescope-file -->
 ```json
@@ -133,9 +90,12 @@ the receivers (dishes, or the feeds of all cylinders); `Nbeam`, beams per receiv
 the cylinder width [m]; `Tsys_K`, the total system temperature [K], a number or a table
 `{"frequency_mhz": [...], "kelvin": [...]}` interpolated linearly, which must cover the band; the band, from
 `survey_numax - survey_dnutot` to `survey_numax` [MHz]; the channel width `dnu` [MHz]; and the sky area `Sarea`
-[rad^2], here 15,000 deg^2 times (pi/180)^2. `effic` (aperture efficiency, 0.7), `npol` (polarizations, 2) and
-`kfg_fac` (foreground-cut factor, 1) are optional. The retained time (one Julian year), the 21 cm line and k_NL,0
-are those of every telescope (`telescopes.SURVEY`).
+[rad^2], here 15,000 deg^2 times (pi/180)^2. Optional, with their defaults: `effic` (aperture efficiency, 0.7),
+`npol` (polarizations, 2), `kfg_fac` (foreground-cut factor, 1: the foreground cut is k_par > kfg_fac * 2 pi
+nu_21 / (survey_dnutot * r_nu)), `k_nl0` (the nonlinear scale at z = 0 [Mpc^-1], 0.14; the forecast keeps k below
+k_NL = k_nl0 (1 + z)^(2 / (2 + n_s))) and `retained_hours` (the retained time [h], one Julian year, 8766). The 21 cm
+line is that of every telescope (`telescopes.SURVEY`), and so are k_nl0 and the retained time where a file does not
+give them. `--hours` overrides the file's retained time, as `telescopes.observing(telescope, hours)` does in Python.
 
 `baselines` gives each baseline selection's n(d) table in meters (`telescopes/baselines.py` describes the format),
 a path relative to the file or absolute; the first is the default. `telescopes.baselines.build_aperture` makes the
@@ -182,6 +142,93 @@ bins = shared.shared_tolerances(rfi.bands("my/interferer.json"), edges=(1.2, 1.3
 
 [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md) runs the example files of
 `docs/examples`.
+
+## Your own Fisher matrix
+
+Any Fisher forecast gives a tolerance. Add the interference amplitude as one more parameter,
+`a`, whose derivative is the residual's power spectrum. RFIsher holds `a` at zero and reports how
+large it may grow before the target moves by one clean standard deviation (by zeta with `zeta=`):
+
+<!-- example: own-forecast -->
+```python
+import numpy as np
+import rfisher
+
+names = ["w0", "Om", "a"]  # your parameters, then the residual amplitude
+# your Fisher matrix, with the row and column of a
+F = np.array(
+    [
+        [40.0, -12.0, 3.0],
+        [-12.0, 90.0, -1.5],
+        [3.0, -1.5, 2.0],
+    ]
+)
+
+result = rfisher.target_tolerance(F, names, {"w0": 1.0}, fitted=["w0", "Om"], residual="a")
+print(result["sigma"], result["a_tol"])  # clean error on w0; the a that shifts w0 by one error
+```
+
+The target is any weighted sum of the fitted parameters, such as `{"w0": 1.0, "Om": 0.5}`.
+Parameters left out of `fitted` are held fixed. A forecast that already gives the residual's
+projection B separately passes it as `bias_projection=B`, in the order of `names`, and leaves
+`a` out of F. Worked runs on CHIME, CHORD and HIRAX are in [docs/EXAMPLES.md](https://github.com/WVURAIL/RFIsher/blob/main/docs/EXAMPLES.md).
+
+## How the tolerance is computed
+
+RFIsher computes the first-order BAO distance bias from additive residual
+power, by default flat DTV power: F delta_theta = B, with residual power replacing one model derivative
+in B (Amara & Refregier, 2008, equations 7-8). The clean covariance is unchanged.
+
+The residual template is P_DTV = 1 mK^2 at every forecast mode. Its amplitude
+a is additive covariance power in mK^2. The response is bias / sigma per mK^2,
+and a_tol = zeta / abs(response_dv). These are local first-order model tolerances:
+the table ends there, and the power limit (the quick start) takes finite fits.
+A zero response has no
+tolerance: the row records `"a_tol": null` and `"unbounded": true`, and the
+JSON is strict (no Infinity).
+
+Quadrature weights supply the integration measure. Do not divide by the
+number of numerical grid points. Refining that grid must leave the residual
+power unchanged.
+
+## The CHIME table
+
+From a clone, `pip install -e ".[test]"` installs RFIsher to work on the code.
+
+    rfisher table --out out/table --workers 4
+    rfisher figures --table out/table/channel_table.json --out out/figures
+    rfisher overview --out out/reference
+    python -m pytest -q
+
+The table uses the adopted cosmology, inter-cylinder baselines, six fitted
+parameters (A, s_NL, alpha_perp, alpha_parallel, fs8, bs8), and 8,766 retained
+hours (a Julian year). The Overview command repeats the clean reference forecast on the same
+segmented quadrature as the table (its test compares with this package's own
+result, the 15 bins fitted jointly with s_NL shared; tests/test_overview.py).
+Each channel shares the damping s_NL with the survey, as the CHIME Overview
+forecast shares it across its bins: the channel takes the rest of the survey's
+information on s_NL as a prior (docs/SHARED_DAMPING.md). `--damping local` fits
+s_NL on each channel alone.
+
+The last printed digits of the table depend on the smooth and oscillatory parts RadioFisher fits to the
+P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
+the near-cancelling channels 16 and 21. The fitted parts of record are shipped
+(`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
+`cosmologies.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
+so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
+moved to CODATA 2022); the table's provenance records the SciPy version. The P(k) tables cover flat LambdaCDM only
+(w0 = -1, wa = 0): another dark energy or curvature is refused, since CAMB would not see it.
+
+The baseline density is the packaged inter-cylinder table in meters, n(d), converted to x = u / nu with the
+forecast's speed of light and interpolated linearly between its knots. The
+physical pairs start at 22 m; the interpolation gives the bin below 22 m a small positive weight, as the
+published density does. The dissertation reports the sensitivity to that convention.
+
+Schema v3 identifies the additive-power normalization. Earlier tables must
+not be interpreted in these units. The simple model assigns temperature Tsys*x to the retained shelf ratio x
+and distributes its squared amplitude uniformly over the supported forecast
+modes. Each row records the resulting coefficient in a = power_scale*x**2.
+This is a stated normalization assumption, not a measured sky calibration.
 
 ## Other bands, residuals and targets
 
@@ -244,7 +291,12 @@ package.module:function`; the shipped templates run on CHIME, CHORD and HIRAX.
 
 The D_V tolerance is always computed. With `--target`, each row also gives
 the tolerance on aperp, apar or fs8, and `target_tolerance` accepts any
-weighted sum of the fitted parameters.
+weighted sum of the fitted parameters. The searched limit (`limits.search_limit`, `limits.channel_limit`) and the
+shared tolerance (`shared.shared_tolerances`) take the same `target=`: the search then holds the target's finite
+shift to zeta of its error, the dilations as Delta ln alpha, and the shared tolerance splits the target's error
+in each survey bin (a target there weighs the per-bin parameters, not s_NL). Each row gives every fitted
+parameter's clean error and first-order shift per mK^2 (`parameters`), and each searched limit every fitted
+parameter's first-order and fitted shift at the limit (`parameters`).
 
     rfisher table --out out/custom --bands my_bands.csv --target apar
 
@@ -481,6 +533,16 @@ Unreleased. A telescope, cosmology or interferer of your own, as a JSON file kep
 a telescope file and `telescopes.write` writes one; T_sys is a `telescopes.SystemTemperature`, so a telescope
 reaches worker processes as data. A table records such files by name and SHA-256. Example files in
 `docs/examples`. No number changes.
+
+Also unreleased: the choices of a run without code edits. `--zeta` (the error budget), `--hours` (the retained
+time) and `--coupling` (the fraction f_c of the interferer's power that reaches the map) on `rfisher table`, and
+`zeta=`, `coupling=` and `telescopes.observing(telescope, hours)` in Python; a table at zeta has a_tol =
+zeta / abs(response_dv) and records zeta and the coupling in its inputs. A row also gives each fitted parameter's
+clean error, first-order shift per mK^2 and response (`parameters`) and the shelf level of a_tol at the coupling
+(`shelf_tolerance`, `shelf_tolerance_db`; `residual.shelf_level`). The searched limit and the shared tolerance take
+`target=` as `target_tolerance` does, and a searched limit gives every fitted parameter's shift at the limit. A
+telescope file may set `k_nl0` and `retained_hours`. The README opens with a quick start. Defaults give the same
+numbers bit for bit.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).

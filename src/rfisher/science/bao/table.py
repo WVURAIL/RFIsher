@@ -1,12 +1,17 @@
 """Build one forecast row per channel and write JSON and CSV tables.
 
 Each row uses the channel's own redshift, and the JSON also records
-provenance. By default each channel takes the rest of the survey's
-information on the damping s_NL as a prior, as the CHIME Overview forecast
-shares s_NL across its bins (damping.py); damping="local" fits s_NL on the
-channel alone. A change to the cosmologies, the telescopes, the residual model, or the quadrature
-requires a new table. A change of the detector's threshold words changes the
-kept strength compared with the table, so it does not require a new forecast.
+provenance. A row gives the D_V tolerance at zeta errors (by default one),
+each fitted parameter's clean error and first-order shift per unit power
+("parameters"), and, where the template has the temperature normalization,
+the shelf level of the tolerance at the table's coupling (residual.shelf_level).
+By default each channel takes the rest of the survey's information on the
+damping s_NL as a prior, as the CHIME Overview forecast shares s_NL across
+its bins (damping.py); damping="local" fits s_NL on the channel alone. A
+change to the cosmologies, the telescopes, the residual model, or the
+quadrature requires a new table. A change of the detector's threshold words
+changes the kept strength compared with the table, so it does not require a
+new forecast.
 """
 
 import copy
@@ -32,7 +37,7 @@ from ...bands import Band
 from . import damping as _damping
 from . import forecast
 from .results import DECLARED
-from .tolerance import FITTED, target_tolerance, tolerance
+from .tolerance import FITTED, check_zeta, target_tolerance, tolerance
 
 SCHEMA = "rfisher-channel-table-v3"
 TABLE = "channel_table.json"
@@ -92,6 +97,8 @@ def row(
     backend=forecast.DEFAULT_BACKEND,
     damping=_damping.DEFAULT_MODE,
     cosmology: str | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
+    zeta: float = 1.0,
+    coupling: float = 1.0,
 ) -> dict:
     """Forecast one channel and reduce it to its table row.
 
@@ -99,7 +106,9 @@ def row(
     signature (results.py describes it). A target other than None
     adds its tolerance to the row. damping is "survey", "local" or a
     survey_information() result. telescope and cosmology are names, files or
-    objects, as build_table takes them.
+    objects, as build_table takes them. The tolerances are those of zeta
+    errors; shelf_tolerance is the shelf level of a_tol at the coupling f_c
+    (residual.shelf_level), where the row has the temperature normalization.
     """
     t0 = time.monotonic()
     survey = _survey(damping, telescope, backend, cosmology)
@@ -109,7 +118,7 @@ def row(
     declared = _declaration(b)
     own = _damping.marginal_information(b["F"], b["names"])
     prior = dict(_damping.LOCAL, channel_information=own) if survey is None else _damping.channel_prior(own, survey)
-    t = _bounded(tolerance(b["F"], b["names"], prior["prior_information"]))
+    t = _bounded(tolerance(b["F"], b["names"], prior["prior_information"], zeta))
     out = {
         "channel": band.channel,
         "role": band.role,
@@ -123,6 +132,7 @@ def row(
         "response_dv": t["response_dv"],
         "a_tol": t["a_tol"],
         "dilations": t["dilations"],
+        "parameters": t["parameters"],
         "condition": t["condition"],
         "normalization": b["normalization"],
         "damping": prior,
@@ -130,9 +140,12 @@ def row(
         "residual": {"model": residual.template_name(template), "power_units": declared["power_units"]},
         "declaration": declared,
     }
+    if b["normalization"] is not None and out["a_tol"] is not None:
+        x = residual.shelf_level(out["a_tol"], b["normalization"]["power_scale"], coupling)
+        out.update(shelf_tolerance=x, shelf_tolerance_db=residual.decibels(x))
     if target is not None:
         out["target"] = _bounded(
-            target_tolerance(b["F"], b["names"], target, damping_information=prior["prior_information"])
+            target_tolerance(b["F"], b["names"], target, damping_information=prior["prior_information"], zeta=zeta)
         )
     if out["a_tol"] is None or out.get("target", {}).get("a_tol", 0) is None:
         out["unbounded"] = True
@@ -262,6 +275,8 @@ def build_table(
     cosmology: str | os.PathLike | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
     backend=forecast.DEFAULT_BACKEND,
     damping=_damping.DEFAULT_MODE,
+    zeta: float = 1.0,
+    coupling: float = 1.0,
 ) -> dict:
     """Forecast every channel (in parallel) and return the table.
 
@@ -272,7 +287,10 @@ def build_table(
     the file's name and SHA-256 (given_inputs).
 
     damping is "survey" (the default: s_NL shared with the telescope's survey bins, CHIME's Overview bins)
-    or "local" (s_NL fitted on each channel alone).
+    or "local" (s_NL fitted on each channel alone). zeta is the error budget of the tolerances (a_tol shifts
+    the target by zeta clean errors) and coupling the fraction f_c of the interferer's power that reaches the
+    map, for the shelf levels (row). The exposure is the telescope's retained hours (telescopes.observing sets
+    them).
 
     With more than one worker, the template and the backend must be
     module-level functions, so that worker processes (whatever their start
@@ -293,6 +311,8 @@ def build_table(
         raise ValueError("at least one channel is required")
     if workers is not None and workers < 1:
         raise ValueError("workers must be positive")
+    check_zeta(zeta)
+    residual.check_coupling(coupling)
     workers = min(len(bands), workers or os.cpu_count() or 1)
     experiment = telescopes.describe(telescope)
     survey = check_request(bands, telescope, backend, damping, cosmology=cosmology)
@@ -323,6 +343,8 @@ def build_table(
         backend=fisher,
         damping="local" if survey is None else survey,
         **({} if forecast.is_default_cosmology(cosmology) else {"cosmology": cosmology}),
+        **({} if zeta == 1 else {"zeta": zeta}),
+        **({} if coupling == 1 else {"coupling": coupling}),
     )
     if workers == 1:
         rows = [one(b) for b in bands]
@@ -339,7 +361,7 @@ def build_table(
             cosmology_description=cosmologies.entry(cosmology).description,
             experiment=experiment,
             baselines=telescopes.baselines_used(telescope),
-            retained_hours=telescopes.RETAINED_HOURS,
+            retained_hours=telescopes.retained_hours(telescope),
         )
     if rfi != _rfi.DEFAULT_RFI:
         given["rfi"] = {"name": _rfi.label(rfi), "label": interferer.label, "description": interferer.description}
@@ -350,6 +372,8 @@ def build_table(
         fitted=list(FITTED),
         damping={"mode": "local"} if survey is None else {"mode": "survey", **copy.deepcopy(survey)},
         tolerance_on="D_V: ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par",
+        zeta=zeta,
+        coupling=coupling,
     )
     if default:
         given["quadrature"] = {
@@ -379,7 +403,7 @@ REQUIRED = ("channel", "low_mhz", "high_mhz", "z_center", "sigma_dv", "response_
 RECIPROCAL = 1e-12  # a_tol |R| = 1 to this relative accuracy (a_tol = 1/|R| rounds once)
 
 
-def _check_tolerance(where: str, sigma, response, a_tol) -> None:
+def _check_tolerance(where: str, sigma, response, a_tol, zeta=1.0) -> None:
     if not (isinstance(sigma, (int, float)) and math.isfinite(sigma) and sigma > 0):
         raise ValueError(f"{where}: the clean error must be finite and positive")
     if not (isinstance(response, (int, float)) and math.isfinite(response)):
@@ -391,18 +415,24 @@ def _check_tolerance(where: str, sigma, response, a_tol) -> None:
         isinstance(a_tol, (int, float))
         and math.isfinite(a_tol)
         and a_tol > 0
-        and abs(a_tol * abs(response) - 1) <= RECIPROCAL
+        and abs(a_tol * abs(response) / zeta - 1) <= RECIPROCAL
     ):
-        raise ValueError(f"{where}: a_tol is not 1/|response|")
+        raise ValueError(f"{where}: a_tol is not zeta/|response|")
+
+
+def table_zeta(table: dict) -> float:
+    """The error budget zeta of a table's tolerances (its inputs; 1 when it records none)."""
+    return check_zeta((table.get("inputs") or {}).get("zeta", 1.0))
 
 
 def validate_table(table: dict) -> dict:
-    """Refuse a table that is not a schema-v3 table of distinct channels whose tolerances are 1/|response|."""
+    """Refuse a table that is not a schema-v3 table of distinct channels whose tolerances are zeta/|response|."""
     if not isinstance(table, dict) or table.get("schema") != SCHEMA:
         raise ValueError(f"not a {SCHEMA} table")
     rows = table.get("channels")
     if not isinstance(rows, list) or not rows:
         raise ValueError("the table holds no channels")
+    zeta = table_zeta(table)
     seen = set()
     for r in rows:
         missing = [k for k in REQUIRED if k not in r]
@@ -414,10 +444,10 @@ def validate_table(table: dict) -> dict:
         seen.add(r["channel"])
         if not (math.isfinite(r["low_mhz"]) and 0 < r["low_mhz"] < r["high_mhz"] and math.isfinite(r["high_mhz"])):
             raise ValueError(f"{where}: needs finite 0 < low_mhz < high_mhz")
-        _check_tolerance(where, r["sigma_dv"], r["response_dv"], r["a_tol"])
+        _check_tolerance(where, r["sigma_dv"], r["response_dv"], r["a_tol"], zeta)
         if "target" in r:
             t = r["target"]
-            _check_tolerance(f"{where} target", t["sigma"], t["response"], t["a_tol"])
+            _check_tolerance(f"{where} target", t["sigma"], t["response"], t["a_tol"], zeta)
     return table
 
 

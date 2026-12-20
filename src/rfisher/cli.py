@@ -3,11 +3,43 @@ rfisher figures  -- draw the per-channel plates and the summary from a table
 rfisher overview -- reproduce the CHIME Overview forecast, then run it in 6 MHz channels (--telescope, --cosmology)
 
 --telescope, --cosmology and --rfi take a shipped name or the path of one's own JSON file (README: "Your own
-telescope, cosmology or interferer").
+telescope"). --zeta is the error budget (a tolerance shifts the distance by zeta errors), --hours the retained time
+and --coupling the fraction f_c of the interferer's power that reaches the map, which sets the shelf levels: they
+rise by 1 / sqrt(f_c).
 """
 
 import argparse
 from pathlib import Path
+
+
+def add_choices(parser) -> None:
+    """The options of the criterion, the exposure and the coupling."""
+    parser.add_argument(
+        "--zeta", type=float, default=1.0, help="error budget: a limit shifts the distance by zeta errors (default: 1)"
+    )
+    parser.add_argument(
+        "--hours", type=float, help="retained hours of data (default: the telescope's, one Julian year, 8766 h)"
+    )
+    parser.add_argument(
+        "--coupling",
+        type=float,
+        default=1.0,
+        help="fraction 0 < f_c <= 1 of the interferer's power that reaches the map; levels rise by 1/sqrt(f_c) "
+        "(default: 1, full coupling)",
+    )
+
+
+def check_choices(ap, args) -> None:
+    """Refuse a zeta, hours or coupling out of range as a usage error."""
+    import math
+
+    zeta, hours, coupling = (getattr(args, key, None) for key in ("zeta", "hours", "coupling"))
+    if zeta is not None and not (math.isfinite(zeta) and zeta > 0):
+        ap.error(f"--zeta must be finite and positive, not {zeta}")
+    if hours is not None and not (math.isfinite(hours) and hours > 0):
+        ap.error(f"--hours must be finite and positive, not {hours}")
+    if coupling is not None and not 0 < coupling <= 1:
+        ap.error(f"--coupling must satisfy 0 < f_c <= 1, not {coupling}")
 
 
 def main(argv=None):
@@ -43,6 +75,7 @@ def main(argv=None):
         default="survey",
         help="s_NL shared with the survey's Overview bins (default), or fitted on each channel alone",
     )
+    add_choices(t)
     t.add_argument("--workers", type=int)
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
@@ -99,6 +132,7 @@ def main(argv=None):
         ap.error(f"unknown channels: {', '.join(map(str, sorted(unknown)))}")
     if getattr(args, "workers", None) is not None and args.workers < 1:
         ap.error("workers must be positive")
+    check_choices(ap, args)
     telescope = cosmology = None
     if args.command in ("table", "overview"):  # a name stays a name; a file is read here, once
         from . import cosmologies, telescopes
@@ -106,6 +140,8 @@ def main(argv=None):
         try:
             telescope = telescopes.resolve(args.telescope)
             cosmology = cosmologies.resolve(args.cosmology)
+            if getattr(args, "hours", None) is not None:
+                telescope = telescopes.observing(telescope, args.hours)
         except ValueError as error:
             ap.error(str(error))
     if args.command == "overview":
@@ -150,6 +186,8 @@ def main(argv=None):
             cosmology=cosmology,
             backend=args.backend,
             damping="local" if survey is None else survey,
+            zeta=args.zeta,
+            coupling=args.coupling,
         )
         for path in write_table(table, args.out):
             print(path)
