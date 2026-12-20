@@ -584,7 +584,7 @@ The rest of the RadioFisher lineage is elsewhere:
 
 ## Release history
 
-Unreleased. A telescope, cosmology or interferer of your own, as a JSON file kept anywhere: `--telescope`,
+1.0.2 (2026-12-20). A telescope, cosmology or interferer of your own, as a JSON file kept anywhere: `--telescope`,
 `--cosmology` (also on `rfisher table`) and `--rfi` take its path, as do `telescope=`, `cosmology=` and `rfi=` of
 `build_table`, `forecast.band_fisher`, the searched limit (`limits.channel_limit`) and the shared tolerance
 (`shared.shared_tolerances`, with `counted=` for the role of the counted bands). `telescopes.load` reads and checks
@@ -592,7 +592,7 @@ a telescope file and `telescopes.write` writes one; T_sys is a `telescopes.Syste
 reaches worker processes as data. A table records such files by name and SHA-256. Example files in
 `docs/examples`. No number changes.
 
-Also unreleased: the choices of a run without code edits. `--zeta` (the error budget), `--hours` (the retained
+Also in 1.0.2: the choices of a run without code edits. `--zeta` (the error budget), `--hours` (the retained
 time) and `--coupling` (the fraction f_c of the interferer's power that reaches the map) on `rfisher table`, and
 `zeta=`, `coupling=` and `telescopes.observing(telescope, hours)` in Python; a table at zeta has a_tol =
 zeta / abs(response_dv) and records zeta and the coupling in its inputs. A row also gives each fitted parameter's
@@ -602,21 +602,21 @@ clean error, first-order shift per mK^2 and response (`parameters`) and the shel
 telescope file may set `k_nl0` and `retained_hours`. The README opens with a quick start. Defaults give the same
 numbers bit for bit.
 
-Also unreleased: `rfisher limits` and `power_limit.power_limits` write the power limit of each channel, the smaller
+Also in 1.0.2: `rfisher limits` and `power_limit.power_limits` write the power limit of each channel, the smaller
 of its searched limit and its shared tolerance, which of the two sets it, and the shelf limit x_lim (linear and dB)
 and x_tol at the coupling, searching the channels in parallel with progress lines, writing each search as it ends
 and reusing them with `--resume`. On the record of the dissertation's searches and shared tolerances they give its
 power limits and the article's shelf limits. A counted channel outside every survey bin of `edges` has no shared
 tolerance.
 
-Also unreleased: the single-dish observing modes of RadioFisher. A telescope's `mode` may be `dish` (dishes in
+Also in 1.0.2: the single-dish observing modes of RadioFisher. A telescope's `mode` may be `dish` (dishes in
 single-dish mode, each dish's autocorrelation, no baselines) or `combined` (a dish array's cross- and
 autocorrelations, the inverse noise powers added), in a telescope file (validated, and written back by
 `telescopes.write`) or in Python; `radiofisher.dish_response` is RadioFisher's single-dish beam. The noise matches
 RadioFisher's at fe25f96 (`tests/data/single_dish_fe25f96.json`, made by `tools/single_dish_reference.py`). An
 example single-dish file in `docs/examples`. The `icyl` and `idish` numbers do not change.
 
-Also unreleased: RadioFisher's residual of foreground subtraction, `radiofisher.foreground_power`, a covariance
+Also in 1.0.2: RadioFisher's residual of foreground subtraction, `radiofisher.foreground_power`, a covariance
 added to the noise when a telescope's experiment sets `epsilon_fg` (in a telescope file or in Python), with the
 foreground components of Bull et al. (2015), Table 1 (`radiofisher.FOREGROUNDS`). It matches RadioFisher's `Cfg`
 at fe25f96 (`tests/data/foreground_fe25f96.json`, made by `tools/foreground_reference.py`). Off by default, so
