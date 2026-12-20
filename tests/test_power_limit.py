@@ -61,7 +61,9 @@ def test_the_record_gives_its_power_limits_and_the_article_shelf_limits(recorded
         binds = RECORD["shared"]["channels"][c]["binds"]
         assert r["set_by"] == binds, c
         assert round(r["x_lim"] * 1e6, 4) == ARTICLE_X_LIM[int(c)], c
-        assert r["x_tol"] == r["x_lim"] and r["x_tol_db"] == r["x_lim_db"] == 10 * math.log10(r["x_lim"])
+        assert r["x_tol"] == r["x_lim"] and r["x_tol_db"] == r["x_lim_db"]
+        # np.log10 and math.log10 may differ in the last bit
+        assert r["x_lim_db"] == pytest.approx(10 * math.log10(r["x_lim"]), rel=1e-15)
     # tables/shelf_limit_numbers.tex: -54.6 dB on channel 21, -58.1 dB on channels 35 and 36, channel 29 at 1.94e-6
     dbs = {c: r["x_lim_db"] for c, r in by_channel.items()}
     assert max(dbs, key=dbs.get) == 21 and round(dbs[21], 1) == -54.6
