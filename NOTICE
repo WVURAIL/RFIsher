@@ -27,9 +27,11 @@ and survey bins RFIsher uses.
 
 Modifications (Dylan Gormley, 2026). radiofisher.py keeps one path of
 RadioFisher: one redshift bin of a flat LambdaCDM cosmology, the Kaiser
-redshift-space HI signal, the cylinder or dish interferometer noise and the BAO-shift
-dilations, with a direct BAO derivative and a hook (expt['P_res']) for a power
-that is not part of the model. The functions have PEP 8 names and type hints,
+redshift-space HI signal, the noise of the cylinder and dish interferometers, of
+dishes in single-dish (autocorrelation) mode (dish_response) and of the two dish
+modes combined, and the BAO-shift dilations, with a direct BAO derivative and a hook (expt['P_res']) for a power
+that is not part of the model. The combined mode, which RadioFisher at fe25f96
+leaves unimplemented, adds the inverse noise powers of the two dish modes. The functions have PEP 8 names and type hints,
 the constants come from scipy.constants, and the model's values are computed
 from them (the SI speed of light, the measured 21 cm frequency, a brightness
 prefactor from constants); the published code's rounded values are kept only

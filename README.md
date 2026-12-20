@@ -111,18 +111,36 @@ and so do `telescope=`, `cosmology=` and `rfi=` in Python. A telescope file, `do
 
     rfisher table --out out/mine --telescope my/telescope.json --rfi my/interferer.json --damping local
 
-`experiment` holds the keys the forecast reads (`radiofisher.prepare_bin`), in its units: `mode`, `idish` for
-dishes or `icyl` for cylinders (which also give `Ncyl` and the illuminated area of one, `cyl_area` [m^2]); `Ndish`,
-the receivers (dishes, or the feeds of all cylinders); `Nbeam`, beams per receiver; `Ddish`, the dish diameter or
-the cylinder width [m]; `Tsys_K`, the total system temperature [K], a number or a table
-`{"frequency_mhz": [...], "kelvin": [...]}` interpolated linearly, which must cover the band; the band, from
-`survey_numax - survey_dnutot` to `survey_numax` [MHz]; the channel width `dnu` [MHz]; and the sky area `Sarea`
-[rad^2], here 15,000 deg^2 times (pi/180)^2. Optional, with their defaults: `effic` (aperture efficiency, 0.7),
-`npol` (polarizations, 2), `kfg_fac` (foreground-cut factor, 1: the foreground cut is k_par > kfg_fac * 2 pi
-nu_21 / (survey_dnutot * r_nu)), `k_nl0` (the nonlinear scale at z = 0 [Mpc^-1], 0.14; the forecast keeps k below
-k_NL = k_nl0 (1 + z)^(2 / (2 + n_s))) and `retained_hours` (the retained time [h], one Julian year, 8766). The 21 cm
-line is that of every telescope (`telescopes.SURVEY`), and so are k_nl0 and the retained time where a file does not
-give them. `--hours` overrides the file's retained time, as `telescopes.observing(telescope, hours)` does in Python.
+`experiment` holds the keys the forecast reads (`radiofisher.prepare_bin`), in its units: `mode`, the observing mode
+(below); `Ndish`, the receivers (dishes, or the feeds of all cylinders); `Nbeam`, beams per receiver (the beams of a
+multi-beam feed); `Ddish`, the dish diameter or the cylinder width [m]; `Tsys_K`, the total system temperature [K],
+a number or a table `{"frequency_mhz": [...], "kelvin": [...]}` interpolated linearly, which must cover the band;
+the band, from `survey_numax - survey_dnutot` to `survey_numax` [MHz]; the channel width `dnu` [MHz]; and the sky
+area `Sarea` [rad^2], here 15,000 deg^2 times (pi/180)^2. Optional, with their defaults: `effic` (aperture
+efficiency, 0.7), `npol` (polarizations, 2), `kfg_fac` (foreground-cut factor, 1: the foreground cut is k_par >
+kfg_fac * 2 pi nu_21 / (survey_dnutot * r_nu)), `k_nl0` (the nonlinear scale at z = 0 [Mpc^-1], 0.14; the forecast
+keeps k below k_NL = k_nl0 (1 + z)^(2 / (2 + n_s))) and `retained_hours` (the retained time [h], one Julian year,
+8766). The 21 cm line is that of every telescope (`telescopes.SURVEY`), and so are k_nl0 and the retained time where
+a file does not give them. `--hours` overrides the file's retained time, as `telescopes.observing(telescope, hours)`
+does in Python.
+
+The observing modes are RadioFisher's (Bull et al. 2015, Section 2.2), with its names (`radiofisher.MODES`):
+
+- `icyl`, a cylinder interferometer: the cross-correlations of the feeds; the experiment also gives the cylinders,
+  `Ncyl`, and the illuminated area of one, `cyl_area` [m^2].
+- `idish`, a dish interferometer: the cross-correlations of the dishes.
+- `dish`, dishes in single-dish mode: each dish's autocorrelation, with `Nbeam` beams per dish. Every transverse
+  scale is measured, down to the resolution of the dish's beam (FWHM lambda / `Ddish`), and the file has no
+  `baselines`. The survey area must hold the beams of one dish, `Sarea` >= `Nbeam` (lambda / D)^2 / (16 ln 2).
+  `docs/examples/single_dish.json` is an example.
+- `combined`, a dish array's cross- and autocorrelations together: the inverse noise powers of `idish` and `dish`
+  add, 1 / C_N = 1 / C_N(idish) + 1 / C_N(dish), as if both were recorded for the whole time. The autocorrelations
+  measure the large transverse scales that no baseline reaches, and the baselines the small scales that the dish's
+  beam smooths away.
+
+`radiofisher.noise_power` gives each mode's noise with its equation. The noise of `dish` is RadioFisher's
+(`dish_response` at fe25f96) to 5e-14, and that of `combined` the inverse-noise sum of RadioFisher's two modes
+(`tests/test_single_dish.py`); RadioFisher itself leaves the combined mode unimplemented.
 
 `baselines` gives each baseline selection's n(d) table in meters (`telescopes/baselines.py` describes the format),
 a path relative to the file or absolute; the first is the default. `telescopes.baselines.build_aperture` makes the
@@ -132,13 +150,13 @@ that way; docs/EXAMPLES.md makes the example's); `telescopes.baselines.build` co
 `survey_z_edges`, optional, are the survey's redshift bin edges, for the survey prior on the damping. A telescope
 without them needs `--damping local`, so that each channel fits its own s_NL, and cannot run `rfisher overview`.
 
-`telescopes.load(path)` reads and checks a file: a missing or unknown key, a missing baseline table, a T_sys table
-or survey bins outside the band are refused with the file's name. `telescopes.write("hirax", "my/hirax.json")`
-writes a shipped telescope as a file, with a copy of its baseline table beside it, to start one's own from. In
-Python a telescope can also be a `telescopes.Telescope(description, experiment, baselines, survey_z_edges)`, its
-`"Tsys_tot(z)"` a `telescopes.SystemTemperature` so that worker processes receive it. chime, chord and hirax are
-shipped; chord is a nominal CHORD (a 22 x 24 grid of 6 m dishes) and hirax a nominal HIRAX (the planned 32 x 32
-grid of 6 m dishes, 7 m apart), not designs of record.
+`telescopes.load(path)` reads and checks a file: a missing or unknown key (each mode's keys above, all positive
+numbers), a missing baseline table, a T_sys table or survey bins outside the band are refused with the file's name.
+`telescopes.write("hirax", "my/hirax.json")` writes a shipped telescope as a file, with a copy of its baseline table
+beside it, to start one's own from. In Python a telescope can also be a `telescopes.Telescope(description,
+experiment, baselines, survey_z_edges)`, its `"Tsys_tot(z)"` a `telescopes.SystemTemperature` so that worker
+processes receive it. chime, chord and hirax are shipped; chord is a nominal CHORD (a 22 x 24 grid of 6 m dishes)
+and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m apart), not designs of record.
 
 - A cosmology file has the form of the shipped ones (`cosmologies/planck2018.json`): its description, its source,
   its parameters (h, ombh2, ns, sigma_8, N_eff, mnu [eV] and either omch2 or omega_M_0) and its P(k) table, a path
@@ -504,8 +522,9 @@ published["sigma_fs8"]  # sigma(f sigma_8) per bin
 ## What is not here, and where to find it
 
 The backend keeps only what the CHIME forecast uses, plus the options another
-telescope would set in its experiment dict (receiver polarizations `npol`,
-beams `Nbeam`, aperture efficiency `effic`, foreground-cut factor `kfg_fac`).
+telescope would set in its experiment dict (the observing modes `idish`, `dish`
+and `combined`, receiver polarizations `npol`, beams `Nbeam`, aperture
+efficiency `effic`, foreground-cut factor `kfg_fac`).
 The rest of the RadioFisher lineage is elsewhere:
 
 - The original RadioFisher, about 33,000 lines of Python: the other
@@ -577,6 +596,13 @@ and x_tol at the coupling, searching the channels in parallel with progress line
 and reusing them with `--resume`. On the record of the dissertation's searches and shared tolerances they give its
 power limits and the article's shelf limits. A counted channel outside every survey bin of `edges` has no shared
 tolerance.
+
+Also unreleased: the single-dish observing modes of RadioFisher. A telescope's `mode` may be `dish` (dishes in
+single-dish mode, each dish's autocorrelation, no baselines) or `combined` (a dish array's cross- and
+autocorrelations, the inverse noise powers added), in a telescope file (validated, and written back by
+`telescopes.write`) or in Python; `radiofisher.dish_response` is RadioFisher's single-dish beam. The noise matches
+RadioFisher's at fe25f96 (`tests/data/single_dish_fe25f96.json`, made by `tools/single_dish_reference.py`). An
+example single-dish file in `docs/examples`. The `icyl` and `idish` numbers do not change.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).

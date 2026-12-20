@@ -34,13 +34,17 @@ def unit_power(k, mu, cn, cs):
 
 def _support(cosmo, expt, k_range=None):
     """The supported modes: the foreground cut kfg, the nonlinear scale knl (capped at k_range's kmax) and the
-    transverse segments [lo, hi] of k_perp that a baseline samples, below sqrt(knl^2 - kfg^2)."""
+    transverse segments [lo, hi] of k_perp that a baseline samples, below sqrt(knl^2 - kfg^2). A dish's
+    autocorrelation samples every k_perp (radiofisher.AUTOCORRELATION_MODES), so there the one segment is
+    [0, sqrt(knl^2 - kfg^2)]."""
     from .science.bao import radiofisher as rf
 
-    density = expt["n(x)"]
-    knots, values = np.asarray(density.x), np.asarray(density.y)
-    if np.any(values < 0) or not np.isfinite(values).all():
-        raise ValueError("baseline density must be finite and nonnegative")
+    autocorrelation = expt.get("mode") in rf.AUTOCORRELATION_MODES
+    if not autocorrelation:
+        density = expt["n(x)"]
+        knots, values = np.asarray(density.x), np.asarray(density.y)
+        if np.any(values < 0) or not np.isfinite(values).all():
+            raise ValueError("baseline density must be finite and nonnegative")
     kfg, knl = rf.mode_limits(cosmo, expt)
     if k_range is not None:
         kmin, kmax = k_range
@@ -49,6 +53,8 @@ def _support(cosmo, expt, k_range=None):
         knl = min(knl, kmax)
     if not 0 <= kfg < knl:
         raise ValueError("normalization requires positive supported mode volume")
+    if autocorrelation:
+        return kfg, knl, np.array([0.0]), np.array([np.sqrt(knl**2 - kfg**2)])
     nu = expt["nu_line"] / (1 + cosmo["z"])
     # The baseline table is piecewise linear and has no physical support
     # outside its knots. Its tiny extrapolation sentinel is not a baseline.
