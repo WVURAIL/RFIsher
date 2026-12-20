@@ -9,7 +9,9 @@ split equally among the M_b counted channels whose band overlaps bin b:
     a_share,c = min over the bins b that channel c overlaps of  zeta / (M_b |R_cb|)
 
 R_cb is the first-order shift of the distance of bin b, in units of its
-joint error, per unit residual power (mK^2) in channel c. With every channel
+joint error, per unit residual power (mK^2) in channel c. target= puts any
+target of tolerance.target_tolerance on the per-bin parameters (A, b sigma_8,
+f sigma_8 and the dilations) in place of the distance. With every channel
 of bin b at most at its shared tolerance, the first-order shift of the bin is
 at most zeta by the triangle inequality, whichever of its channels are kept.
 The power limit of a channel is the smaller of its searched limit and a_share.
@@ -44,7 +46,7 @@ from ... import residual, telescopes
 from ...bands import Band
 from . import forecast
 from .damping import survey_bands
-from .tolerance import DV_WEIGHTS, RESIDUAL, tolerance
+from .tolerance import RESIDUAL, target_weights, tolerance
 
 PER_BIN = ("A", "bs8", "fs8", "aperp", "apar")
 COUNTED = "dtv"  # the role of the bands that share a bin's tolerance
@@ -83,13 +85,24 @@ def _map(function, items, workers):
         return list(pool.map(function, items))
 
 
-def joint_response(bins: list, shared: bool = True):
+def bin_target(target=None) -> dict:
+    """The weights of a target of the survey bins over the per-bin parameters PER_BIN (default: D_V, "dv")."""
+    weights = target_weights("dv" if target is None else target)
+    if not weights:
+        raise ValueError("the target needs at least one weighted parameter")
+    if unknown := sorted(set(weights) - set(PER_BIN)):
+        raise ValueError(f"a target of the survey bins weighs the per-bin parameters {PER_BIN}, not {unknown}")
+    return weights
+
+
+def joint_response(bins: list, shared: bool = True, target=None):
     """The joint fit of the bins (bin_forecast results).
 
     Returns sigma, the error of each bin's ln D_V; R, with R[j, i] the shift of bin j's distance, in units of
     sigma[j], per unit power in bin i; and the shift of s_NL (one row, or one per bin with shared=False) per
-    unit power in bin i.
+    unit power in bin i. With a target (bin_target), sigma and R are the target's in each bin.
     """
+    weights = bin_target(target)
     n, per = len(bins), PER_BIN + (() if shared else ("s_NL",))
     size = n * len(per) + (1 if shared else 0)
     F = np.zeros((size, size))
@@ -102,7 +115,8 @@ def joint_response(bins: list, shared: bool = True):
     cov = np.linalg.inv(F)
     w = np.zeros((n, size))
     for i in range(n):
-        w[i, i * len(per) + per.index("aperp")], w[i, i * len(per) + per.index("apar")] = DV_WEIGHTS
+        for parameter, weight in weights.items():
+            w[i, i * len(per) + per.index(parameter)] = weight
     sigma = np.sqrt(np.einsum("ij,jk,ik->i", w, cov, w))
     damping = [size - 1] if shared else [i * len(per) + per.index("s_NL") for i in range(n)]
     return sigma, (w @ cov @ B.T) / sigma[:, None], cov[damping] @ B.T
@@ -137,6 +151,7 @@ def shared_tolerances(
     counted: str = COUNTED,
     telescope=None,
     cosmology=None,
+    target=None,
     **options,
 ) -> dict:
     """The shared tolerance of every counted channel (by default the DTV channels 14 to 36, with the control 37).
@@ -145,9 +160,10 @@ def shared_tolerances(
     channels that share a bin's tolerance. telescope (a name, a telescope file or a telescopes.Telescope) and
     cosmology (a name, a cosmology file or a cosmologies.Cosmology) set the forecast's expt and cosmo, as
     forecast.prepare_named; ``options`` (cosmo, expt) go to forecast.prepare for the bins and the channels in
-    their place. Returns
+    their place. target (bin_target) replaces the distance of each bin. Returns
 
         zeta
+        target    the target's weights, when one is given
         bins      per survey bin: z, mhz, the joint error sigma_joint, the counted channels that overlap it and
                   their number M_b
         channels  per channel: its bins, the power per unit power it puts in each survey bin, its response
@@ -155,6 +171,7 @@ def shared_tolerances(
                   under both dampings ("shared", "own": tolerance_mK2, bin, per_bin_mK2)
     """
     channels = _bands.channels() if channels is None else list(channels)
+    weights = bin_target(target)
     if not any(c.role == counted for c in channels):
         raise ValueError(f"no channel has the counted role {counted!r}; give counted= the role of the channels")
     options = forecast.chosen(dict(options, telescope=telescope, cosmology=cosmology))
@@ -162,8 +179,8 @@ def shared_tolerances(
         edges = telescopes.survey_z_edges(telescopes.DEFAULT_TELESCOPE if telescope is None else telescope)
     survey = survey_bands(edges)
     bins = _map(partial(bin_forecast, **options), survey, workers)
-    sigma, shared_response, _ = joint_response(bins, shared=True)
-    responses = {"shared": shared_response, "own": joint_response(bins, shared=False)[1]}
+    sigma, shared_response, _ = joint_response(bins, shared=True, target=weights)
+    responses = {"shared": shared_response, "own": joint_response(bins, shared=False, target=weights)[1]}
     volumes = _map(partial(mode_volume, **options), channels, workers)
     power = {
         c.channel: np.array([overlap(c, b) * m / b["mode_volume"] for b in bins])
@@ -186,6 +203,7 @@ def shared_tolerances(
         rows.append(row)
     return {
         "zeta": zeta,
+        **({} if target is None else {"target": weights}),
         "bins": [
             {
                 "bin": i,

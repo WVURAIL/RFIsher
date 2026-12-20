@@ -13,16 +13,19 @@ CHIME Overview:
     ln alpha_V = 2/3 ln alpha_perp + 1/3 ln alpha_par
     sigma_dv = sqrt(w C w), where w = (2/3, 1/3) on the dilations
     response_dv = (w . bias) / sigma_dv, per unit additive power
-    a_tol = 1 / |response_dv|
+    a_tol = zeta / |response_dv|
 
-At a_tol, the modeled bias equals one clean standard deviation. Since
-alpha_V = D_V_fid / D_V, the physical distance shift has the opposite sign,
+At a_tol, the modeled bias equals zeta clean standard deviations (by
+default zeta = 1, one). Since alpha_V = D_V_fid / D_V, the physical
+distance shift has the opposite sign,
 delta ln D_V / sigma_dv = -a * response_dv. Schema v3 stores the
 ln(alpha_V) projection in bias_dv_per_unit_a.
 
 target_tolerance gives the same tolerance for any linear combination of
 fitted parameters. It also accepts the projection B from another Fisher
-code in place of the '_Pres' column.
+code in place of the '_Pres' column. tolerance also gives each fitted
+parameter's clean error, its first-order shift per unit power and their
+ratio ("parameters").
 
 Both take damping_information, a Gaussian prior on s_NL (Mpc^-4) that stands
 for the rest of the survey, which shares s_NL with the channel (damping.py).
@@ -38,6 +41,22 @@ DILATIONS = ("aperp", "apar")
 DV_WEIGHTS = np.array([2 / 3, 1 / 3])
 RESIDUAL = "_Pres"
 TARGETS = {"dv": {"aperp": 2 / 3, "apar": 1 / 3}, "aperp": {"aperp": 1.0}, "apar": {"apar": 1.0}, "fs8": {"fs8": 1.0}}
+
+
+def check_zeta(zeta) -> float:
+    """The error budget zeta, refused unless it is a finite, positive number."""
+    if isinstance(zeta, bool) or not isinstance(zeta, (int, float)) or not np.isfinite(zeta) or zeta <= 0:
+        raise ValueError(f"zeta must be a finite, positive number, not {zeta!r}")
+    return zeta
+
+
+def target_weights(target) -> dict:
+    """The weights of a target: a name in TARGETS or a mapping of fitted parameter to coefficient."""
+    if isinstance(target, str):
+        if target not in TARGETS:
+            raise ValueError(f"unknown target {target!r}; choose one of {', '.join(TARGETS)} or give the weights")
+        return dict(TARGETS[target])
+    return dict(target)
 
 
 def real_array(values, label: str) -> np.ndarray:
@@ -98,15 +117,18 @@ def target_tolerance(
     residual=RESIDUAL,
     bias_projection=None,
     damping_information: float = 0.0,
+    zeta: float = 1.0,
 ) -> dict:
     """Clean error, bias, response and tolerance of sum(weights[p] * p) over fitted parameters.
 
     weights is a name in TARGETS or a mapping of fitted parameter to
     coefficient. B comes from the residual column of F or, for another
-    Fisher code, from bias_projection in the order of names.
+    Fisher code, from bias_projection in the order of names. The tolerance
+    is the power that shifts the target by zeta clean errors.
     """
     fitted = tuple(fitted)
-    weights = TARGETS[weights] if isinstance(weights, str) else dict(weights)
+    check_zeta(zeta)
+    weights = target_weights(weights)
     if not weights:
         raise ValueError("the target needs at least one weighted parameter")
     unknown = set(weights) - set(fitted)
@@ -135,13 +157,15 @@ def target_tolerance(
         "sigma": sigma,
         "bias_per_unit_a": bias,
         "response": response,
-        "a_tol": float(1 / abs(response)) if response else float("inf"),
+        "a_tol": float(zeta / abs(response)) if response else float("inf"),
         "condition": result.condition,
     }
 
 
-def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> dict:
-    """Clean D_V uncertainty, signed dilation projection, response and tolerance."""
+def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0, zeta: float = 1.0) -> dict:
+    """Clean D_V uncertainty, signed dilation projection, response and tolerance (zeta errors), and each fitted
+    parameter's clean error, first-order shift per unit power and response ("parameters")."""
+    check_zeta(zeta)
     F = with_damping_prior(F, names, damping_information)
     result = summarize_fisher(F, names, FITTED, residual=RESIDUAL)
     if result.bias is None:
@@ -157,13 +181,17 @@ def tolerance(F: np.ndarray, names: list, damping_information: float = 0.0) -> d
         "sigma_dv": sigma_dv,
         "bias_dv_per_unit_a": bias_ln_alpha_v,
         "response_dv": response_dv,
-        "a_tol": float(1 / abs(response_dv)) if response_dv else float("inf"),
+        "a_tol": float(zeta / abs(response_dv)) if response_dv else float("inf"),
         "dilations": {
             "sigma": dilations.sigma.tolist(),
             "bias_per_unit_a": dilations.bias.tolist(),
             "response": (dilations.bias / dilations.sigma).tolist(),
             "covariance": dilations.covariance.tolist(),
             "correlation": float(dilations.covariance[0, 1] / np.prod(dilations.sigma)),
+        },
+        "parameters": {
+            p: {"sigma": float(s), "bias_per_unit_a": float(b), "response": float(b / s)}
+            for p, s, b in zip(FITTED, result.sigma, result.bias, strict=True)
         },
         "condition": result.condition,
     }

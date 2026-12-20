@@ -313,3 +313,29 @@ def normalization(cosmo, expt, k_range=None):
         "power_scale": float(temperature**2 / volume),
         "relation": "a = power_scale * x**2",
     }
+
+
+def check_coupling(coupling) -> float:
+    """The coupling f_c, refused unless 0 < f_c <= 1."""
+    if isinstance(coupling, bool) or not isinstance(coupling, (int, float)) or not 0 < coupling <= 1:
+        raise ValueError(f"the coupling must be a number with 0 < f_c <= 1, not {coupling!r}")
+    return coupling
+
+
+def shelf_level(power: float, power_scale: float, coupling: float = 1.0) -> float:
+    """The shelf level x of a residual power (mK^2): a = coupling * power_scale * x**2, so x = sqrt(a / power_scale)
+    / sqrt(coupling).
+
+    power_scale is beta_c = T_sys^2 / M_c (normalization). The coupling f_c is the fraction of the interferer's power
+    T_int^2 = (T_sys x)^2 that reaches the map; at full coupling (1) x is the shelf limit of the power, and at a
+    smaller coupling every level rises by 1 / sqrt(f_c).
+    """
+    check_coupling(coupling)
+    if not np.isfinite(power) or power < 0 or not np.isfinite(power_scale) or power_scale <= 0:
+        raise ValueError("a shelf level needs a finite, nonnegative power and a finite, positive power_scale")
+    return float(np.sqrt(power / power_scale) / np.sqrt(coupling))
+
+
+def decibels(x: float) -> float:
+    """A level ratio x in dB, 10 log10(x): x is a ratio of power spectral densities."""
+    return float(10 * np.log10(x))

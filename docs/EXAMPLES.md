@@ -71,8 +71,8 @@ the cosmology names beside it, and give the files in place of shipped names:
     rfisher table --out out/mine --telescope my/telescope.json --cosmology my/cosmology.json \
         --rfi my/interferer.json --template my/interferer.json --channels 1,2 --damping local --workers 2
 
-The table records each file by its name and SHA-256. The README's "Your own telescope, cosmology or interferer"
-gives the keys of each file; nothing inside the installed package is edited.
+The table records each file by its name and SHA-256. The README's "Your own telescope" gives the keys of each
+file; nothing inside the installed package is edited.
 
 The baseline table is made from the layout. Each pair of dishes at least one diameter apart is spread over the uv
 coverage of its two apertures, on bins of 0.5 m from zero to two empty bins past the longest baseline's coverage:
@@ -95,4 +95,4 @@ telescopes.write("hirax", "my/hirax.json")
 ```
 
 A P(k) table for another cosmology is made with `rfisher.pk_cache.build_pk_cache`, which needs the optional camb
-(`pip install "rfisher[pk]"`). For a forecast from another Fisher code, see "Your own forecast" in the README.
+(`pip install "rfisher[pk]"`). For a forecast from another Fisher code, see "Your own Fisher matrix" in the README.

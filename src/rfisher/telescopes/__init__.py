@@ -11,7 +11,8 @@ A telescope is a Telescope: its description, the keys the backend reads
 channel width), its baseline-density tables by selection (the first is the
 default) and, where it has them, its survey bins (the Overview reproduction
 and the survey prior on the damping use them). SURVEY completes every
-telescope. The shipped ones are the entries of TELESCOPES; any other is a
+telescope, except where a telescope sets k_NL,0 or its retained hours for
+itself (its experiment's k_nl0 and retained_hours). The shipped ones are the entries of TELESCOPES; any other is a
 telescope file (load; write makes one from any telescope) or a Telescope
 made in Python, its T_sys a SystemTemperature. Every function here takes a
 name, the path of a telescope file or a Telescope.
@@ -34,13 +35,16 @@ A telescope file is JSON:
                       dnu             the channel width [MHz]
                       Sarea           the survey area [rad^2], deg^2 times (pi / 180)^2
                     and optionally effic (aperture efficiency, 0.7 if not given), npol (polarizations,
-                    2) and kfg_fac (foreground-cut factor, 1)
+                    2), kfg_fac (foreground-cut factor, 1), k_nl0 (the nonlinear scale at z = 0
+                    [Mpc^-1], SURVEY's 0.14) and retained_hours (the retained time [h], SURVEY's
+                    Julian year, 8766 h)
     baselines       baseline selection -> its n(d) table in meters (baselines.py), a path relative to the
                     telescope file or absolute; the first selection is the default
     survey_z_edges  the survey's redshift bin edges (optional); without them a table needs damping "local"
 
-The retained time, the 21 cm line and k_NL,0 are SURVEY's, as for every
-telescope.
+The 21 cm line is SURVEY's for every telescope, and so are the retained
+time and k_NL,0 unless the experiment gives them. observing(telescope,
+hours) is the telescope with another retained time.
 """
 
 import copy
@@ -63,7 +67,7 @@ from .temperature import SystemTemperature
 
 RETAINED_HOURS = Julian_year / hour  # one retained (Julian) year of kept data, 8766 h
 
-# The survey settings every telescope shares
+# The survey settings every telescope shares, unless its experiment sets k_nl0 or retained_hours (OWN_SURVEY_KEYS)
 SURVEY = {
     "ttot": Julian_year * mega,  # Total integration time, one Julian year [MHz^-1]
     "nu_line": NU21_MHZ,  # Rest-frame freq. of emission line [MHz]
@@ -75,7 +79,7 @@ class Telescope(NamedTuple):
     """One telescope. The baseline tables are 'n(d)' files in meters (telescopes/baselines.py)."""
 
     description: str  # as a table records it
-    experiment: dict  # the keys radiofisher.prepare_bin reads, without SURVEY
+    experiment: dict  # the keys radiofisher.prepare_bin reads, without SURVEY (but k_nl0 and retained_hours if its own)
     baselines: dict  # baseline selection -> its n(d) table; the first is the default
     survey_z_edges: tuple | None = None  # the survey's redshift bin edges, where the telescope has them
     source: str | None = None  # the telescope file it was read from (load), if any
@@ -97,7 +101,8 @@ FILE_KEYS = {"description", "experiment", "baselines"}  # and, optionally, OPTIO
 OPTIONAL_FILE_KEYS = {"source", "survey_z_edges"}
 EXPERIMENT_KEYS = {"mode", "Ndish", "Nbeam", "Ddish", "Tsys_K", "survey_numax", "survey_dnutot", "dnu", "Sarea"}
 CYLINDER_KEYS = {"Ncyl", "cyl_area"}  # required for mode "icyl", refused for "idish"
-OPTIONAL_EXPERIMENT_KEYS = {"effic", "npol", "kfg_fac"}
+OWN_SURVEY_KEYS = {"k_nl0", "retained_hours"}  # survey settings a telescope may set for itself
+OPTIONAL_EXPERIMENT_KEYS = {"effic", "npol", "kfg_fac"} | OWN_SURVEY_KEYS
 
 
 def _number(value) -> bool:
@@ -256,17 +261,37 @@ def baselines_used(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE,
 
 
 def inputs(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE) -> dict:
-    """A copy of the telescope's keys completed by SURVEY (one Julian year), before experiment() sets the hours
-    and the baseline table."""
-    return copy.deepcopy({**entry(telescope).experiment, **SURVEY})
+    """A copy of the telescope's keys completed by SURVEY (one Julian year), its own k_nl0 in place of SURVEY's,
+    before experiment() sets the hours and the baseline table."""
+    given = entry(telescope).experiment
+    expt = {**{k: v for k, v in given.items() if k != "retained_hours"}, **SURVEY}
+    if "k_nl0" in given:
+        expt["k_nl0"] = given["k_nl0"]
+    return copy.deepcopy(expt)
+
+
+def retained_hours(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE) -> float:
+    """The telescope's retained time [h]: its experiment's retained_hours, else RETAINED_HOURS (a Julian year)."""
+    return entry(telescope).experiment.get("retained_hours", RETAINED_HOURS)
+
+
+def observing(telescope: str | os.PathLike | Telescope, hours: float) -> Telescope:
+    """The telescope with ``hours`` of retained data in place of its own: its experiment's retained_hours set and
+    its description ending in the hours, so that a table records them."""
+    if isinstance(hours, bool) or not _number(hours) or hours <= 0:
+        raise ValueError(f"retained hours must be finite and positive, not {hours!r}")
+    given = entry(telescope)
+    experiment = dict(given.experiment, retained_hours=hours)
+    return given._replace(description=f"{given.description}, {hours:g} retained hours", experiment=experiment)
 
 
 def experiment(
-    hours: float = RETAINED_HOURS,
+    hours: float | None = None,
     baselines: str | None = None,
     telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE,
 ) -> dict:
-    """The telescope, by default CHIME as in the CHIME Overview, observing for ``hours`` of retained data.
+    """The telescope, by default CHIME as in the CHIME Overview, observing for ``hours`` of retained data (None:
+    the telescope's own, retained_hours).
 
     ``baselines`` names one of the telescope's baseline tables; None is its default. CHIME's are
     "inter-cylinder" (the default, since CHIME's analyses drop the intra-cylinder pairs) and "all" (every pair of
@@ -274,6 +299,7 @@ def experiment(
     """
     telescope = entry(telescope)
     selection = baselines_used(telescope, baselines)
+    hours = retained_hours(telescope) if hours is None else hours
     if not math.isfinite(hours) or hours <= 0:
         raise ValueError("retained hours must be finite and positive")
     expt = inputs(telescope)
