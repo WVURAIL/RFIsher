@@ -12,16 +12,41 @@ fitted distance by zeta errors.
 RFIsher needs Python 3.12 or later.
 
     pip install rfisher
-    rfisher table --out out/table --workers 4
+    rfisher limits --out out/limits --channels 29
 
-The command forecasts CHIME (the CHIME Overview's telescope, on its inter-cylinder baselines, one retained year) in
-each 6 MHz ATSC television channel, 14 to 36, and channel 37, the control, with a flat residual. It writes
-`out/table/channel_table.csv`, one line per channel:
+The command takes the channel table shipped with the package, CHIME (the CHIME Overview's telescope, on its
+inter-cylinder baselines, one retained year) in each 6 MHz ATSC television channel, 14 to 36, and channel 37, the
+control, with a flat residual. It writes the power limit and the shelf limit of channel 29 to
+`out/limits/power_limits.csv`:
 
 | Column | What it holds |
 |---|---|
 | `channel`, `role` | the channel number and its role (`dtv`, or `control` for channel 37) |
 | `low_mhz`, `high_mhz` | the band [MHz] |
+| `searched_limit_mK2` | the largest residual power [mK^2] at which a finite-amplitude fit shifts the distance D_V by less than zeta statistical errors |
+| `shared_tolerance_mK2` | the tolerance of the survey redshift bin the channel lies in, split equally among the television channels in that bin (empty for the control) |
+| `power_limit_mK2` | a_lim, the smaller of the two |
+| `set_by` | which of the two sets it: `searched_limit` or `shared_tolerance` |
+| `x_lim`, `x_lim_db` | the shelf limit: the interferer's level, as a fraction of the system temperature T_sys, at which its power reaches a_lim at full coupling, and 10 log10 of it |
+| `x_tol`, `x_tol_db` | the same at the coupling f_c (`--coupling`), x_lim / sqrt(f_c) |
+
+For channel 29 the power limit is 1.71e-10 mK^2, set by the shared tolerance, and the shelf limit is 1.94e-6, or
+-57.13 dB. A search takes ten minutes to two hours per channel on one CPU. Channels 16 to 18 take hours, and their
+refits at orders (16, 32) and (32, 16) hold about 30 GB each. Without `--channels` every channel is searched, one per
+worker process (`--workers`, by default every CPU), so give as many workers as memory allows. Each search is
+written to `out/limits/searches` as it ends, and `--resume` reuses them, so a run that stops can go on.
+`power_limits.json` holds the same rows with each search's summary. The shelf level x relates to the power by `a = f_c * power_scale * x**2`,
+with `power_scale` = T_sys^2 / M_c and M_c the channel's mode volume (`normalization` in each table row).
+
+The table itself is a forecast of each channel:
+
+    rfisher table --out out/table --workers 4
+
+writes `out/table/channel_table.csv`, one line per channel:
+
+| Column | What it holds |
+|---|---|
+| `channel`, `role`, `low_mhz`, `high_mhz` | as above |
 | `z_center` | the redshift of the 21 cm line at the band center |
 | `sigma_dv` | sigma_d, the forecast fractional error of the volume distance D_V |
 | `response_dv` | R_c, the first-order shift of ln alpha_V in errors per mK^2 of residual power, signed (D_V moves the other way) |
@@ -30,29 +55,31 @@ each 6 MHz ATSC television channel, 14 to 36, and channel 37, the control, with 
 
 `out/table/channel_table.json` holds the same rows and more: each fitted parameter's clean error, first-order shift
 per mK^2 and response (`parameters`), the shelf level of `a_tol` (`shelf_tolerance`, and in dB as
-`shelf_tolerance_db`), the inputs and the provenance. The shelf level x is the interferer's brightness temperature
-as a fraction of the system temperature, `a = f_c * power_scale * x**2`, with `power_scale` = T_sys^2 / M_c, M_c
-the channel's mode volume (`normalization` in each row), and f_c the coupling below.
+`shelf_tolerance_db`), the inputs and the provenance. `rfisher limits --table out/table/channel_table.json` takes
+it in place of the shipped table.
 
 The choices of a run are options:
 
-- `--zeta` (default 1): the error budget, the number of statistical errors a tolerance allows the distance to
-  shift. Every tolerance scales with it.
+- `--zeta` (default 1, or the table's for `rfisher limits`): the error budget, the number of statistical errors a
+  limit allows the distance to shift. Every tolerance scales with it to first order.
 - `--hours` (default: the telescope's, one Julian year, 8766 h): the retained hours of data. The statistical error
-  falls with exposure while a steady residual stays, so a tolerance holds at the exposure it was computed for.
+  falls with exposure while a steady residual stays, so a limit holds at the exposure it was computed for.
 - `--coupling` (default 1): f_c, the fraction of the interferer's power T_int^2 = (T_sys x)^2 that reaches the
   map, 0 < f_c <= 1. Interference that adds coherently over the integration keeps all of it (1); one whose phase is
   random from day to day, averaged over N days, keeps about 1/N. The levels rise as x_tol = x_lim / sqrt(f_c), by
   5 log10(1/f_c) dB.
 - `--telescope`, `--cosmology`, `--rfi`: a shipped name or a file of your own (the next section); `--channels`
-  picks channels; `--target apar` also gives the tolerance on another parameter.
+  picks channels; `--target apar` holds another parameter (aperp, apar or fs8) in place of D_V in `rfisher limits`,
+  and also gives its tolerance in `rfisher table`.
 
-The table gives first-order tolerances. The power limit of a channel is the smaller of two library calls: the
-searched limit (`rfisher.science.bao.limits.channel_limit`), the largest power at which a finite-amplitude fit
-shifts the distance by less than zeta errors, and the shared tolerance
-(`rfisher.science.bao.shared.shared_tolerances`), the tolerance of a survey redshift bin split among the channels
-in it. Both take `zeta=` and `target=` (a name in `tolerance.TARGETS`, dv, aperp, apar or fs8, or a mapping of
-fitted parameter to weight); `residual.shelf_level(power, power_scale, coupling)` turns a power into a level.
+`rfisher limits` searches with the table's tolerances, so a table of another telescope, cosmology, exposure or
+template is made first with `rfisher table` and given with `--table`, and the same `--telescope`, `--cosmology`,
+`--hours` and `--template` go to `rfisher limits` (a mismatch is refused). The shared tolerance uses the telescope's
+survey bins, or the redshift edges of `--edges`; without either the power limit is the searched limit. In Python,
+`rfisher.science.bao.power_limit.power_limits` gives the same result, and its parts are `limits.channel_limit` (the
+searched limit), `shared.shared_tolerances` (the shared tolerance) and `residual.shelf_level` (the level of a
+power). Each takes `zeta=` and `target=` (a name in `tolerance.TARGETS`, or a mapping of fitted parameter to
+weight).
 
 ## Your own telescope
 
@@ -386,7 +413,7 @@ measures as a Fisher backend is in development (draft PR #25, `frb-backend`).
 | `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`, `dvbt2_za`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
-| `science/bao/limits.py`, `shared.py` | the power limit: the finite-amplitude search of a channel, and the tolerance shared among the channels of a redshift bin |
+| `science/bao/limits.py`, `shared.py`, `power_limit.py` | the power limit: the finite-amplitude search of a channel, the tolerance shared among the channels of a redshift bin, and the smaller of the two with its shelf limit (`rfisher limits`) |
 | `science/adapt.py` | the allowance carried to pulsar timing and FRB counts in closed form, and the error growth from any Fisher matrix |
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
@@ -543,6 +570,13 @@ clean error, first-order shift per mK^2 and response (`parameters`) and the shel
 `target=` as `target_tolerance` does, and a searched limit gives every fitted parameter's shift at the limit. A
 telescope file may set `k_nl0` and `retained_hours`. The README opens with a quick start. Defaults give the same
 numbers bit for bit.
+
+Also unreleased: `rfisher limits` and `power_limit.power_limits` write the power limit of each channel, the smaller
+of its searched limit and its shared tolerance, which of the two sets it, and the shelf limit x_lim (linear and dB)
+and x_tol at the coupling, searching the channels in parallel with progress lines, writing each search as it ends
+and reusing them with `--resume`. On the record of the dissertation's searches and shared tolerances they give its
+power limits and the article's shelf limits. A counted channel outside every survey bin of `edges` has no shared
+tolerance.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).

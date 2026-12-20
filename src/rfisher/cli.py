@@ -1,4 +1,5 @@
 """rfisher table    -- forecast every channel and write the table
+rfisher limits   -- the power limit and the shelf limit of every channel of a table
 rfisher figures  -- draw the per-channel plates and the summary from a table
 rfisher overview -- reproduce the CHIME Overview forecast, then run it in 6 MHz channels (--telescope, --cosmology)
 
@@ -77,6 +78,38 @@ def main(argv=None):
     )
     add_choices(t)
     t.add_argument("--workers", type=int)
+    li = sub.add_parser("limits", help="the power limit and the shelf limit of every channel of a table")
+    li.add_argument("--out", type=Path, required=True)
+    li.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
+    li.add_argument("--channels", help="comma-separated channel numbers to search (default: all)")
+    li.add_argument("--target", help="hold dv (default), aperp, apar or fs8 to zeta errors")
+    li.add_argument(
+        "--telescope", default="chime", help="the table's telescope: a name or a telescope file (default: chime)"
+    )
+    li.add_argument("--cosmology", default="cmbspa2026", help="the table's cosmology (default: cmbspa2026)")
+    li.add_argument("--template", help="the table's residual template (default: flat)")
+    li.add_argument("--edges", help="comma-separated survey redshift edges (default: the telescope's survey bins)")
+    li.add_argument("--counted", help="role of the channels that share a bin's tolerance (default: dtv)")
+    li.add_argument(
+        "--zeta", type=float, help="error budget: a limit shifts the distance by zeta errors (default: the table's)"
+    )
+    li.add_argument(
+        "--hours", type=float, help="the table's retained hours (default: the telescope's, one Julian year, 8766 h)"
+    )
+    li.add_argument(
+        "--coupling",
+        type=float,
+        default=1.0,
+        help="fraction 0 < f_c <= 1 of the interferer's power that reaches the map; x_tol = x_lim / sqrt(f_c) "
+        "(default: 1)",
+    )
+    li.add_argument(
+        "--workers",
+        type=int,
+        help="searches run at once, one channel each (default: every CPU); a search refitting at orders (16, 32) "
+        "holds about 30 GB",
+    )
+    li.add_argument("--resume", action="store_true", help="reuse the searches already written to --out/searches")
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
     f.add_argument("--out", type=Path, required=True)
@@ -109,7 +142,7 @@ def main(argv=None):
             ap.error(f"unknown target {args.target!r}; choose one of {', '.join(TARGETS)}")
     # a requested channel must be in what the command reads: the table for figures, the band file otherwise
     known = None
-    if args.command == "figures":
+    if args.command in ("figures", "limits"):
         from .science.bao.table import read_table
 
         try:
@@ -134,7 +167,7 @@ def main(argv=None):
         ap.error("workers must be positive")
     check_choices(ap, args)
     telescope = cosmology = None
-    if args.command in ("table", "overview"):  # a name stays a name; a file is read here, once
+    if args.command in ("table", "overview", "limits"):  # a name stays a name; a file is read here, once
         from . import cosmologies, telescopes
 
         try:
@@ -204,6 +237,39 @@ def main(argv=None):
         print(path)
         print(overview_figure(result, args.out))
 
+    elif args.command == "limits":
+        import sys
+
+        from .science.bao import power_limit
+
+        edges = None
+        if args.edges is not None:
+            try:
+                edges = [float(z) for z in args.edges.split(",")]
+            except ValueError:
+                ap.error(f"--edges takes comma-separated redshifts, not {args.edges!r}")
+        try:
+            power_limit.check_table(drawn, telescope, cosmology, template)
+        except ValueError as error:
+            ap.error(str(error))
+        result = power_limit.power_limits(
+            None if pick is None else sorted(pick),
+            drawn,
+            zeta=args.zeta,
+            coupling=args.coupling,
+            target=args.target,
+            edges=edges,
+            counted=args.counted,
+            workers=args.workers,
+            progress=lambda line: print(line, file=sys.stderr, flush=True),
+            searched=power_limit.read_searches(args.out) if args.resume else None,
+            on_search=lambda channel, search: power_limit.write_search(args.out, channel, search),
+            telescope=telescope,
+            cosmology=cosmology,
+            **({} if template is None else {"template": template}),
+        )
+        for path in power_limit.write_limits(result, args.out):
+            print(path)
     else:
         from .science.bao.figures import draw_all
 
