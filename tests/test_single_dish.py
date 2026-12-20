@@ -72,7 +72,8 @@ def test_the_combined_noise_is_the_inverse_noise_sum_of_radiofishers_modes():
     theirs = 1 / (1 / interferometer[~cut] + 1 / single_dish[~cut])
     np.testing.assert_allclose(ours[~cut], theirs, rtol=RTOL_BEAM, atol=0)
     # the dishes alone measure the modes below one dish diameter, the baselines alone the small transverse scales
-    assert np.any(ours[~cut] == single_dish[~cut]) and np.any(ours[~cut] == interferometer[~cut])
+    alone = [rf.noise_power(q, y, cosmo, dict(expt, mode=m))[~cut] for m in ("dish", "idish")]
+    assert all(np.any(ours[~cut] == mode) for mode in alone)
 
 
 def test_the_single_dish_noise_follows_its_receivers():
