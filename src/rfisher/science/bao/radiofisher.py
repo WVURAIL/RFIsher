@@ -592,9 +592,11 @@ def dish_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.nda
     smooths it along the line of sight, as in interferometer_response. A dish
     samples every transverse mode, so there is no baseline density.
 
-    The exponent is RadioFisher's: the transverse beam enters to the same
-    power as the channel response. Bull et al. (2015), eq. 5, write the
-    transverse factor squared, B_perp^-2, which would double its exponent.
+    The exponent is RadioFisher's, the inverse power transfer of a Gaussian
+    response whose field (voltage) pattern has FWHM theta_B, and of a channel
+    whose field response has FWHM dnu, the convention of interferometer_response.
+    Bull et al. (2015), eq. 5, write B_perp^-2 with theta_B the FWHM of the
+    power pattern, which doubles the transverse exponent.
     """
     q, y = np.broadcast_arrays(q, y)
     nu = expt["nu_line"] / (1 + cosmo["z"])
