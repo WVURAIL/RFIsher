@@ -210,11 +210,12 @@ def provenance(
     """The code and inputs of a table; the RadioFisher backend and inputs only when that backend made it.
 
     A telescope, cosmology or interferer given as a file or an object is recorded by given_inputs; the baseline
-    table and the P(k) table the forecast read are recorded by name and SHA-256.
+    table and the P(k) table the forecast read are recorded by name and SHA-256 (no baseline table in single-dish
+    mode: None).
     """
     out = {"rfisher": {"version": __version__, "commit": _git_commit(Path(__file__).parent)}}
     if radiofisher:
-        density = Path(telescopes.experiment(telescope=telescope)["n(d)"])  # the baseline table the forecast reads
+        density = telescopes.experiment(telescope=telescope).get("n(d)")  # the baseline table the forecast reads
         out.update(
             {
                 "radiofisher": _radiofisher_source(),
@@ -222,7 +223,9 @@ def provenance(
                     "name": Path(cosmologies.entry(cosmology).pk_table).name,
                     "sha256": pk_cache.file_sha256(cosmologies.pk_table_path(cosmology)),
                 },
-                "baseline_density": {"name": density.name, "sha256": pk_cache.file_sha256(density)},
+                "baseline_density": None
+                if density is None
+                else {"name": Path(density).name, "sha256": pk_cache.file_sha256(density)},
             }
         )
     out.update(given_inputs(telescope, cosmology, rfi))

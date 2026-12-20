@@ -95,7 +95,7 @@ def prepare(band: Band | RedshiftBin, cosmo=None, expt=None, fns=None, template=
         "expt": e,
         "Vfac": Vfac,
         "band": band,
-        "knots": np.asarray(e["n(x)"].x),
+        "knots": np.asarray(e["n(x)"].x) if "n(x)" in e else np.empty(0),  # none in single-dish mode
         "k_breaks": _breaks(template, "k_breaks", K_RANGE[1]),
         "mu_breaks": _breaks(template, "mu_breaks", 1.0),
     }

@@ -22,9 +22,12 @@ A telescope file is JSON:
     description     as a table records it
     source          where the values come from (optional)
     experiment      the keys the backend reads, in its units:
-                      mode            "icyl" (cylinders) or "idish" (dishes)
+                      mode            the observing mode (radiofisher.MODES): "icyl" (a cylinder
+                                      interferometer), "idish" (a dish interferometer), "dish" (dishes
+                                      in single-dish mode, each dish's autocorrelation) or "combined"
+                                      (a dish array's cross- and autocorrelations together)
                       Ndish           receivers: the feeds of all cylinders, or the dishes
-                      Nbeam           beams per receiver
+                      Nbeam           beams per receiver (the beams of a multi-beam feed on one dish)
                       Ddish           the dish diameter, or the cylinder width [m]
                       Ncyl, cyl_area  the cylinders and the illuminated area of one [m^2] (icyl only)
                       Tsys_K          the total system temperature [K]: a number, or a table
@@ -39,7 +42,8 @@ A telescope file is JSON:
                     [Mpc^-1], SURVEY's 0.14) and retained_hours (the retained time [h], SURVEY's
                     Julian year, 8766 h)
     baselines       baseline selection -> its n(d) table in meters (baselines.py), a path relative to the
-                    telescope file or absolute; the first selection is the default
+                    telescope file or absolute; the first selection is the default. Every mode but
+                    "dish" needs it, and "dish" refuses it: dishes in single-dish mode have no baselines
     survey_z_edges  the survey's redshift bin edges (optional); without them a table needs damping "local"
 
 The 21 cm line is SURVEY's for every telescope, and so are the retained
@@ -80,7 +84,7 @@ class Telescope(NamedTuple):
 
     description: str  # as a table records it
     experiment: dict  # the keys radiofisher.prepare_bin reads, without SURVEY (but k_nl0 and retained_hours if its own)
-    baselines: dict  # baseline selection -> its n(d) table; the first is the default
+    baselines: dict  # baseline selection -> its n(d) table; the first is the default; empty in single-dish mode
     survey_z_edges: tuple | None = None  # the survey's redshift bin edges, where the telescope has them
     source: str | None = None  # the telescope file it was read from (load), if any
 
@@ -97,7 +101,7 @@ TELESCOPES = {
 }
 DEFAULT_TELESCOPE = "chime"
 
-FILE_KEYS = {"description", "experiment", "baselines"}  # and, optionally, OPTIONAL_FILE_KEYS
+FILE_KEYS = {"description", "experiment", "baselines"}  # and, optionally, OPTIONAL_FILE_KEYS; "dish" has no baselines
 OPTIONAL_FILE_KEYS = {"source", "survey_z_edges"}
 EXPERIMENT_KEYS = {"mode", "Ndish", "Nbeam", "Ddish", "Tsys_K", "survey_numax", "survey_dnutot", "dnu", "Sarea"}
 CYLINDER_KEYS = {"Ncyl", "cyl_area"}  # required for mode "icyl", refused for "idish"
@@ -187,15 +191,19 @@ def _telescope(given, folder: Path) -> tuple:
     """The fields of a Telescope from a telescope file's contents, its tables relative to ``folder``."""
     if not isinstance(given, dict):
         raise TypeError("a telescope file is a JSON object")
-    if missing := sorted(FILE_KEYS - set(given)):
+    single_dish = isinstance(given.get("experiment"), dict) and given["experiment"].get("mode") == "dish"
+    if missing := sorted(FILE_KEYS - set(given) - ({"baselines"} if single_dish else set())):
         raise ValueError(f"a telescope needs {missing}")
     if unknown := sorted(set(given) - FILE_KEYS - OPTIONAL_FILE_KEYS):
         raise ValueError(f"unknown keys {unknown}")
+    if single_dish and "baselines" in given:
+        raise ValueError('dishes in single-dish mode ("dish") have no baselines; remove "baselines"')
     if not isinstance(given["description"], str) or not given["description"]:
         raise ValueError("description must be a nonempty string")
     experiment = _experiment(given["experiment"])
-    tables = _tables(given["baselines"], folder)
-    experiment["n(d)"] = next(iter(tables.values()))
+    tables = {} if experiment["mode"] == "dish" else _tables(given["baselines"], folder)
+    if tables:
+        experiment["n(d)"] = next(iter(tables.values()))
     high = experiment["survey_numax"]
     edges = given.get("survey_z_edges")
     edges = None if edges is None else _edges(edges, high - experiment["survey_dnutot"], high)
@@ -250,11 +258,16 @@ def label(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE) -> str:
     return given.description if given.source is None else Path(given.source).name
 
 
-def baselines_used(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE, baselines: str | None = None) -> str:
-    """The baseline selection: ``baselines`` if the telescope has it, its default (first) one if None."""
+def baselines_used(
+    telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE, baselines: str | None = None
+) -> str | None:
+    """The baseline selection: ``baselines`` if the telescope has it, its default (first) one if None. A telescope
+    without baselines (single-dish mode) has None, and refuses a selection."""
     options = entry(telescope).baselines
+    if not options and baselines is not None:
+        raise ValueError(f"{label(telescope)!r} has no baselines (mode {entry(telescope).experiment['mode']!r})")
     if baselines is None:
-        return next(iter(options))
+        return next(iter(options), None)
     if baselines not in options:
         raise ValueError(f"unknown baselines {baselines!r} for {label(telescope)!r}; choose one of {tuple(options)}")
     return baselines
@@ -304,7 +317,8 @@ def experiment(
         raise ValueError("retained hours must be finite and positive")
     expt = inputs(telescope)
     expt["ttot"] = hours * hour * mega
-    expt["n(d)"] = telescope.baselines[selection]
+    if selection is not None:
+        expt["n(d)"] = telescope.baselines[selection]
     return expt
 
 
@@ -320,6 +334,8 @@ def describe(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE, basel
     """The experiment as a table records it."""
     telescope = entry(telescope)
     selection = baselines_used(telescope, baselines)
+    if selection is None:
+        return telescope.description
     if selection == "all":
         return telescope.description + ", all baselines"
     return telescope.description + f", {selection} baselines only"
@@ -356,7 +372,9 @@ def write(telescope: str | os.PathLike | Telescope, path: str | os.PathLike) -> 
         if copied != file:
             shutil.copyfile(file, copied)
         tables[selection] = copied.name
-    out = {"description": given.description, "experiment": experiment, "baselines": tables}
+    out = {"description": given.description, "experiment": experiment}
+    if tables:
+        out["baselines"] = tables
     if given.survey_z_edges is not None:
         out["survey_z_edges"] = list(given.survey_z_edges)
     path.write_text(json.dumps(out, indent=1) + "\n")
