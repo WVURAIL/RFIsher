@@ -19,10 +19,12 @@ M_c the mode volume of the channel. A level in dB is 10 log10 x.
 
 The searches read their tolerance, error and damping prior from the table
 (limits.channel_limit) and run one channel per worker process; a search takes
-ten to forty minutes on one CPU, longer on the few channels that refit up to
-orders (32, 16). The shared tolerance forecasts every band of the table, since
-every counted channel of a bin shares its tolerance, whichever channels are
-searched.
+ten to forty minutes on one CPU, and hours on the channels that refit up to
+orders (16, 32) or (32, 16) (CHIME's channels 16 to 18), which hold about 30 GB
+each at those orders: give as many workers as memory allows. Searches already
+made are reused (searched=, on_search=; rfisher limits --resume). The
+shared tolerance forecasts every band of the table, since every counted
+channel of a bin shares its tolerance, whichever channels are searched.
 """
 
 import csv
@@ -40,7 +42,7 @@ from .table import provenance, read_table, table_zeta
 
 SCHEMA = "rfisher-power-limits-v1"
 LIMITS = "power_limits.json"
-SEARCHES = "searches.json"
+SEARCHES = "searches"  # the folder of the searches in full, one file per channel
 CSV_COLUMNS = [
     "channel",
     "role",
@@ -55,7 +57,7 @@ CSV_COLUMNS = [
     "x_tol",
     "x_tol_db",
 ]
-SUMMARY = (  # the keys of a search kept in power_limits.json; searches.json keeps the whole search
+SUMMARY = (  # the keys of a search kept in power_limits.json; the searches folder keeps each in full
     "fraction",
     "boundary_reason",
     "bias_over_sigma",
@@ -96,6 +98,22 @@ def _check_workers(options) -> None:
         ) from None
 
 
+def reusable(search: dict, row: dict, zeta: float, target=None, **options) -> bool:
+    """Whether a search already made is the one this run would make of a table row: the same channel, reference
+    tolerance, error, damping prior, zeta and target."""
+    a_tol, sigma = limits.reference_tolerance(row, target, **options)
+    vector = limits.target_vector(target)
+    weights = None if vector is None else dict(zip(limits.PARAMETERS, vector.tolist(), strict=True))
+    return (
+        search.get("channel") == row["channel"]
+        and search.get("a_tol") == a_tol
+        and search.get("sigma_dv") == sigma
+        and search.get("damping_information") == row["damping_prior_information"]
+        and search.get("zeta") == zeta
+        and search.get("target") == weights
+    )
+
+
 def check_table(table: dict, telescope=None, cosmology=None, template=None) -> None:
     """Refuse a telescope, cosmology, retained time or template other than the table's, which the searches would
     mix with the table's tolerances. A table records a telescope by its label, a cosmology by its name and the
@@ -104,12 +122,12 @@ def check_table(table: dict, telescope=None, cosmology=None, template=None) -> N
     if "experiment" not in given:
         raise ValueError("the power limit takes a table of the RadioFisher backend")
     telescope = telescopes.DEFAULT_TELESCOPE if telescope is None else telescope
+    cosmology = cosmologies.DEFAULT_COSMOLOGY if cosmology is None else cosmology
     for what, chosen, recorded in (
         ("retained hours", telescopes.retained_hours(telescope), given.get("retained_hours")),
         ("telescope", telescopes.label(telescope), given.get("telescope", telescopes.DEFAULT_TELESCOPE)),
-        ("cosmology", cosmologies.label(cosmologies.DEFAULT_COSMOLOGY if cosmology is None else cosmology), None),
+        ("cosmology", cosmologies.label(cosmology), given.get("cosmology")),
     ):
-        recorded = given.get("cosmology") if what == "cosmology" else recorded
         if chosen != recorded:
             raise ValueError(f"the table's {what} is {recorded!r}, not {chosen!r}: give the table's own")
     model = residual.template_name(residual.unit_power if template is None else template)
@@ -128,6 +146,8 @@ def power_limits(
     counted: str | None = None,
     workers: int | None = None,
     progress=None,
+    searched=None,
+    on_search=None,
     telescope=None,
     cosmology=None,
     **options,
@@ -139,7 +159,9 @@ def power_limits(
     the shared tolerance (default: the telescope's survey bins; a telescope without them has none), and counted the
     role of the channels that share a bin (counted_role). telescope and cosmology (a name, a file or an object) and
     ``options`` (template) must be the table's own (check_table). progress, if given, is called with one line of
-    text as each step ends. Returns
+    text as each step ends, and on_search with (channel, search) as each search ends. searched maps channels to
+    searches already made (limits.search_limit results, such as those on_search saved), which are used in place of
+    a search where they are this run's (reusable). Returns
 
         inputs      zeta, coupling, target, edges, counted, telescope, cosmology, retained hours
         shared      the survey bins of the shared tolerance (shared.shared_tolerances), or None
@@ -174,42 +196,49 @@ def power_limits(
         say(f"shared tolerance: {len(bins['bins'])} survey bins, {time.monotonic() - start:.0f} s")
     shares = {r["channel"]: r.get("shared") for r in bins["channels"]} if bins else {}
 
-    workers = min(len(picked), workers or os.cpu_count() or 1)
-    search = partial(_search, table=table, zeta=zeta, target=target, options=options)
     searches = {}
-    say(f"searching {len(picked)} channel{'s' * (len(picked) > 1)}, {workers} at a time")
+    for channel, result in (searched or {}).items():
+        if channel in picked and reusable(result, rows[channel], zeta, target, **options):
+            searches[channel] = result
+    left = [c for c in picked if c not in searches]
+    workers = min(len(left), workers or os.cpu_count() or 1)
+    search = partial(_search, table=table, zeta=zeta, target=target, options=options)
+    reused = f" ({len(searches)} reused)" if searches else ""
+    say(f"searching {len(left)} channel{'s' * (len(left) != 1)}{reused}, {max(workers, 1)} at a time")
 
     def done(channel, result):
         searches[channel] = result
+        if on_search is not None:
+            on_search(channel, result)
         say(
-            f"channel {channel}: searched limit {result['power_limit_mK2']:.6g} mK^2 (fraction {result['fraction']:g}, "
+            f"channel {channel}: searched limit {result['power_limit_mK2']:.6g} mK^2 (fraction {result['fraction']!r}, "
             f"{result['boundary_reason']}), {result['seconds']:.0f} s [{len(searches)}/{len(picked)}]"
         )
 
     if workers == 1:
-        for channel in picked:
+        for channel in left:
             done(channel, search(channel))
-    else:
+    elif left:
         _check_workers((table, options))
         with ProcessPoolExecutor(max_workers=workers) as pool:
-            running = {pool.submit(search, channel): channel for channel in picked}
+            running = {pool.submit(search, channel): channel for channel in left}
             for future in as_completed(running):
                 done(running[future], future.result())
 
     out = []
     for channel in picked:
         row, found = rows[channel], searches[channel]
-        searched, share = found["power_limit_mK2"], shares.get(channel)
+        own, share = found["power_limit_mK2"], shares.get(channel)
         tolerance = None if share is None else float(share["tolerance_mK2"])
-        by_share = tolerance is not None and tolerance < searched
-        limit = tolerance if by_share else searched
+        by_share = tolerance is not None and tolerance < own
+        limit = tolerance if by_share else own
         entry = {
             "channel": channel,
             "role": row.get("role"),
             "low_mhz": row["low_mhz"],
             "high_mhz": row["high_mhz"],
             "z_center": row["z_center"],
-            "searched_limit_mK2": searched,
+            "searched_limit_mK2": own,
             "shared_tolerance_mK2": tolerance,
             "shared_bin": None if share is None else share["bin"],
             "power_limit_mK2": limit,
@@ -252,20 +281,37 @@ def power_limits(
     }
 
 
+def write_search(out, channel: int, search: dict) -> Path:
+    """Write one search in full to <out>/searches/channel_<channel>.json."""
+    folder = Path(out) / SEARCHES
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"channel_{channel}.json"
+    path.write_text(json.dumps(search, allow_nan=False) + "\n")
+    return path
+
+
+def read_searches(out) -> dict:
+    """The searches written to <out>/searches, by channel (empty where there are none)."""
+    folder = Path(out) / SEARCHES
+    files = sorted(folder.glob("channel_*.json")) if folder.is_dir() else []
+    return {int(f.stem.removeprefix("channel_")): json.loads(f.read_text()) for f in files}
+
+
 def write_limits(result: dict, out) -> list[Path]:
     """Write <out>/power_limits.json (strict JSON, without the full searches), <out>/power_limits.csv (CSV_COLUMNS)
-    and <out>/searches.json (every search in full)."""
+    and every search in full to <out>/searches (write_search)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    js, cs, full = out / LIMITS, out / "power_limits.csv", out / SEARCHES
+    js, cs = out / LIMITS, out / "power_limits.csv"
     js.write_text(json.dumps({k: v for k, v in result.items() if k != "searches"}, indent=1, allow_nan=False) + "\n")
-    full.write_text(json.dumps(result["searches"], allow_nan=False) + "\n")
+    for channel, search in result["searches"].items():
+        write_search(out, int(channel), search)
     with cs.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         for r in result["channels"]:
             w.writerow({k: (repr(v) if isinstance(v, float) else v) for k, v in r.items()})
-    return [js, cs, full]
+    return [js, cs, out / SEARCHES]
 
 
 def read_limits(path) -> dict:

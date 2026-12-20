@@ -103,7 +103,13 @@ def main(argv=None):
         help="fraction 0 < f_c <= 1 of the interferer's power that reaches the map; x_tol = x_lim / sqrt(f_c) "
         "(default: 1)",
     )
-    li.add_argument("--workers", type=int, help="searches run at once, one channel each (default: every CPU)")
+    li.add_argument(
+        "--workers",
+        type=int,
+        help="searches run at once, one channel each (default: every CPU); a search refitting at orders (16, 32) "
+        "holds about 30 GB",
+    )
+    li.add_argument("--resume", action="store_true", help="reuse the searches already written to --out/searches")
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
     f.add_argument("--out", type=Path, required=True)
@@ -256,6 +262,8 @@ def main(argv=None):
             counted=args.counted,
             workers=args.workers,
             progress=lambda line: print(line, file=sys.stderr, flush=True),
+            searched=power_limit.read_searches(args.out) if args.resume else None,
+            on_search=lambda channel, search: power_limit.write_search(args.out, channel, search),
             telescope=telescope,
             cosmology=cosmology,
             **({} if template is None else {"template": template}),

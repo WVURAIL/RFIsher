@@ -31,10 +31,11 @@ control, with a flat residual. It writes the power limit and the shelf limit of 
 | `x_tol`, `x_tol_db` | the same at the coupling f_c (`--coupling`), x_lim / sqrt(f_c) |
 
 For channel 29 the power limit is 1.71e-10 mK^2, set by the shared tolerance, and the shelf limit is 1.94e-6, or
--57.13 dB. A search takes ten to forty minutes per channel on one CPU, and longer on channels 16 to 18. Without
-`--channels` every channel is searched, one per worker process (`--workers`, by default every CPU), and the run
-lasts about as long as the slowest. `power_limits.json` holds the same rows with each search's summary, and
-`searches.json` every search in full. The shelf level x relates to the power by `a = f_c * power_scale * x**2`,
+-57.13 dB. A search takes ten minutes to two hours per channel on one CPU. Channels 16 to 18 take hours, and their
+refits at orders (16, 32) and (32, 16) hold about 30 GB each. Without `--channels` every channel is searched, one per
+worker process (`--workers`, by default every CPU), so give as many workers as memory allows. Each search is
+written to `out/limits/searches` as it ends, and `--resume` reuses them, so a run that stops can go on.
+`power_limits.json` holds the same rows with each search's summary. The shelf level x relates to the power by `a = f_c * power_scale * x**2`,
 with `power_scale` = T_sys^2 / M_c and M_c the channel's mode volume (`normalization` in each table row).
 
 The table itself is a forecast of each channel:
@@ -572,9 +573,10 @@ numbers bit for bit.
 
 Also unreleased: `rfisher limits` and `power_limit.power_limits` write the power limit of each channel, the smaller
 of its searched limit and its shared tolerance, which of the two sets it, and the shelf limit x_lim (linear and dB)
-and x_tol at the coupling, searching the channels in parallel with progress lines. On the shipped table they give
-the dissertation's power limits of all 24 channels (`tests/data/power_limits_chime.json`). A counted channel outside
-every survey bin of `edges` has no shared tolerance.
+and x_tol at the coupling, searching the channels in parallel with progress lines, writing each search as it ends
+and reusing them with `--resume`. On the record of the dissertation's searches and shared tolerances they give its
+power limits and the article's shelf limits. A counted channel outside every survey bin of `edges` has no shared
+tolerance.
 
 1.0.1 (2026-12-19). `rfisher.target_tolerance` at the top level for any Fisher forecast, worked examples
 per telescope (docs/EXAMPLES.md), and archive metadata for Zenodo (`.zenodo.json`).

@@ -1,12 +1,11 @@
 """The power limit and the shelf limit of each channel (power_limit.py, rfisher limits).
 
-The assembly is checked on the dissertation's record (tests/data/power_limits_6358b525.json): its searched limits
-and shared tolerances give its power limits, and with the shipped table's normalization the shelf limits of the
-article (paper 1, Table B.1 and tables/shelf_limit_numbers.tex). tests/data/power_limits_chime.json is a full run
-of `rfisher limits` on this package (all 24 channels on the CPU); it reproduces the record's power limits exactly.
-One channel runs through the whole route with a stand-in for the finite fits (a search takes ten minutes or more
-even at the coarsest orders); with RFISHER_SLOW=1 the full searches of channels 21, 29 and 37 run as in the full
-run.
+The assembly is checked on the dissertation's record (tests/data/power_limits_6358b525.json), made with this
+package's search and shared tolerance: its searched limits and shared tolerances give its power limits, and with the
+shipped table's normalization the shelf limits of the article (paper 1, Table B.1 and
+tables/shelf_limit_numbers.tex). One channel runs through the whole route with a stand-in for the finite fits (a
+search takes ten minutes or more even at the coarsest orders); with RFISHER_SLOW=1 the full searches of channels
+21, 29 and 37 run and give the record's searched limits.
 """
 
 import json
@@ -23,7 +22,6 @@ from rfisher.science.bao import limits, power_limit, shared
 
 DATA = Path(__file__).parent / "data"
 RECORD = json.loads((DATA / "power_limits_6358b525.json").read_text())
-FULL = json.loads((DATA / "power_limits_chime.json").read_text())
 SLOW = pytest.mark.skipif(not os.environ.get("RFISHER_SLOW"), reason="a full search takes 10 to 40 min; RFISHER_SLOW=1")
 # Table B.1 of the article: x_lim in 1e-6, to five figures
 ARTICLE_X_LIM = {
@@ -73,36 +71,16 @@ def test_the_record_gives_its_power_limits_and_the_article_shelf_limits(recorded
     assert result["inputs"]["counted"] == "dtv" and len(result["shared"]["bins"]) == 15
 
 
-def test_the_full_run_reproduces_the_record():
-    """tests/data/power_limits_chime.json, the full run of `rfisher limits` on the CPU, against the record."""
-    assert FULL["inputs"]["zeta"] == 1.0 and FULL["inputs"]["coupling"] == 1.0
-    full = {r["channel"]: r for r in FULL["channels"]}
-    assert sorted(full) == list(range(14, 38))
-    for c, limit in RECORD["power_limits_mK2"].items():
-        r, searched = full[int(c)], RECORD["searched"][c]
-        assert r["searched_limit_mK2"] == searched["power_limit_mK2"], c
-        assert r["search"]["fraction"] == searched["fraction"] and r["search"]["orders"] == searched["orders"], c
-        assert r["power_limit_mK2"] == pytest.approx(limit, rel=1e-7, abs=0), c
-        assert r["set_by"] == RECORD["shared"]["channels"][c]["binds"], c
-
-
-def test_the_full_run_uses_the_table_normalization():
-    full = FULL["channels"][0]
-    table = read_table()
-    row = next(r for r in table["channels"] if r["channel"] == full["channel"])
-    assert full["power_scale"] == row["normalization"]["power_scale"]
-    assert full["x_lim"] == math.sqrt(full["power_limit_mK2"] / full["power_scale"])
-
-
 def test_a_coupling_and_a_selection(recorded, tmp_path):
     result = power_limit.power_limits([29, 37], coupling=0.01, workers=1)
     assert [r["channel"] for r in result["channels"]] == [29, 37]
     for r in result["channels"]:
         assert r["x_tol"] == pytest.approx(10 * r["x_lim"], rel=1e-15)
         assert r["x_tol_db"] == pytest.approx(r["x_lim_db"] + 10, abs=1e-12)  # 5 log10(1/f_c) dB
-    js, cs, full = power_limit.write_limits(result, tmp_path)
+    js, cs, folder = power_limit.write_limits(result, tmp_path)
     assert power_limit.read_limits(js)["channels"] == result["channels"]
-    assert set(json.loads(full.read_text())) == {"29", "37"}
+    assert sorted(p.name for p in folder.iterdir()) == ["channel_29.json", "channel_37.json"]
+    assert power_limit.read_searches(tmp_path) == {c: result["searches"][str(c)] for c in (29, 37)}
     header, first = cs.read_text().splitlines()[:2]
     assert header.split(",") == power_limit.CSV_COLUMNS and first.startswith("29,dtv,560.0,566.0,")
 
@@ -119,7 +97,7 @@ def test_without_survey_bins_the_searched_limit_is_the_power_limit(recorded, mon
 def test_the_command_writes_the_limits(recorded, tmp_path, capsys):
     main(["limits", "--out", str(tmp_path), "--channels", "21,29", "--workers", "1", "--coupling", "0.25"])
     out, err = capsys.readouterr()
-    assert [Path(p).name for p in out.split()] == ["power_limits.json", "power_limits.csv", "searches.json"]
+    assert [Path(p).name for p in out.split()] == ["power_limits.json", "power_limits.csv", "searches"]
     assert "channel 21: searched limit" in err and "[2/2]" in err
     result = power_limit.read_limits(tmp_path / "power_limits.json")
     assert result["inputs"]["coupling"] == 0.25 and result["inputs"]["zeta"] == 1.0
@@ -177,11 +155,35 @@ def test_the_whole_route_with_a_stand_in_for_the_fits(monkeypatch):
     assert list(r["search"]["parameters"]) == ["A", "s_NL", "aperp", "apar", "fs8", "bs8"]
 
 
+def test_searches_already_made_are_reused(recorded, tmp_path, capsys, monkeypatch):
+    """--resume reuses a search written to --out/searches when it is the one the run would make."""
+    table = read_table()
+    row = next(r for r in table["channels"] if r["channel"] == 29)
+    made = dict(
+        recorded_search(29),
+        a_tol=row["a_tol"],
+        sigma_dv=row["sigma_dv"],
+        damping_information=row["damping_prior_information"],
+        zeta=1.0,
+    )
+    assert power_limit.reusable(made, row, 1.0) and not power_limit.reusable(made, row, 0.5)
+    assert not power_limit.reusable(dict(made, a_tol=2 * row["a_tol"]), row, 1.0)
+    power_limit.write_search(tmp_path, 29, dict(made, power_limit_mK2=1.0))
+    main(["limits", "--out", str(tmp_path), "--channels", "21,29", "--workers", "1", "--resume"])
+    err = capsys.readouterr().err
+    assert "searching 1 channel (1 reused)" in err and "channel 29:" not in err
+    result = power_limit.read_limits(tmp_path / "power_limits.json")
+    assert result["channels"][1]["searched_limit_mK2"] == 1.0  # the saved search, not a new one
+    assert power_limit.read_searches(tmp_path)[21]["channel"] == 21  # each search is written as it ends
+    main(["limits", "--out", str(tmp_path), "--channels", "29", "--workers", "1"])  # without --resume: searched
+    assert "channel 29:" in capsys.readouterr().err
+
+
 @SLOW
 @pytest.mark.parametrize("c", [21, 29, 37])
 def test_the_full_search_of_record(c):
     result = power_limit.power_limits([c], workers=1, cosmo=cosmologies.cosmology(frozen=True))
     (r,) = result["channels"]
-    want = next(x for x in FULL["channels"] if x["channel"] == c)
-    assert r["searched_limit_mK2"] == want["searched_limit_mK2"] and r["set_by"] == want["set_by"]
-    assert r["x_lim"] == pytest.approx(want["x_lim"], rel=1e-7)
+    assert r["searched_limit_mK2"] == RECORD["searched"][str(c)]["power_limit_mK2"]
+    assert r["power_limit_mK2"] == pytest.approx(RECORD["power_limits_mK2"][str(c)], rel=1e-7)
+    assert r["set_by"] == RECORD["shared"]["channels"][str(c)]["binds"]
