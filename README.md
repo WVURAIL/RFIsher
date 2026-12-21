@@ -604,7 +604,7 @@ The rest of the RadioFisher lineage is elsewhere:
 
 ## Release history
 
-Unreleased, after 1.0.2. Changes from an outside review. `rfisher limits` gives the first-order shift of every
+1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
 keeps the response of every bin to each channel: each power limit is a limit on one channel, and the limits do not
 hold together for every set of channels. A channel whose power limit is its shared tolerance is fitted at that power
