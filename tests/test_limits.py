@@ -84,6 +84,7 @@ def test_search_bisects_the_crossing_and_refits_the_limit(monkeypatch):
     assert (hi - lo) / lo <= limits.BRACKET or r["bracket_end_shift_difference_over_sigma"] <= limits.END_SHIFTS
     assert [f["fraction_of_reference_tolerance"] for f in r["scan"][:6]] == list(limits.GRID[:6])
     assert r["power_limit_mK2"] == lo and r["orders"] == [8, 16] and r["order_change_over_sigma"] < 0.005
+    assert r["orders_converged"] is True
     assert r["bias_over_sigma"] == pytest.approx((lo / 0.3025) ** 2, rel=1e-14)
     assert r["bias_at_limit_over_sigma"] == pytest.approx((lo / 0.3025) ** 2, rel=1e-14)
     assert r["refused_by_refits"] == []
@@ -94,6 +95,24 @@ def test_a_power_a_refit_rejects_gives_way_to_the_accepted_power_below(monkeypat
     r = limits.search_limit(Band(0, 500.0, 506.0), 1.0, 0.01)
     assert r["refused_by_refits"] and all(x["fraction"] > 0.29 for x in r["refused_by_refits"])
     assert r["fraction"] < 0.29 and limits.accepted(r["refits"][-1], 0.01)
+
+
+def test_refits_that_end_at_the_last_orders_still_changing_say_so(monkeypatch):
+    """The refits stop at (32, 16), the largest that fit in memory, and return the fit there whatever it changed by."""
+    built = patched(monkeypatch, {(2, 4): 3.0, (4, 8): 2.5, (8, 16): 2.2, (16, 32): 2.0, (32, 16): 1.8})
+    r = limits.search_limit(Band(0, 500.0, 506.0), 1.0, 0.01)
+    assert built == [(2, 4), (4, 8), (8, 16), (16, 32), (32, 16)]
+    assert r["boundary_reason"] == "reaches_a_tol" and r["orders"] == [32, 16]
+    assert r["order_change_over_sigma"] == pytest.approx(1 / 1.8**2 - 1 / 2.0**2) and r["orders_converged"] is False
+    ladder = limits.fit_ladder(Band(0, 500.0, 506.0), 1.0, 1.0, 0.01, np.ones(6))
+    assert ladder["orders"] == [32, 16] and ladder["accepted"] and ladder["orders_converged"] is False
+
+
+def test_a_limit_below_the_grid_is_an_error_that_says_so(monkeypatch):
+    """The first fraction passes at the coarse orders and every refit rejects it: no sampled power is left."""
+    patched(monkeypatch, {(2, 4): 0.012, (4, 8): 0.005})
+    with pytest.raises(ValueError, match=r"refit at orders \(4, 8\) rejects 0.01 of zeta a_tol .* below the grid"):
+        limits.search_limit(Band(0, 500.0, 506.0), 1.0, 0.01)
 
 
 def test_zeta_scales_the_reference_and_the_criterion(monkeypatch):

@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from rfisher import residual, rfi
-from rfisher.bands import channel
+from rfisher.bands import Band, channel
 from rfisher.science.bao import forecast
 from rfisher.science.bao.forecast import segments
 
@@ -276,6 +276,31 @@ def test_a_narrow_line_goes_in_as_a_table(sigma):
     rows = np.unique(np.r_[np.linspace(-3, 3, 1201), -2.69 + np.linspace(-10, 10, 401) * sigma])
     computed = residual.coherent_power((rows, _line(sigma)(rows)), width, scale, k_max)(k_par)
     np.testing.assert_allclose(computed, exact, rtol=0, atol=1e-6)
+
+
+def test_a_piece_of_a_spectrum_has_the_width_of_the_piece():
+    """A level spectrum on a part of its channel is a top hat of that part's depth, wherever the part lies, and
+    bound to another band it keeps that depth instead of taking the band's width."""
+    scale, k_max = 8.355, 0.5  # CHIME's channel 29
+    k_par = np.linspace(0, k_max, 801)
+    for low, high in ((-3.0, 3.0), (-3.0, 1.0), (0.5, 3.0)):
+        power = residual.coherent_power(residual.level, 6.0, scale, k_max, (low, high))(k_par)
+        np.testing.assert_allclose(power, np.sinc(k_par * scale * (high - low) / (2 * np.pi)) ** 2, rtol=0, atol=1e-9)
+    whole = residual.coherent_power(residual.level, 6.0, scale, k_max)(k_par)
+    np.testing.assert_array_equal(whole, residual.coherent_power(residual.level, 6.0, scale, k_max, (-3.0, 3.0))(k_par))
+    rows = np.linspace(-3.0, 1.0, 401)  # a table of the piece alone covers the piece and not the channel
+    residual.coherent_power((rows, np.ones_like(rows)), 6.0, scale, k_max, (-3.0, 1.0))
+    with pytest.raises(ValueError, match="not the band, -3 to 3"):
+        residual.coherent_power((rows, np.ones_like(rows)), 6.0, scale, k_max)
+    with pytest.raises(ValueError, match="lower to a higher offset"):
+        residual.coherent_power(residual.level, 6.0, scale, k_max, (1.0, 1.0))
+    wide = forecast.prepare(Band(0, 546.0, 568.0))  # a band 22 MHz wide
+    cosmo, expt = wide["cosmo"], wide["expt"]
+    bound = DTV.bind(cosmo, expt, forecast.K_RANGE)
+    piece = DTV.piece(-3.0, 3.0).bind(cosmo, expt, forecast.K_RANGE)
+    per_mhz = cosmo["rnu"] / expt["nu_line"]
+    assert bound.depth_mpc == pytest.approx(22.0 * per_mhz) and piece.depth_mpc == pytest.approx(6.0 * per_mhz)
+    assert piece.model == bound.model == DTV_MODEL and DTV.span is None
 
 
 @pytest.mark.parametrize("telescope", ["chime", "chord"])

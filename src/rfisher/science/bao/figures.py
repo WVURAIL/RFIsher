@@ -54,8 +54,9 @@ def _exposure(hours) -> str:
 def bias_line(ax, row, hours=telescopes.RETAINED_HOURS):
     """|bias| / sigma of D_V = a |response_dv|, against strength a: the local first-order screen.
 
-    The legend gives the sign of the physical distance shift, -a response_dv. A row with zero response has no
-    first-order tolerance (a_tol is null): the panel says so and draws no line.
+    The legend gives the sign of the physical distance shift, -a response_dv. The criterion is the row's own:
+    a_tol |response_dv| is the zeta its table was made at, so the marked crossing lies on the line at any zeta.
+    A row with zero response has no first-order tolerance (a_tol is null): the panel says so and draws no line.
     """
     exposure = _exposure(hours)
     ax.text(
@@ -77,14 +78,15 @@ def bias_line(ax, row, hours=telescopes.RETAINED_HOURS):
         return
     a = row["a_tol"] * np.logspace(-3, 1, 200)
     q = row["response_dv"]
+    zeta = round(row["a_tol"] * abs(q), 9)  # the criterion of the row's table: a_tol = zeta / |response_dv|
     ax.plot(a, a * abs(q), color=LINE, lw=2.2, label=f"D_V: bias {'−' if q > 0 else '+'}{abs(q):,.0f} σ per unit a")
-    ax.axhline(1, color=INK, ls="--", lw=1.1)
+    ax.axhline(zeta, color=INK, ls="--", lw=1.1)
     ax.axvline(row["a_tol"], color=MUTED, lw=1)
-    ax.plot(row["a_tol"], 1, "o", color=INK, ms=6)
+    ax.plot(row["a_tol"], zeta, "o", color=INK, ms=6)
     ax.annotate(
-        f"a_tol = {row['a_tol']:.2g}", (row["a_tol"], 1), xytext=(8, -22), textcoords="offset points", fontsize=9.5
+        f"a_tol = {row['a_tol']:.2g}", (row["a_tol"], zeta), xytext=(8, -22), textcoords="offset points", fontsize=9.5
     )
-    ax.text(a[0] * 1.6, 1.35, "bias = σ", fontsize=9)
+    ax.text(a[0] * 1.6, 1.35 * zeta, "bias = σ" if zeta == 1 else f"bias = {zeta:g} σ", fontsize=9)
     ax.set(xscale="log", yscale="log", xlim=(a[0], a[-1]), ylim=(1e-5, 1e3))
     ax.legend(frameon=False, fontsize=9, loc="upper left")
 

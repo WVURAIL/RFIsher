@@ -27,16 +27,30 @@ control, with a flat residual. It writes the power limit and the shelf limit of 
 | `shared_tolerance_mK2` | the tolerance of the survey redshift bin the channel lies in, split equally among the television channels in that bin (empty for the control) |
 | `power_limit_mK2` | a_lim, the smaller of the two |
 | `set_by` | which of the two sets it: `searched_limit` or `shared_tolerance` |
+| `shift_at_limit_over_sigma` | the shift of D_V in a finite-amplitude fit at a_lim, in statistical errors, signed: the search's own last fit where the searched limit sets a_lim, and a fit made at the shared tolerance where that sets it (empty with `--no-fit-at-limit`) |
+| `power_scale` | beta_c = T_sys^2 / M_c [mK^2], which converts a level to a power: a = f_c * power_scale * x^2 |
 | `x_lim`, `x_lim_db` | the shelf limit: the interferer's level, as a fraction of the system temperature T_sys, at which its power reaches a_lim at full coupling, and 10 log10 of it |
 | `x_tol`, `x_tol_db` | the same at the coupling f_c (`--coupling`), x_lim / sqrt(f_c) |
 
 For channel 29 the power limit is 1.71e-10 mK^2, set by the shared tolerance, and the shelf limit is 1.94e-6, or
--57.13 dB. A search takes ten minutes to two hours per channel on one CPU. Channels 16 to 18 take hours, and their
-refits at orders (16, 32) and (32, 16) hold about 30 GB each. Without `--channels` every channel is searched, one per
-worker process (`--workers`, by default every CPU), so give as many workers as memory allows. Each search is
-written to `out/limits/searches` as it ends, and `--resume` reuses them, so a run that stops can go on.
-`power_limits.json` holds the same rows with each search's summary. The shelf level x relates to the power by `a = f_c * power_scale * x**2`,
+-57.13 dB. A search takes ten to forty minutes per channel on one CPU where its refits end at orders (4, 8) or
+(8, 16). CHIME's channels 16 to 18 refit up to orders (16, 32) and (32, 16), which takes hours and holds about
+30 GB each. Without `--channels` every channel is searched, one per worker process (`--workers`, by default every
+CPU), so give as many workers as memory allows. Each search is written to `out/limits/searches` as it ends, each
+fit at a shared tolerance to `out/limits/fits_at_limit`, and `--resume` reuses them, so a run that stops can go
+on. `power_limits.json` holds the same rows with each search's summary (`search`, at the searched limit) and the
+fit at the power limit (`at_limit`). The shelf level x relates to the power by `a = f_c * power_scale * x**2`,
 with `power_scale` = T_sys^2 / M_c and M_c the channel's mode volume (`normalization` in each table row).
+
+A power limit is a limit on one channel. The shared tolerance splits the criterion of a redshift bin among the
+channels that overlap it. Through the damping scale the bins share, a channel also shifts the bins it does not
+overlap, so limits that each hold alone need not hold together. `rfisher limits` therefore prints, and writes as
+`joint` in `power_limits.json`, the first-order shift of every survey bin with all the searched channels at their
+limits. On CHIME with all 23 television channels at their limits, six of the 15 bins exceed one error, the largest
+at 1.97 errors, so a set of channels in use is checked with `shared.joint_shift` (its `worst` covers any subset of
+the set), and `shared.response_per_mK2` in the file holds the response of every bin to each channel. A search samples
+a grid of powers and takes the first rejected one as the boundary. `orders_converged` is false where the refits
+end at the largest orders while still changing.
 
 The table itself is a forecast of each channel:
 
@@ -74,7 +88,9 @@ The choices of a run are options:
 
 `rfisher limits` searches with the table's tolerances, so a table of another telescope, cosmology, exposure or
 template is made first with `rfisher table` and given with `--table`, and the same `--telescope`, `--cosmology`,
-`--hours` and `--template` go to `rfisher limits` (a mismatch is refused). The shared tolerance uses the telescope's
+`--hours` and `--template` go to `rfisher limits`. A mismatch is refused: the names are compared, and the first
+channel is forecast again with the inputs given and must return the table's row, which catches a telescope or
+cosmology file edited under the same name. The shared tolerance uses the telescope's
 survey bins, or the redshift edges of `--edges`; without either the power limit is the searched limit. In Python,
 `rfisher.science.bao.power_limit.power_limits` gives the same result, and its parts are `limits.channel_limit` (the
 searched limit), `shared.shared_tolerances` (the shared tolerance) and `residual.shelf_level` (the level of a
@@ -234,10 +250,10 @@ projection B separately passes it as `bias_projection=B`, in the order of `names
 ## How the tolerance is computed
 
 RFIsher computes the first-order BAO distance bias from additive residual
-power, by default flat DTV power: F delta_theta = B, with residual power replacing one model derivative
+power, by default with the flat template: F delta_theta = B, with residual power replacing one model derivative
 in B (Amara & Refregier, 2008, equations 7-8). The clean covariance is unchanged.
 
-The residual template is P_DTV = 1 mK^2 at every forecast mode. Its amplitude
+The flat template is U = 1 at every forecast mode. Its amplitude
 a is additive covariance power in mK^2. The response is bias / sigma per mK^2,
 and a_tol = zeta / abs(response_dv). These are local first-order model tolerances:
 the table ends there, and the power limit (the quick start) takes finite fits.
@@ -429,7 +445,7 @@ A residual that biases the fit rather than adding noise goes through the same se
 `target_tolerance(F, names, weights, fitted=names, bias_projection=B)` with B = J^T N^-1 r, the projection of the
 residual's template r through the measurement's Jacobian J and noise covariance N, gives the amplitude at which
 the bias reaches one error (`tests/test_adapt.py` has a toy timing fit of each). A forecast of FRB dispersion
-measures as a Fisher backend is in development (draft PR #25, `frb-backend`).
+measures as a Fisher backend is in development (draft PR #35, `frb-backend`).
 
 ## Layout
 
@@ -487,7 +503,8 @@ from table generation. See docs/PAPER_CODE_MAP.md.
 ## Credits and licences
 
 To cite RFIsher, cite its archive on Zenodo, doi:10.5281/zenodo.25407989, which resolves to the
-latest release; each release also has its own DOI there (1.0.1: doi:10.5281/zenodo.25407990).
+latest release; each release also has its own DOI there (1.0.1: doi:10.5281/zenodo.25407990; 1.0.2:
+doi:10.5281/zenodo.25460330).
 
 The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
@@ -574,8 +591,10 @@ The rest of the RadioFisher lineage is elsewhere:
   (fe25f96); tables name it in `provenance.radiofisher`. `tools/compare_backend.py` compares every output of
   two checkouts bit for bit.
 - Telescopes: dish forecasts count no baseline shorter than one dish, as in RadioFisher. chord's sources give
-  512 dishes on a 22 x 24 grid that is not fully populated; every point is filled here, and its 6.3 m and
-  8.5 m spacings are not found in a published source.
+  512 dishes on a 22 x 24 grid that is not fully populated, spaced 6.3 m east-west and 8.5 m north-south
+  (arXiv:2607.24903 v2, Table 1); every point is filled here. chord's 31,000 deg^2 is CHIME's area, taken as an
+  assumption: the same table lists a maximum survey footprint of 13,200 deg^2 at 1420 MHz, and a dish of 50%
+  illumination efficiency against the backend's 0.7 (`telescopes/chord.py`).
 - Code: formatted with `ruff format` (ruff 0.17, pinned in the test extra; CI runs `ruff format --check`);
   aligned tables and inline data keep their layout between `# fmt: off` and `# fmt: on`. Python 3.12 is the
   minimum; NumPy >= 1.26.4 and SciPy >= 1.11.4 are declared, and CI tests those floors (the OpenBLAS in the
@@ -583,6 +602,18 @@ The rest of the RadioFisher lineage is elsewhere:
   sigma(D_V)).
 
 ## Release history
+
+Unreleased, after 1.0.2. Changes from an outside review. `rfisher limits` gives the first-order shift of every
+survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
+keeps the response of every bin to each channel: each power limit is a limit on one channel, and the limits do not
+hold together for every set of channels. A channel whose power limit is its shared tolerance is fitted at that power
+(`at_limit`, `fits_at_limit`, `--no-fit-at-limit`; CSV columns `shift_at_limit_over_sigma` and `power_scale`). In
+the shared tolerance a template that depends on the channel (`--template dtv`) keeps its channel's width, where it
+took the survey bin's: those shared tolerances change, by about a factor of two on CHIME's channel 29. A table is
+checked against the inputs given by forecasting one row again (`power_limit.check_row`). A search reports whether
+its refits converged (`orders_converged`) and how far its three starts disagree (`start_spread_over_sigma`), and
+ends with an error that says so where a refit rejects the first fraction of the grid. The tolerance plot marks the
+table's zeta. With the flat template every number stays the same bit for bit.
 
 1.0.2 (2026-12-20). A telescope, cosmology or interferer of your own, as a JSON file kept anywhere: `--telescope`,
 `--cosmology` (also on `rfisher table`) and `--rfi` take its path, as do `telescope=`, `cosmology=` and `rfi=` of

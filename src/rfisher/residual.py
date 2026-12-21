@@ -120,21 +120,22 @@ def read_spectrum(path) -> tuple[np.ndarray, np.ndarray]:
     return _check_table(table[:, 0], table[:, 1])
 
 
-def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float, refine: int = 1):
-    """Gauss-Legendre nodes of the band [-width/2, width/2] in comoving distance [Mpc], their weights times S.
+def _spectrum_nodes(spectrum, span, scale: float, k_max: float, refine: int = 1):
+    """Gauss-Legendre nodes of the band, the offsets span = (low, high) [MHz], in comoving distance [Mpc], and
+    their weights times S.
 
     A table (offsets, levels) is interpolated linearly between its rows, whose offsets are piece edges, so the
     integral of each linear piece is kept. ``refine`` splits every piece into that many.
     """
-    half = width / 2
+    low, high = span
     if callable(spectrum):
-        knots = np.array([-half, half])
+        knots = np.array([low, high])
     else:
         nu, level = spectrum
-        slack = 1e-9 * width
-        if nu[0] > -half + slack or nu[-1] < half - slack:
-            raise ValueError(f"the spectrum covers {nu[0]:g} to {nu[-1]:g} MHz, not the band, {-half:g} to {half:g}")
-        knots = np.r_[-half, nu[(nu > -half) & (nu < half)], half]
+        slack = 1e-9 * (high - low)
+        if nu[0] > low + slack or nu[-1] < high - slack:
+            raise ValueError(f"the spectrum covers {nu[0]:g} to {nu[-1]:g} MHz, not the band, {low:g} to {high:g}")
+        knots = np.r_[low, nu[(nu > low) & (nu < high)], high]
         # the sampled spectrum resolves k_par up to pi over its comoving spacing
         if np.diff(knots).max() * scale * k_max > np.pi:
             raise ValueError(
@@ -143,7 +144,7 @@ def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float, refine: 
             )
     pieces = refine * np.maximum(np.ceil(np.diff(knots) * scale * k_max / SPECTRUM_PHASE), 1).astype(int)
     edges = np.concatenate(
-        [np.linspace(a, b, n + 1)[:-1] for a, b, n in zip(knots[:-1], knots[1:], pieces, strict=True)] + [[half]]
+        [np.linspace(a, b, n + 1)[:-1] for a, b, n in zip(knots[:-1], knots[1:], pieces, strict=True)] + [[high]]
     )
     x, w = np.polynomial.legendre.leggauss(SPECTRUM_ORDER)
     h = np.diff(edges)[:, None] / 2
@@ -155,31 +156,37 @@ def _spectrum_nodes(spectrum, width: float, scale: float, k_max: float, refine: 
     return scale * offsets, (h * w).ravel() * levels
 
 
-def _transform_power(spectrum, width, scale, k_table, refine=1):
-    chi, weighted = _spectrum_nodes(spectrum, width, scale, k_table[-1], refine)
+def _transform_power(spectrum, span, scale, k_table, refine=1):
+    chi, weighted = _spectrum_nodes(spectrum, span, scale, k_table[-1], refine)
     return np.abs(np.exp(1j * np.outer(k_table, chi)) @ weighted) ** 2
 
 
-def coherent_power(spectrum, width: float, scale: float, k_max: float):
+def coherent_power(spectrum, width: float, scale: float, k_max: float, span=None):
     """|integral of S(nu) exp(i k_par chi(nu)) dnu|^2 over the band relative to its value at k_par = 0, as a cubic
     interpolant in k_par on [0, k_max].
 
     chi = scale * nu is the comoving distance along the line of sight [Mpc] at the frequency offset nu [MHz] from
-    the band center, with scale = r_nu / nu_line constant across the band. The transform is a quadrature over the
-    band evaluated at any k_par (not a DFT, which would repeat in k_par), tabulated at TABLE_POINTS per period
-    2 pi / depth, depth = scale * width. A spectrum given as a function is also transformed on pieces half as
-    long, and refused if the two differ by more than FUNCTION_TOLERANCE of the power at k_par = 0: a function must
-    be smooth on the scale of the nodes (SPECTRUM_PHASE / (scale * k_max) per piece, 0.047 MHz on CHIME's
-    channel 29), and a narrower feature, such as a line, goes in as a table.
+    the band center, with scale = r_nu / nu_line constant across the band. The band is the offsets -width/2 to
+    width/2, or ``span`` = (low, high) where only that part of the spectrum is transformed (the piece of a
+    channel inside a survey bin; where the piece lies only turns the phase, which the power does not keep). The
+    transform is a quadrature over the band evaluated at any k_par (not a DFT, which would repeat in k_par),
+    tabulated at TABLE_POINTS per period 2 pi / depth, depth = scale * (high - low). A spectrum given as a
+    function is also transformed on pieces half as long, and refused if the two differ by more than
+    FUNCTION_TOLERANCE of the power at k_par = 0: a function must be smooth on the scale of the nodes
+    (SPECTRUM_PHASE / (scale * k_max) per piece, 0.047 MHz on CHIME's channel 29), and a narrower feature, such as
+    a line, goes in as a table.
     """
-    depth = scale * width
+    span = (-width / 2, width / 2) if span is None else tuple(map(float, span))
+    if not span[0] < span[1]:
+        raise ValueError("the band of a spectrum runs from a lower to a higher offset")
+    depth = scale * (span[1] - span[0])
     n = max(int(np.ceil(k_max * depth / (2 * np.pi) * TABLE_POINTS)) + 1, 2 * TABLE_POINTS)
     k_table = np.linspace(0.0, k_max, n)
-    power = _transform_power(spectrum, width, scale, k_table)
+    power = _transform_power(spectrum, span, scale, k_table)
     if not power[0] > 0:
         raise ValueError("the spectrum has no power across the band")
     if callable(spectrum):
-        change = np.abs(_transform_power(spectrum, width, scale, k_table, refine=2) - power).max() / power[0]
+        change = np.abs(_transform_power(spectrum, span, scale, k_table, refine=2) - power).max() / power[0]
         if change > FUNCTION_TOLERANCE:
             raise ValueError(
                 f"the spectrum function is not resolved by the quadrature (halving its pieces moves the power by "
@@ -225,27 +232,34 @@ def spectrum(spec, *, coherent: bool, model: str | None = None):
 
 
 class CoherentSpectrum:
-    """A coherent spectrum before it is bound to a channel: its model name, unit_mean and bind(). A class rather
-    than a closure so that a table with several workers can send it to them."""
+    """A coherent spectrum before it is bound to a channel: its model name, unit_mean, bind() and piece(). A class
+    rather than a closure so that a table with several workers can send it to them."""
 
     unit_mean = True
 
-    def __init__(self, spec, model: str):
-        self.spec, self.model = spec, model
+    def __init__(self, spec, model: str, span=None):
+        self.spec, self.model, self.span = spec, model, span
 
     def __call__(self, k, mu, cn, cs):
         raise TypeError("a coherent spectrum depends on the channel: use it through forecast.prepare (its bind)")
 
     def bind(self, cosmo, expt, k_range=None):
-        return _bind_coherent(self.spec, self.model, cosmo, expt, k_range)
+        return _bind_coherent(self.spec, self.model, cosmo, expt, k_range, self.span)
+
+    def piece(self, low: float, high: float):
+        """The spectrum between the offsets low and high [MHz] from its channel's center, for a band that is not
+        the channel: bound to a survey bin, it is the channel's part inside the bin, with unit mean over the
+        bin's modes (shared.py). Bound without it, a spectrum takes the width of whatever band it is bound to."""
+        return CoherentSpectrum(self.spec, self.model, (float(low), float(high)))
 
 
-def _bind_coherent(spec, label, cosmo, expt, k_range=None):
-    """The template of a coherent spectrum on one prepared channel."""
+def _bind_coherent(spec, label, cosmo, expt, k_range=None, span=None):
+    """The template of a coherent spectrum on one prepared channel, or on the part ``span`` of its channel
+    (CoherentSpectrum.piece)."""
     k_max = 1.0 if k_range is None else float(k_range[1])
     scale = cosmo["rnu"] / expt["nu_line"]
-    width = float(expt["dnutot"])
-    power = coherent_power(spec, width, scale, k_max)
+    width = float(expt["dnutot"]) if span is None else float(span[1] - span[0])
+    power = coherent_power(spec, width, scale, k_max, span)
     amplitude = unit_mean_amplitude(cosmo, expt, power, scale * width, k_range)
 
     def channel_template(k, mu, cn, cs):
