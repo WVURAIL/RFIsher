@@ -25,8 +25,8 @@ which counts the volume of the channel once. The subtraction is approximate:
 fitted apart, the channel and the rest of its bin would each have their own
 per-bin parameters. No general bound holds (docs/SHARED_DAMPING.md gives a
 counterexample); for the adopted inputs I_rest is within 1.8e-4 of a direct
-forecast of the rest of the survey and a_tol within 4.4e-6, and a table
-records both informations.
+forecast of the rest of the survey and a_tol within 5.1e-6 (measured with
+1.0.2), and a table records both informations.
 
 The survey is the Overview's 15 bins, in the cosmology and on the baselines of
 the channel forecast, so the prior differs from the Overview's forecast only

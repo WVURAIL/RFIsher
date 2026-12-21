@@ -61,7 +61,7 @@ the first-order shift of every survey bin for a set of channel powers (README, q
   from the shared total gives 9 for the other, not 1. For the adopted inputs the error was measured against
   the rest of the survey forecast directly (each Overview bin the channel overlaps replaced by its remaining
   pieces, each fitted as a bin of its own): the subtracted I_rest is within 1.8e-4 of it (largest, channel 36),
-  and a_tol within 4.4e-6 (largest, channel 30).
+  and a_tol within 5.1e-6 (largest, channel 21). Both were measured with RFIsher 1.0.2.
 - `tolerance()`, `target_tolerance()` and `table.row()` add the prior to s_NL (`damping_information`).
 - `nonlinear.FiniteBAOModel` takes `damping_information` and adds I (s - s0)^2 / 2 to the likelihood objective,
   I (s - s0) to the s_NL entry of its gradient, and I to the s_NL entry of its curvature (Hessian) and its Fisher
