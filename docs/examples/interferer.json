@@ -1,0 +1,8 @@
+{
+ "label": "Example",
+ "description": "Example interferer: three 8 MHz channels from 600 to 624 MHz",
+ "source": "An illustration of the interferer file, not a real service",
+ "bands": "interferer.csv",
+ "spectrum": "level",
+ "coherent": true
+}

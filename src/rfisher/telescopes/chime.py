@@ -33,9 +33,9 @@ from pathlib import Path
 
 import numpy as np
 from numpy.typing import ArrayLike
-from scipy.constants import kilo
 
 from . import baselines
+from .temperature import SystemTemperature
 
 CYLINDERS, CYLINDER_SPACING_M = 4, 22.0
 FEEDS, FEED_SPACING_M = 256, 0.3048
@@ -102,7 +102,7 @@ CHIME = {
     "Ncyl": CYLINDERS,  # cylinders
     "Ddish": CYLINDER_WIDTH_M,  # cylinder width [m]
     "cyl_area": CYLINDER_WIDTH_M * (FEEDS * FEED_SPACING_M),  # illuminated area of one cylinder [m^2]
-    "Tsys_tot(z)": lambda z: T_SYS_K * kilo,  # total system temperature [mK]
+    "Tsys_tot(z)": SystemTemperature(T_SYS_K),  # total system temperature, a function of z [mK]
     "survey_dnutot": BAND_HIGH_MHZ - BAND_LOW_MHZ,  # bandwidth of the whole survey [MHz]
     "survey_numax": BAND_HIGH_MHZ,  # top of the survey band [MHz]
     "dnu": (BAND_HIGH_MHZ - BAND_LOW_MHZ) / CHANNELS,  # channel width, 0.390625 MHz

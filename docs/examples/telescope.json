@@ -1,0 +1,18 @@
+{
+ "description": "Example array: 8 x 8 grid of 6 m dishes, 7 m apart",
+ "source": "An illustration of the file format, not a real telescope; docs/EXAMPLES.md builds its baseline table",
+ "experiment": {
+  "mode": "idish",
+  "Ndish": 64,
+  "Nbeam": 1,
+  "Ddish": 6.0,
+  "Tsys_K": 50,
+  "survey_numax": 800.0,
+  "survey_dnutot": 400.0,
+  "dnu": 0.390625,
+  "Sarea": 4.5693
+ },
+ "baselines": {
+  "all": "nd_telescope.dat"
+ }
+}

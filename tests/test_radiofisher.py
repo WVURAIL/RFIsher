@@ -117,8 +117,8 @@ def test_noise_cuts(inputs):
 def test_an_unknown_mode_is_refused(inputs):
     cosmo, expt, fns = inputs
     c, e, *_ = rf.prepare_bin(ZMIN, ZMAX, cosmo, expt, fns)
-    with pytest.raises(ValueError, match="interferometer modes"):
-        rf.noise_power(np.ones((1, 1)), np.ones((1, 1)), c, dict(e, mode="dish"))
+    with pytest.raises(ValueError, match="the mode must be one of"):
+        rf.noise_power(np.ones((1, 1)), np.ones((1, 1)), c, dict(e, mode="paf"))  # RadioFisher's, not kept
 
 
 def test_paired_nodes_match_cartesian_grid(inputs):

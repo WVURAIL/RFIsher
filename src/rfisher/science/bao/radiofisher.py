@@ -10,7 +10,9 @@ License version 3.0 (LICENSE-AFL-3.0); NOTICE lists the credits and the
 modifications. This file is the only AFL-3.0 code in RFIsher.
 
 One path of RadioFisher is kept: one redshift bin, the Kaiser redshift-space
-signal, the cylinder or dish interferometer noise, and the BAO-shift dilations. One
+signal, the noise of a cylinder or dish interferometer, of dishes in single-dish
+(autocorrelation) mode or of both modes combined (MODES), the optional residual of foreground
+subtraction (foreground_power, off unless ``expt['epsilon_fg']`` is set), and the BAO-shift dilations. One
 hook, ``expt['P_res']``, adds a power that is not part of the model. The
 module knows no telescope and imports nothing from RFIsher.
 
@@ -18,11 +20,13 @@ module knows no telescope and imports nothing from RFIsher.
     rfisher.science.bao.forecast.integrate_segments  segmented Gauss-Legendre rule over (k, mu), the standard route
       fisher_integrands(k, mu)           one row per parameter: d ln C_S / d theta * C_S / C_tot
         signal_power                     HI signal power, C_S
-        noise_power                      thermal noise power, C_N (system_temperature, interferometer_response)
+        noise_power                      thermal noise power, C_N (system_temperature, interferometer_response,
+                                         dish_response)
+        foreground_power                 residual foreground power, C_F, in C_tot when expt['epsilon_fg'] is set
         expt['P_res']                    extra row '_Pres' = dP / C_tot (enters only here)
     rfisher.science.bao.results.summarize_fisher     clean covariance and first-order bias
 
-The residual never enters C_tot = C_S + C_N, so the Fisher matrix and
+The residual never enters C_tot = C_S + C_N (+ C_F), so the Fisher matrix and
 its uncertainties are those of a clean survey. The '_Pres' row and column hold
 the first-order bias caused by the residual, and they must be removed before F
 is inverted.
@@ -56,9 +60,11 @@ from scipy import constants
 # is for validation only.
 __all__ = [
     "A10_PER_S",
+    "AUTOCORRELATION_MODES",
     "BRIGHTNESS_PREFACTOR_MK",
     "EXP_OVERFLOW_VAL",
     "FIDUCIAL_MODEL",
+    "FOREGROUNDS",
     "HI_BIAS_TABLE",
     "INF_NOISE",
     "LIGHT_SPEED_KM_S",
@@ -78,8 +84,10 @@ __all__ = [
     "brightness_temperature",
     "check_flat_lcdm",
     "collecting_area_m2",
+    "dish_response",
     "fbao_derivative",
     "fisher_integrands",
+    "foreground_power",
     "growth_factor",
     "growth_index_rate",
     "growth_rate",
@@ -102,6 +110,7 @@ __all__ = [
     "simpson_grids",
     "spline_pk_nobao",
     "system_temperature",
+    "total_power",
     "wavelength_m",
 ]
 
@@ -506,24 +515,31 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * constants.kilo / constants.mega
 
 
-MODES = ("icyl", "idish")  # the cylinder and the dish interferometer
+# The observing modes of RadioFisher that the backend keeps (expt['mode']), with RadioFisher's names:
+#   icyl      cylinder interferometer: the cross-correlations of the feeds of all cylinders
+#   idish     dish interferometer: the cross-correlations of the dishes
+#   dish      single-dish mode: each dish's autocorrelation, Ndish dishes with Nbeam beams each
+#   combined  a dish array's cross- and autocorrelations together, the inverse noise powers of idish and dish added
+MODES = ("icyl", "idish", "dish", "combined")
+AUTOCORRELATION_MODES = ("dish", "combined")  # the modes that keep each dish's own signal; "dish" has no baselines
 
 
 def collecting_area_m2(expt: dict) -> float:
     """Effective collecting area per receiver, in square meters: a share of the cylinders, or one dish."""
-    if expt["mode"] == "idish":
-        return expt.get("effic", 0.7) * 0.25 * np.pi * expt["Ddish"] ** 2
-    return expt.get("effic", 0.7) * expt["Ncyl"] * expt["cyl_area"] / expt["Ndish"]
+    if expt["mode"] == "icyl":
+        return expt.get("effic", 0.7) * expt["Ncyl"] * expt["cyl_area"] / expt["Ndish"]
+    return expt.get("effic", 0.7) * 0.25 * np.pi * expt["Ddish"] ** 2
 
 
 def beam_width(wavelength: ArrayLike, expt: dict) -> np.ndarray:
     """Square root of the field of view in steradians.
 
-    A cylinder sees about 90 deg x lambda/D, and a dish about (lambda/D)^2 (Bull et al. 2015).
+    A cylinder sees about 90 deg x lambda/D, and a dish about (lambda/D)^2 (Bull et al. 2015); a dish's
+    lambda/D is also the FWHM of its beam (dish_response).
     """
-    if expt["mode"] == "idish":
-        return wavelength / expt["Ddish"]
-    return np.sqrt(0.5 * np.pi * wavelength / expt["Ddish"])
+    if expt["mode"] == "icyl":
+        return np.sqrt(0.5 * np.pi * wavelength / expt["Ddish"])
+    return wavelength / expt["Ddish"]
 
 
 def mode_limits(cosmo: dict, expt: dict) -> tuple[float, float]:
@@ -571,14 +587,54 @@ def interferometer_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict)
     return inverse_beam_squared / n_u
 
 
+def dish_response(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
+    """Return the single-dish noise factor exp[(k_perp / sigma_kperp)^2 + (k_par / sigma_kpar)^2].
+
+    q = r k_perp and y = r_nu k_par are the transverse and radial coordinates
+    of the mode (dimensionless). A dish's Gaussian beam of FWHM
+    theta_B = lambda / D (beam_width) smooths the map across the line of
+    sight, sigma_kperp = sqrt(16 ln 2) / (r theta_B), and the channel response
+    smooths it along the line of sight, as in interferometer_response. A dish
+    samples every transverse mode, so there is no baseline density.
+
+    The exponent is RadioFisher's, the inverse power transfer of a Gaussian
+    response whose field (voltage) pattern has FWHM theta_B, and of a channel
+    whose field response has FWHM dnu, the convention of interferometer_response.
+    Bull et al. (2015), eq. 5, write B_perp^-2, the inverse power transfer for
+    a power pattern of FWHM theta_B, which doubles the transverse exponent.
+    """
+    q, y = np.broadcast_arrays(q, y)
+    nu = expt["nu_line"] / (1 + cosmo["z"])
+    theta_fwhm = beam_width(wavelength_m(nu, light_speed_km_s(cosmo)), expt)
+    sigma_kpar = np.sqrt(16 * np.log(2)) * expt["nu_line"] / (expt["dnu"] * cosmo["rnu"])
+    sigma_kperp = np.sqrt(16 * np.log(2)) / (cosmo["r"] * theta_fwhm)
+    exponent = (q / (cosmo["r"] * sigma_kperp)) ** 2 + (y / (cosmo["rnu"] * sigma_kpar)) ** 2
+    exponent = np.where(exponent > EXP_OVERFLOW_VAL, EXP_OVERFLOW_VAL, exponent)
+    return np.exp(exponent)
+
+
 def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
-    """Thermal noise power C_N of a cylinder or dish interferometer [mK^2].
+    """Thermal noise power C_N of the telescope's observing mode (MODES) [mK^2].
+
+    Each mode has the radiometer noise N = T_sys^2 S_area / (n_pol t_tot nu_line)
+    (Bull et al. 2015, eq. 5), times, for an interferometer ("icyl", "idish"),
+
+        lambda^4 / (N_beam (A_e theta_b)^2) * interferometer_response,
+
+    for dishes in single-dish mode ("dish"),
+
+        lambda^4 / (A_e^2 theta_b^4) / (N_dish N_beam) * dish_response,
+
+    with A_e the collecting area per receiver and theta_b the beam width. The
+    combined mode adds the inverse noise powers of the dish interferometer and
+    the single-dish mode, 1 / C_N = 1 / C_N(idish) + 1 / C_N(dish), as if both
+    were recorded for the whole time.
 
     Modes with |k_par| below the foreground cut k_fg or |k| above the
     nonlinear scale k_NL are set to infinite noise (INF_NOISE).
     """
     if expt["mode"] not in MODES:
-        raise ValueError(f"only the interferometer modes {MODES} are supported")
+        raise ValueError(f"the mode must be one of {MODES}, not {expt['mode']!r}")
     q, y = np.broadcast_arrays(q, y)  # the masks below are elementwise on the common shape
     kperp = q / (cosmo["aperp"] * cosmo["r"])
     kpar = y / (cosmo["apar"] * cosmo["rnu"])
@@ -597,8 +653,19 @@ def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarr
     # Collecting area per receiver and the square root of the field of view
     effective_area = collecting_area_m2(expt)
     theta_b = beam_width(wavelength, expt)
-    noise *= interferometer_response(q, y, cosmo, expt)
-    noise *= wavelength**4 / (expt["Nbeam"] * (effective_area * theta_b) ** 2)
+    if expt["mode"] != "dish":
+        interferometer = noise * interferometer_response(q, y, cosmo, expt)
+        interferometer = interferometer * (wavelength**4 / (expt["Nbeam"] * (effective_area * theta_b) ** 2))
+    if expt["mode"] in AUTOCORRELATION_MODES:
+        single_dish = noise * (wavelength**4 / (effective_area**2 * theta_b**4))
+        single_dish = single_dish * (1 / (expt["Ndish"] * expt["Nbeam"]))
+        single_dish = single_dish * dish_response(q, y, cosmo, expt)
+    if expt["mode"] == "dish":
+        noise = single_dish
+    elif expt["mode"] == "combined":
+        noise = 1 / (1 / interferometer + 1 / single_dish)
+    else:
+        noise = interferometer
 
     # Cut-off in parallel direction due to (freq.-dep.) foreground subtraction
     kfg, kmax = mode_limits(cosmo, expt)
@@ -608,6 +675,51 @@ def noise_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarr
     noise = np.where(np.sqrt(kpar**2 + kperp**2) > kmax, INF_NOISE, noise)
 
     return noise
+
+
+# The foreground components of RadioFisher's residual foreground power (its cosmo['foregrounds']), the four of
+# Bull et al. (2015), Table 1, from Santos, Cooray & Knox (2005), ApJ 625, 575: extragalactic point sources,
+# extragalactic free-free, Galactic synchrotron and Galactic free-free. A is the amplitude [mK^2] at the angular
+# scale l_p and the frequency nu_p [MHz], nx the angular index, and mx the frequency index of (nu / nu_p)^mx, the
+# negative of the paper's m_X in (nu_p / nu)^m_X.
+FOREGROUNDS = {
+    "A": (57.0, 0.014, 700.0, 0.088),
+    "nx": (1.1, 1.0, 2.4, 3.0),
+    "mx": (-2.07, -2.10, -2.80, -2.15),
+    "l_p": 1000.0,
+    "nu_p": 130.0,
+}
+
+
+def foreground_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
+    """Residual foreground power C_F [mK^2]: what foreground subtraction leaves, as a sum of smooth spectra.
+
+        C_F(q) = epsilon_FG^2 sum_X A_X (l_p / (2 pi q))^nx_X (nu / nu_p)^mx_X
+
+    (Bull et al. 2015, eq. 7), with epsilon_FG = ``expt['epsilon_fg']`` (1 is no subtraction) and the components
+    ``cosmo['foregrounds']``, FOREGROUNDS if not given. nu is the bin center's frequency. It is smooth across
+    frequency, so it does not depend on y, and it adds to the noise in C_tot (total_power); at q = 0 each
+    component is INF_NOISE, as in RadioFisher. This models the sky foregrounds that subtraction leaves behind,
+    not the interference residual of ``expt['P_res']``, which is separate.
+    """
+    foregrounds = cosmo.get("foregrounds", FOREGROUNDS)
+    q, y = np.broadcast_arrays(q, y)
+    nu = expt["nu_line"] / (1 + cosmo["z"])
+    q_safe = np.where(q == 0, 1e-100, q)  # RadioFisher's stand-in, masked below
+    power = 0
+    for amplitude, nx, mx in zip(foregrounds["A"], foregrounds["nx"], foregrounds["mx"], strict=True):
+        component = amplitude * (foregrounds["l_p"] / (2 * np.pi * q_safe)) ** nx * (nu / foregrounds["nu_p"]) ** mx
+        power = power + np.where(q == 0, INF_NOISE, component)
+    return expt["epsilon_fg"] ** 2 * power
+
+
+def total_power(q: ArrayLike, y: ArrayLike, cs: np.ndarray, cn: np.ndarray, cosmo: dict, expt: dict) -> np.ndarray:
+    """C_tot = C_S + C_N, plus the residual foreground power C_F (foreground_power) when ``expt['epsilon_fg']`` is
+    set, from the signal and noise powers ``cs`` and ``cn`` at (q, y)."""
+    ctot = cs + cn
+    if "epsilon_fg" in expt:
+        ctot = ctot + foreground_power(q, y, cosmo, expt)
+    return ctot
 
 
 def signal_power(q: ArrayLike, y: ArrayLike, cosmo: dict, expt: dict) -> np.ndarray:
@@ -646,7 +758,8 @@ def fisher_integrands(
 ) -> tuple[list[np.ndarray], list[str]]:
     """Return the Fisher integrands, one row per parameter, on the (k, mu) grid.
 
-    Each row is d ln C_S / d theta * C_S / C_tot. The parameters are, in
+    Each row is d ln C_S / d theta * C_S / C_tot, with C_tot = C_S + C_N
+    (+ C_F, total_power). The parameters are, in
     order, A, s_NL, aperp, apar, fs8, bs8 and, when expt['P_res'] is set,
     _Pres. A callable expt['P_res'](k, mu, cn, cs) receives |mu|, so only
     residuals even in mu are supported. Only the BAO-shift dilation terms are
@@ -680,7 +793,7 @@ def fisher_integrands(
     bias = cosmo["bHI"]
     cs = signal_power(q, y, cosmo, expt)
     cn = noise_power(q, y, cosmo, expt)
-    ctot = cs + cn
+    ctot = total_power(q, y, cs, cn, cosmo, expt)
     fraction = cs / ctot
     amplitude = cosmo["fbao"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
     bao = cosmo["A"] * cosmo["dfbao_dk"](k) / (1 + cosmo["A"] * cosmo["fbao"](k))
@@ -776,6 +889,7 @@ POSITIVE_INPUTS = (
     "npol",
     "effic",
     "k_nl0",
+    "epsilon_fg",
 )
 
 
@@ -804,7 +918,8 @@ def prepare_bin(
     attached by load_power_spectrum. ``expt`` holds the telescope and survey
     parameters (see chime.py) and one baseline-density table, ``'n(d)'`` in
     meters (load_baseline_density) or ``'n(x)'`` in x (load_interferom_file),
-    which becomes the interpolant n(x). ``cosmo_fns`` is (H, r, D, f) from
+    which becomes the interpolant n(x); the single-dish mode ("dish") reads
+    none. ``cosmo_fns`` is (H, r, D, f) from
     background() (background_evolution_splines on the published path). ``cosmo`` and ``expt`` are copied and filled
     in at the bin center; the BAO derivative is the direct central difference
     of step ``bao_step`` [Mpc^-1] (DirectBAODerivative). ``kmax`` [Mpc^-1] is
@@ -817,7 +932,9 @@ def prepare_bin(
     telescope inputs in POSITIVE_INPUTS and T_sys at the bin center must be
     finite and positive, the background functions must cover the bin center,
     and the power spectrum table must cover the supported modes, from the
-    foreground cut to the smaller of kmax and the nonlinear scale.
+    foreground cut to the smaller of kmax and the nonlinear scale. In the
+    single-dish and combined modes, the survey area must hold the Nbeam beams
+    of one dish, Sarea >= Nbeam theta_B^2 / (16 ln 2), as RadioFisher requires.
     """
     if not np.isfinite([zmin, zmax]).all() or not 0 <= zmin < zmax:
         raise ValueError("redshift bounds must satisfy 0 <= zmin < zmax")
@@ -844,14 +961,18 @@ def prepare_bin(
     expt["dnutot"] = numax - numin
     z = 0.5 * (zmax + zmin)
 
-    # Baseline density n(x): a table in meters ('n(d)') at this speed of light, or a table in x ('n(x)')
-    if ("n(d)" in expt) == ("n(x)" in expt):
+    # Baseline density n(x): a table in meters ('n(d)') at this speed of light, or a table in x ('n(x)'); dishes
+    # in single-dish mode have none
+    if expt.get("mode") == "dish":
+        if "n(d)" in expt or "n(x)" in expt:
+            raise ValueError("the single-dish mode reads no baseline-density table; remove 'n(d)' or 'n(x)'")
+    elif ("n(d)" in expt) == ("n(x)" in expt):
         raise ValueError("expt needs one baseline-density table: 'n(d)' in meters or 'n(x)' in x")
-    if "n(d)" in expt:
+    elif "n(d)" in expt:
         expt["n(x)"] = load_baseline_density(expt["n(d)"], light_speed_km_s(cosmo))
     else:
         expt["n(x)"] = load_interferom_file(expt["n(x)"])
-    if expt.get("mode") == "idish":
+    if expt.get("mode") in ("idish", "combined"):
         expt["n(x)"] = _cut_below(expt["n(x)"], expt["Ddish"] / meters_per_x(light_speed_km_s(cosmo)))
 
     # Bin-center values
@@ -866,6 +987,13 @@ def prepare_bin(
         raise ValueError(f"the background functions do not cover the bin center z = {z:.4g}")
     if "Tsys_tot(z)" in expt and not _positive(system_temperature(z, expt)):
         raise ValueError(f"T_sys at z = {z:.4g} must be finite and positive")
+    if expt.get("mode") in AUTOCORRELATION_MODES:
+        theta_fwhm = beam_width(wavelength_m(expt["nu_line"] / (1 + z), light_speed_km_s(cosmo)), expt)
+        if expt["Sarea"] < expt["Nbeam"] * theta_fwhm**2 / (16 * np.log(2)):
+            raise ValueError(
+                f"the survey area Sarea = {expt['Sarea']:.4g} rad^2 is smaller than the Nbeam beams of one dish at "
+                f"z = {z:.4g}, Nbeam theta_B^2 / (16 ln 2)"
+            )
     if {"k_nl0", "survey_dnutot"} <= expt.keys() and {"k_in_min", "k_in_max"} <= cosmo.keys():
         kfg, knl = mode_limits(cosmo, expt)
         if not cosmo["k_in_min"] <= kfg or not cosmo["k_in_max"] >= min(kmax, knl):

@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 
 from rfisher.cli import main
@@ -126,6 +127,21 @@ def test_the_plots_show_the_physical_sign_of_the_distance_shift(tmp_path, monkey
         (ax,) = saved[0].axes
         assert ax.get_legend().get_texts()[0].get_text().startswith(f"D_V: bias {sign}")
         assert not ax.get_title().startswith("(")  # one panel: no orphan panel letter
+
+
+@pytest.mark.parametrize("zeta", [0.3, 0.5, 1.0])
+def test_the_plate_marks_the_criterion_of_its_table(tmp_path, monkeypatch, zeta):
+    """A table made at zeta has a_tol = zeta / |response|: the dashed line and the marker sit at zeta, on the line."""
+    saved = drawn_figures(monkeypatch)
+    r = next(r for r in table.read_table()["channels"] if r["channel"] == 19)
+    figures.plate(dict(r, a_tol=zeta / abs(r["response_dv"])), tmp_path, 8766.0)
+    (ax,) = saved[0].axes
+    bias, criterion, _, marker = ax.lines
+    assert list(criterion.get_ydata()) == [zeta, zeta] and list(marker.get_ydata()) == [zeta]
+    x = marker.get_xdata()[0]
+    assert np.interp(x, bias.get_xdata(), bias.get_ydata()) == pytest.approx(zeta, rel=1e-3)
+    label = "bias = σ" if zeta == 1 else f"bias = {zeta:g} σ"
+    assert label in [text.get_text() for text in ax.texts]
 
 
 def test_an_unbounded_row_is_drawn_without_a_tolerance(tmp_path, monkeypatch):

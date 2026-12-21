@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rfisher"
-version = "1.0.0"
+version = "1.0.2"
 description = "Interference tolerances from science forecasts: the residual power each channel of a 21 cm survey tolerates."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -13,6 +13,13 @@ requires-python = ">=3.12"
 license = "MIT AND AFL-3.0"
 license-files = ["LICENSE", "LICENSE-AFL-3.0", "NOTICE"]
 authors = [{ name = "Dylan Gormley" }]
+keywords = ["radio astronomy", "21 cm cosmology", "radio frequency interference", "RFI", "Fisher forecast", "BAO"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: Python :: 3",
+]
 dependencies = [
     "numpy>=1.26.4",
     "scipy>=1.11.4",

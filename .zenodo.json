@@ -1,0 +1,15 @@
+{
+  "title": "RFIsher: interference tolerances from science forecasts",
+  "upload_type": "software",
+  "description": "RFIsher turns a survey's Fisher forecast and error budget into the residual interference power each frequency channel tolerates, using the parameter-bias relation of Amara & Réfrégier (2008). It ships the CHIME BAO forecast and nominal CHORD and HIRAX configurations, North American ATSC and South African DVB-T2 channel plans, a finite-amplitude search of each channel's limit, the tolerance shared by the channels of a redshift bin, and closed forms that carry the allowance to pulsar timing and FRB counts. The BAO model is derived from RadioFisher (Bull et al. 2015) under AFL-3.0; the rest is MIT.",
+  "creators": [
+    {"name": "Gormley, Dylan J.", "affiliation": "West Virginia University"}
+  ],
+  "license": "MIT",
+  "keywords": ["21 cm cosmology", "radio frequency interference", "Fisher forecast", "baryon acoustic oscillations", "CHIME", "CHORD", "HIRAX"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/philbull/RadioFisher", "relation": "isDerivedFrom", "resource_type": "software", "scheme": "url"},
+    {"identifier": "10.1088/0004-637X/803/1/21", "relation": "references", "resource_type": "publication-article", "scheme": "doi"},
+    {"identifier": "10.1111/j.1365-2966.2008.13880.x", "relation": "references", "resource_type": "publication-article", "scheme": "doi"}
+  ]
+}

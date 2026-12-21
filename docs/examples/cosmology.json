@@ -1,0 +1,14 @@
+{
+ "description": "Planck 2018, as in the CHIME Overview (an example copy of the shipped planck2018)",
+ "source": "CHIME Collaboration 2022, ApJS 261, 29, Equation (A8): Planck 2018 best fit, CMB only",
+ "parameters": {
+  "h": 0.6732,
+  "ombh2": 0.022383,
+  "omega_M_0": 0.3158,
+  "mnu": 0.06,
+  "N_eff": 3.046,
+  "ns": 0.96605,
+  "sigma_8": 0.8120
+ },
+ "pk_table": "pk_planck2018.dat"
+}

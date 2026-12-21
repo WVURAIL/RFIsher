@@ -1,0 +1,15 @@
+{
+ "description": "Example single-dish survey: 64 dishes of 15 m, each in autocorrelation",
+ "source": "An illustration of the file format, not a real telescope: every number is illustrative",
+ "experiment": {
+  "mode": "dish",
+  "Ndish": 64,
+  "Nbeam": 1,
+  "Ddish": 15.0,
+  "Tsys_K": 30,
+  "survey_numax": 800.0,
+  "survey_dnutot": 400.0,
+  "dnu": 0.390625,
+  "Sarea": 4.5693
+ }
+}

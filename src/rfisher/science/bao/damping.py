@@ -25,8 +25,8 @@ which counts the volume of the channel once. The subtraction is approximate:
 fitted apart, the channel and the rest of its bin would each have their own
 per-bin parameters. No general bound holds (docs/SHARED_DAMPING.md gives a
 counterexample); for the adopted inputs I_rest is within 1.8e-4 of a direct
-forecast of the rest of the survey and a_tol within 4.4e-6, and a table
-records both informations.
+forecast of the rest of the survey and a_tol within 5.1e-6 (measured with
+1.0.2), and a table records both informations.
 
 The survey is the Overview's 15 bins, in the cosmology and on the baselines of
 the channel forecast, so the prior differs from the Overview's forecast only
@@ -41,7 +41,7 @@ from itertools import pairwise
 
 import numpy as np
 
-from ... import residual, telescopes
+from ... import cosmologies, residual, telescopes
 from ...bands import NU21_MHZ, Band
 from ...telescopes import chime
 from . import forecast
@@ -95,22 +95,26 @@ def marginal_information(F: np.ndarray, names, fitted=FITTED, parameter: str = D
 
 
 def survey_information(
-    telescope: str = telescopes.DEFAULT_TELESCOPE, backend=forecast.DEFAULT_BACKEND, edges=None
+    telescope: str | telescopes.Telescope = telescopes.DEFAULT_TELESCOPE,
+    backend=forecast.DEFAULT_BACKEND,
+    edges=None,
+    *,
+    cosmology: str | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
 ) -> dict:
     """The survey's information on s_NL, from each bin's marginal information.
 
-    The bins are ``edges``, by default the telescope's survey bins (telescopes.survey_z_edges).
+    The bins are ``edges``, by default the telescope's survey bins (telescopes.survey_z_edges), forecast with the
+    telescope and the cosmology of the channels (names, files or objects, as table.build_table takes them).
     """
     if telescopes.entry(telescope).survey_z_edges is None:
         raise ValueError(
-            "the survey prior uses CHIME's Overview bins; give damping='local' "
-            "or a prior information for another telescope"
+            "the survey prior uses the telescope's survey bins (CHIME's: the Overview bins), and "
+            f"{telescopes.label(telescope)} has none; give damping='local' or a prior information"
         )
     edges = telescopes.survey_z_edges(telescope) if edges is None else edges
-    fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
     bins = []
     for band in survey_bands(edges):
-        b = fisher(band, residual.unit_power, telescope)
+        b = forecast.call(backend, band, residual.unit_power, telescope, cosmology)
         information = marginal_information(b["F"], b["names"])
         if information <= 0:
             raise ValueError(
@@ -138,13 +142,22 @@ def survey_information(
 
 
 @lru_cache(maxsize=4)
-def _default_survey_information(telescope: str) -> dict:
-    return survey_information(telescope)
+def _default_survey_information(telescope: str, cosmology: str = cosmologies.DEFAULT_COSMOLOGY) -> dict:
+    if forecast.is_default_cosmology(cosmology):
+        return survey_information(telescope)
+    return survey_information(telescope, cosmology=cosmology)
 
 
-def default_survey_information(telescope: str = telescopes.DEFAULT_TELESCOPE) -> dict:
-    """survey_information() for the default backend, computed once per process; each call gets its own copy."""
-    return copy.deepcopy(_default_survey_information(telescope))
+def default_survey_information(
+    telescope: str | telescopes.Telescope = telescopes.DEFAULT_TELESCOPE,
+    *,
+    cosmology: str | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
+) -> dict:
+    """survey_information() for the default backend, computed once per process for a named telescope and
+    cosmology; each call gets its own copy. A telescope or cosmology given as an object is computed each time."""
+    if isinstance(telescope, str) and isinstance(cosmology, str):
+        return copy.deepcopy(_default_survey_information(telescope, cosmology))
+    return survey_information(telescope, cosmology=cosmology)
 
 
 def survey_range_mhz(survey: dict) -> tuple[float, float]:

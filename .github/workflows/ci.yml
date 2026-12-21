@@ -115,6 +115,27 @@ jobs:
           cd /tmp
           /tmp/rfisher-wheel-smoke/bin/python -m pip check
           /tmp/rfisher-wheel-smoke/bin/rfisher --help > /dev/null
-          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher') == '3.0.0'; t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import cosmologies; cosmologies.cosmology()"
+          /tmp/rfisher-wheel-smoke/bin/python -c "import rfisher; from importlib.metadata import version; assert rfisher.__version__ == version('rfisher'); t = rfisher.read_table(); assert len(t['channels']) == 24; from rfisher import cosmologies; cosmologies.cosmology()"
           # the wheel ships both licences and the notice, and every baseline table
           /tmp/rfisher-wheel-smoke/bin/python -c "import os; from importlib.metadata import files; from rfisher.science.bao import validation; from rfisher.telescopes import chime; assert {'LICENSE', 'LICENSE-AFL-3.0', 'NOTICE'} <= {f.name for f in files('rfisher')}; assert all(os.path.isfile(f) for f in (chime.CHIME['n(d)'], str(validation.PUBLISHED_DENSITY), str(chime.inter_file())))"
+      - name: The installed wheel runs a telescope, cosmology and interferer of one's own, from files
+        run: |
+          cp -r "$GITHUB_WORKSPACE/docs/examples" "$RUNNER_TEMP/mine"
+          cd "$RUNNER_TEMP"
+          # the example cosmology is Planck 2018: its P(k) table is the shipped one, copied beside the file
+          /tmp/rfisher-wheel-smoke/bin/python -c "import shutil; from rfisher import cosmologies; shutil.copy(cosmologies.pk_table_path('planck2018'), 'mine')"
+          /tmp/rfisher-wheel-smoke/bin/rfisher table --out mine-table --channels 2 --damping local --workers 1 \
+            --telescope mine/telescope.json --cosmology mine/cosmology.json --rfi mine/interferer.json --template mine/interferer.json
+          /tmp/rfisher-wheel-smoke/bin/python - <<'PY'
+          from rfisher import pk_cache, read_table
+          t = read_table("mine-table/channel_table.json")
+          given, record = t["inputs"], t["provenance"]
+          assert (given["telescope"], given["cosmology"], given["rfi"]["name"]) == ("telescope.json", "cosmology.json", "interferer.json")
+          for key, name in (("telescope", "telescope.json"), ("cosmology", "cosmology.json"), ("rfi", "interferer.json")):
+              assert record[key]["file"] == name and record[key]["sha256"] == pk_cache.file_sha256(f"mine/{name}"), key
+          assert record["baseline_density"]["sha256"] == pk_cache.file_sha256("mine/nd_telescope.dat")
+          (r,) = t["channels"]
+          assert r["channel"] == 2 and r["role"] == "interferer" and r["a_tol"] > 0, r
+          assert r["residual"]["model"] == "coherent-spectrum-v1:interferer"
+          print("own files:", given["experiment"], r["sigma_dv"], r["a_tol"])
+          PY
