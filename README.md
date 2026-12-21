@@ -59,8 +59,9 @@ channel whose fit at the power limit is missing, rejected or still changing, as 
 of the run, where a search or fit reused with `--resume` is included.
 
 The table given to `rfisher limits` must be the one its inputs give. Every selected channel is forecast again
-before any search and must return the row's error, response and power scale, and a telescope or cosmology file
-must have the SHA-256 the table records for it. A table of other inputs is refused: build it again with them.
+before any search and must return the row's error, response and power scale, and a telescope or cosmology file,
+the baseline density table and the P(k) table must each have the SHA-256 the table records for it. A table of
+other inputs is refused: build it again with them.
 
 The table itself is a forecast of each channel:
 
@@ -99,13 +100,13 @@ The choices of a run are options:
 `rfisher limits` searches with the table's tolerances, so a table of another telescope, cosmology, exposure or
 template is made first with `rfisher table` and given with `--table`, and the same `--telescope`, `--cosmology`,
 `--hours` and `--template` go to `rfisher limits`. A mismatch is refused: the names are compared, a telescope or
-cosmology file must have the SHA-256 the table records, and every selected channel is forecast again with the inputs
-given and must return the row's error, response and power scale. The shared tolerance uses the telescope's
-survey bins, or the redshift edges of `--edges`; without either the power limit is the searched limit. In Python,
-`rfisher.science.bao.power_limit.power_limits` gives the same result, and its parts are `limits.channel_limit` (the
-searched limit), `shared.shared_tolerances` (the shared tolerance) and `residual.shelf_level` (the level of a
-power). Each takes `zeta=` and `target=` (a name in `tolerance.TARGETS`, or a mapping of fitted parameter to
-weight).
+cosmology file and the baseline and P(k) tables must have the SHA-256 the table records, and every selected channel is
+forecast again with the inputs given and must return the row's error, response and power scale. The shared tolerance
+uses the telescope's survey bins, or the redshift edges of `--edges`; without either the power limit is the searched
+limit. In Python, `rfisher.science.bao.power_limit.power_limits` gives the same result, and its parts are
+`limits.channel_limit` (the searched limit), `shared.shared_tolerances` (the shared tolerance) and
+`residual.shelf_level` (the level of a power). Each takes `zeta=` and `target=` (a name in `tolerance.TARGETS`, or a
+mapping of fitted parameter to weight).
 
 ## Your own telescope
 
@@ -211,7 +212,9 @@ and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m apart), n
   k_range)`, which returns the channel's template.
 
 A table records each file by its name and SHA-256 (`provenance`), beside the baseline and P(k) tables the forecast
-read. The power limit takes the same files again:
+read. The power limit takes the same files again. `limits.channel_limit` takes its table on trust, which suits a
+table made a line above; for a saved table use `power_limit.power_limits`, which checks the table and every
+selected row first:
 
 ```python
 from rfisher import build_table, rfi
@@ -618,6 +621,12 @@ The rest of the RadioFisher lineage is elsewhere:
   sigma(D_V)).
 
 ## Release history
+
+Since 1.0.3 (not yet released). From the review of 1.0.3. A table is also checked by the SHA-256 of the baseline
+density and P(k) tables it records (`table.forecast_files`): either can change the survey's damping prior and
+leave the selected rows as they were, which the row check alone passes. `power_limit.power_limits` and
+`shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. The tolerance with the
+subtracted damping prior is within 5.2e-6 of the direct one, where two documents said 5.1e-6.
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and

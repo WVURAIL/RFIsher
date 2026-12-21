@@ -55,7 +55,7 @@ from pathlib import Path
 
 from ... import cosmologies, residual, telescopes
 from . import forecast, limits, shared
-from .table import given_inputs, provenance, read_table, table_zeta
+from .table import forecast_files, given_inputs, provenance, read_table, table_zeta
 from .tolerance import target_tolerance, tolerance
 
 
@@ -190,12 +190,23 @@ def reusable(search: dict, row: dict, zeta: float, target=None, **options) -> bo
     )
 
 
+# the files a table records by SHA-256 (table.given_inputs and table.forecast_files), as check_table names them
+FILES = {
+    "telescope": "telescope file",
+    "cosmology": "cosmology file",
+    "baseline_density": "baseline density table",
+    "pk_table": "P(k) table",
+}
+
+
 def check_table(table: dict, telescope=None, cosmology=None, template=None) -> None:
     """Refuse (TableMismatch) a telescope, cosmology, retained time or template other than the table's, which the
     searches would mix with the table's tolerances. A table records a telescope by its label, a cosmology by its
-    name and the residual by its model, and a telescope or cosmology file also by its SHA-256: a file changed since
-    the table was made is refused, whatever the change. A table of another backend records no telescope or
-    cosmology and is refused."""
+    name and the residual by its model, and four files by their SHA-256: a telescope file, a cosmology file, and
+    the baseline density and P(k) tables the forecast read through them (FILES). A file changed since the table
+    was made is refused, whatever the change: a baseline or P(k) table can change the survey's damping prior
+    and leave the selected rows as they were, which check_row would pass. A table that records no hash for a
+    file is left to check_row. A table of another backend records no telescope or cosmology and is refused."""
     given = table.get("inputs", {})
     if "experiment" not in given:
         raise ValueError("the power limit takes a table of the RadioFisher backend")
@@ -212,12 +223,21 @@ def check_table(table: dict, telescope=None, cosmology=None, template=None) -> N
     if given.get("residual") != model:
         raise TableMismatch(f"the table's residual is {given.get('residual')!r}, not {model!r}: give its template")
     recorded = table.get("provenance") or {}
-    for what, now in given_inputs(telescope, cosmology).items():
-        then = recorded.get(what) or {}
-        if "sha256" in now and "sha256" in then and now["sha256"] != then["sha256"]:
+    current = {**forecast_files(telescope, cosmology), **given_inputs(telescope, cosmology)}
+    for key, what in FILES.items():
+        if key not in recorded or key not in current:
+            continue
+        now, then = current[key], recorded[key]
+        if (now is None) != (then is None):  # the baseline density: single-dish mode reads none
             raise TableMismatch(
-                f"the {what} file {now['file']} has changed since the table was made (SHA-256 {now['sha256'][:12]}, "
-                f"the table's {then['sha256'][:12]}): build the table again with this file"
+                f"the table was made {'without' if then is None else 'with'} a {what} and the telescope now reads "
+                f"{'one' if then is None else 'none'}: build the table again"
+            )
+        if now and then and "sha256" in now and "sha256" in then and now["sha256"] != then["sha256"]:
+            raise TableMismatch(
+                f"the {what} {now.get('file') or now['name']} has changed since the table was made "
+                f"(SHA-256 {now['sha256'][:12]}, the table's {then['sha256'][:12]}): build the table again with "
+                "this file"
             )
 
 
@@ -298,10 +318,11 @@ def power_limits(
     limits.search_limit's and shared.shared_tolerances' (default: D_V). edges are the survey's redshift edges for
     the shared tolerance (default: the telescope's survey bins; a telescope without them has none), and counted the
     role of the channels that share a bin (counted_role). telescope and cosmology (a name, a file or an object) and
-    ``options`` (template) must be the table's own: check_table compares names and the hash of a file, and
+    ``options`` (template) must be the table's own: check_table compares names and the hash of every file, and
     check_row forecasts every selected channel again (seconds each, on the workers), so that a search or a fit
     made earlier is reused only for a row these inputs give. workers is the most worker processes at a time, for
-    the checks, the searches and the fits (default: one per CPU). progress, if given, is called with one line of
+    the checks, the searches and the fits (default: one per CPU; zero or less is refused). progress, if given, is
+    called with one line of
     text as each step ends, and on_search with (channel, search) as each search ends. searched maps channels to
     searches already made (limits.search_limit results, such as those on_search saved), which are used in place of
     a search where they are this run's (reusable). fit_at_limit=False leaves out the fit at a power limit that the
@@ -332,6 +353,8 @@ def power_limits(
         raise ValueError(f"no channels {unknown} in the table")
     if not picked:
         raise ValueError("at least one channel is required")
+    if workers is not None and workers < 1:
+        raise ValueError("workers must be positive")
     zeta = table_zeta(table) if zeta is None else zeta
     residual.check_coupling(coupling)
     check_table(table, telescope, cosmology, options.get("template"))

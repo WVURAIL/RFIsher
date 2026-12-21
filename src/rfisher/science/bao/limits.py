@@ -466,7 +466,8 @@ def channel_limit(channel: int, table=None, *, zeta: float | None = None, target
     """search_limit for a channel of a table (by default the shipped table), with the row's tolerance, error and
     damping prior (reference_tolerance gives them for a target). zeta defaults to the table's (1 unless the table
     was made with another). ``options`` are search_limit's: a table of another telescope or cosmology takes them
-    again as telescope= and cosmology=."""
+    again as telescope= and cosmology=. The table and the options are taken on trust: nothing here checks that
+    these inputs give the row. power_limit.power_limits checks both first (check_table, check_row)."""
     table = read_table() if table is None else table
     row = _row(channel, table)
     a_tol, sigma = reference_tolerance(row, target, **options)
