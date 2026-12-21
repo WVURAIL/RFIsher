@@ -519,7 +519,7 @@ from table generation. See docs/PAPER_CODE_MAP.md.
 
 To cite RFIsher, cite its archive on Zenodo, doi:10.5281/zenodo.25407989, which resolves to the
 latest release; each release also has its own DOI there (1.0.1: doi:10.5281/zenodo.25407990; 1.0.2:
-doi:10.5281/zenodo.25460330).
+doi:10.5281/zenodo.25460330; 1.0.3: doi:10.5281/zenodo.25485285).
 
 The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
