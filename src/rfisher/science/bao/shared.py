@@ -37,7 +37,12 @@ overlap(c, b) M_c / M_b in bin b. A template that depends on the channel
 (a coherent spectrum, residual.CoherentSpectrum) keeps the channel's shape
 there: the bin is forecast once for each channel in it, with the spectrum of
 the channel's part inside the bin (its piece) and unit mean over the bin's
-modes. With one s_NL per bin ("own" damping) the joint fit falls apart into
+modes. A channel that crosses a bin edge is split between the two bins by
+bandwidth, whatever its spectrum: each piece keeps its own shape and takes
+overlap(c, b) M_c / M_b of the channel's power. That is exact for a level
+spectrum (flat, and the dtv template). A level that differs between the two
+parts does not move power from one bin to the other, and a part with no
+level at all has no unit mean and is refused. With one s_NL per bin ("own" damping) the joint fit falls apart into
 the bins alone; that response is recorded beside the shared one as a check.
 
 Counted channels are the bands of role "dtv" (``counted`` names another
@@ -161,12 +166,19 @@ def placed_response(bins: list, projections: dict, shared: bool = True, target=N
 
 def _piece_projection(pair, options: dict) -> np.ndarray:
     """The projection of unit power of a channel's piece in a survey bin on the bin's parameters: the residual
-    column of the bin's matrix, with the channel's template on the part of the channel inside the bin."""
+    column of the bin's matrix, with the channel's template on the part of the channel inside the bin. A template
+    with no power across that part has no shape there, and the refusal names the channel and the part."""
     channel, survey_bin = pair
     center = (channel.low_mhz + channel.high_mhz) / 2
     low, high = max(channel.low_mhz, survey_bin.low_mhz), min(channel.high_mhz, survey_bin.high_mhz)
-    template = options["template"].piece(low - center, high - center)
-    F, names, _ = forecast.channel_fisher(survey_bin, **dict(options, template=template))
+    try:
+        template = options["template"].piece(low - center, high - center)
+        F, names, _ = forecast.channel_fisher(survey_bin, **dict(options, template=template))
+    except ValueError as error:
+        raise ValueError(
+            f"channel {channel.channel}, its part from {low:g} to {high:g} MHz in a survey bin: {error} (a channel "
+            "across a bin edge is split by bandwidth, and each part takes the template's shape over it)"
+        ) from None
     return F[:, list(names).index(RESIDUAL)]
 
 

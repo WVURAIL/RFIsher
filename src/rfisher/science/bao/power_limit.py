@@ -31,14 +31,17 @@ beta_c is the power_scale of the row's normalization (residual.normalization),
 M_c the mode volume of the channel. A level in dB is 10 log10 x.
 
 The searches read their tolerance, error and damping prior from the table
-(limits.channel_limit) and run one channel per worker process; a search takes
-ten to forty minutes on one CPU, and hours on the channels that refit up to
-orders (16, 32) or (32, 16) (CHIME's channels 16 to 18), which hold about 30 GB
-each at those orders: give as many workers as memory allows. Searches and
-fits already made are reused (searched=, on_search=, fitted=, on_fit=;
-rfisher limits --resume). The shared tolerance forecasts every band of the
-table, since every counted channel of a bin shares its tolerance, whichever
-channels are searched.
+(limits.channel_limit), and the shelf limits read its power scale. Every
+selected row is therefore forecast again with the inputs given and must
+return them (check_row), and a telescope or cosmology file must be the one
+the table was made with (check_table). The searches run one channel per
+worker process; a search takes ten to forty minutes on one CPU, and hours on
+the channels that refit up to orders (16, 32) or (32, 16) (CHIME's channels
+16 to 18), which hold about 30 GB each at those orders: give as many workers
+as memory allows. Searches and fits already made are reused (searched=,
+on_search=, fitted=, on_fit=; rfisher limits --resume). The shared tolerance
+forecasts every band of the table, since every counted channel of a bin
+shares its tolerance, whichever channels are searched.
 """
 
 import csv
@@ -52,8 +55,8 @@ from pathlib import Path
 
 from ... import cosmologies, residual, telescopes
 from . import forecast, limits, shared
-from .table import provenance, read_table, table_zeta
-from .tolerance import tolerance
+from .table import given_inputs, provenance, read_table, table_zeta
+from .tolerance import target_tolerance, tolerance
 
 
 class TableMismatch(ValueError):
@@ -75,6 +78,9 @@ CSV_COLUMNS = [
     "power_limit_mK2",
     "set_by",
     "shift_at_limit_over_sigma",
+    "fit_at_limit",
+    "accepted_at_limit",
+    "orders_converged_at_limit",
     "power_scale",
     "x_lim",
     "x_lim_db",
@@ -187,8 +193,9 @@ def reusable(search: dict, row: dict, zeta: float, target=None, **options) -> bo
 def check_table(table: dict, telescope=None, cosmology=None, template=None) -> None:
     """Refuse (TableMismatch) a telescope, cosmology, retained time or template other than the table's, which the
     searches would mix with the table's tolerances. A table records a telescope by its label, a cosmology by its
-    name and the residual by its model; a table of another backend records no telescope or cosmology and is
-    refused."""
+    name and the residual by its model, and a telescope or cosmology file also by its SHA-256: a file changed since
+    the table was made is refused, whatever the change. A table of another backend records no telescope or
+    cosmology and is refused."""
     given = table.get("inputs", {})
     if "experiment" not in given:
         raise ValueError("the power limit takes a table of the RadioFisher backend")
@@ -204,15 +211,30 @@ def check_table(table: dict, telescope=None, cosmology=None, template=None) -> N
     model = residual.template_name(residual.unit_power if template is None else template)
     if given.get("residual") != model:
         raise TableMismatch(f"the table's residual is {given.get('residual')!r}, not {model!r}: give its template")
+    recorded = table.get("provenance") or {}
+    for what, now in given_inputs(telescope, cosmology).items():
+        then = recorded.get(what) or {}
+        if "sha256" in now and "sha256" in then and now["sha256"] != then["sha256"]:
+            raise TableMismatch(
+                f"the {what} file {now['file']} has changed since the table was made (SHA-256 {now['sha256'][:12]}, "
+                f"the table's {then['sha256'][:12]}): build the table again with this file"
+            )
 
 
 def check_row(row: dict, **options) -> None:
     """Refuse (TableMismatch) inputs that do not give a table row. The row is forecast again with them (telescope,
-    cosmology, template, cosmo, expt) and its damping prior, and must return the row's error and response to
-    SAME_FORECAST (builds of NumPy and SciPy differ by far less). check_table compares names, and a telescope or
-    cosmology file edited under the same name gives another forecast that its name does not show."""
-    F, names, _ = forecast.channel_fisher(limits._band(row), **forecast.chosen(options))
-    fresh = tolerance(F, names, row["damping_prior_information"])
+    cosmology, template, cosmo, expt) and its damping prior, and must return what the limits take from it, to
+    SAME_FORECAST (builds of NumPy and SciPy differ by far less): its error and response, those of its target
+    where it has one, and its power scale (or none, where the row has none). check_table compares names and the
+    hash of a file. A telescope or cosmology changed under the same name gives another forecast that its name does
+    not show, and a change that leaves the forecast alone can still move the power scale: the noise goes as
+    T_sys^2 / N_beam and the power scale as T_sys^2 / M_c. The survey's information behind a shared damping prior
+    is the table's and is not forecast again."""
+    template = options.get("template", residual.unit_power)
+    F, names, p = forecast.channel_fisher(limits._band(row), **forecast.chosen(options))
+    prior = row["damping_prior_information"]
+    again = "the table was made with another telescope, cosmology or template; build it again with these inputs"
+    fresh = tolerance(F, names, prior)
     scale = max(map(abs, row.get("dilations", {}).get("response", [row["response_dv"]])))
     if (
         abs(fresh["sigma_dv"] / row["sigma_dv"] - 1) > SAME_FORECAST
@@ -221,8 +243,33 @@ def check_row(row: dict, **options) -> None:
         raise TableMismatch(
             f"channel {row['channel']} of the table has sigma_dv = {row['sigma_dv']:.6g} and response "
             f"{row['response_dv']:.6g}, and these inputs give {fresh['sigma_dv']:.6g} and {fresh['response_dv']:.6g}: "
-            "the table was made with another telescope, cosmology or template; build it again with these inputs"
+            + again
         )
+    if "target" in row:
+        then = row["target"]
+        now = target_tolerance(F, names, then["weights"], damping_information=prior)
+        if abs(now["sigma"] / then["sigma"] - 1) > SAME_FORECAST or abs(
+            now["response"] - then["response"]
+        ) > SAME_FORECAST * max(scale, abs(then["response"])):
+            raise TableMismatch(
+                f"channel {row['channel']} of the table has the target's sigma = {then['sigma']:.6g} and response "
+                f"{then['response']:.6g}, and these inputs give {now['sigma']:.6g} and {now['response']:.6g}: " + again
+            )
+    then, now = row.get("normalization"), forecast.normalization(p, template)
+    then, now = (None if n is None else n["power_scale"] for n in (then, now))
+    if (then is None) != (now is None) or (now is not None and abs(now / then - 1) > SAME_FORECAST):
+        raise TableMismatch(
+            f"channel {row['channel']} of the table has the power scale {_shown(then)} (T_sys^2 / M_c), and these "
+            f"inputs give {_shown(now)}: the shelf limits would be converted with another telescope's; " + again
+        )
+
+
+def _shown(power_scale) -> str:
+    return "none" if power_scale is None else f"{power_scale:.6g}"
+
+
+def _checked(row, options) -> None:
+    check_row(row, **options)
 
 
 def power_limits(
@@ -251,8 +298,10 @@ def power_limits(
     limits.search_limit's and shared.shared_tolerances' (default: D_V). edges are the survey's redshift edges for
     the shared tolerance (default: the telescope's survey bins; a telescope without them has none), and counted the
     role of the channels that share a bin (counted_role). telescope and cosmology (a name, a file or an object) and
-    ``options`` (template) must be the table's own (check_table by name, and check_row by forecasting the first
-    channel again, which takes a few seconds). progress, if given, is called with one line of
+    ``options`` (template) must be the table's own: check_table compares names and the hash of a file, and
+    check_row forecasts every selected channel again (seconds each, on the workers), so that a search or a fit
+    made earlier is reused only for a row these inputs give. workers is the most worker processes at a time, for
+    the checks, the searches and the fits (default: one per CPU). progress, if given, is called with one line of
     text as each step ends, and on_search with (channel, search) as each search ends. searched maps channels to
     searches already made (limits.search_limit results, such as those on_search saved), which are used in place of
     a search where they are this run's (reusable). fit_at_limit=False leaves out the fit at a power limit that the
@@ -270,8 +319,9 @@ def power_limits(
                     searched limit) and "at_limit", the fit at the power limit: its power, which fit it is
                     ("search": the search's own, at a searched limit; "fit": one made at the shared tolerance;
                     None: not fitted), whether it is accepted, the signed finite shift bias_over_sigma at the
-                    last orders, those orders, and their change and convergence (shift_at_limit_over_sigma is
-                    that shift, for the CSV)
+                    last orders, those orders, and their change and convergence (shift_at_limit_over_sigma,
+                    fit_at_limit, accepted_at_limit and orders_converged_at_limit repeat four of them for the
+                    CSV)
         searches    every search in full (limits.search_limit), by channel
         fits        every fit at a shared tolerance in full (limits.fit_ladder), by channel
     """
@@ -288,7 +338,16 @@ def power_limits(
     say = progress or (lambda line: None)
     choice = {k: v for k, v in (("telescope", telescope), ("cosmology", cosmology)) if v is not None}
     options = dict(options, **choice)
-    check_row(rows[picked[0]], **options)
+    cap = workers or os.cpu_count() or 1  # the most worker processes at a time: checks, searches and fits
+    start = time.monotonic()
+    if min(len(picked), cap) == 1:
+        for channel in picked:
+            check_row(rows[channel], **options)
+    else:
+        _check_workers(options)
+        with ProcessPoolExecutor(max_workers=min(len(picked), cap)) as pool:
+            list(pool.map(partial(_checked, options=options), [rows[c] for c in picked]))
+    say(f"table: {len(picked)} row{'s' * (len(picked) != 1)} forecast again, {time.monotonic() - start:.0f} s")
     observed = telescopes.entry(telescopes.DEFAULT_TELESCOPE if telescope is None else telescope)
     edges = observed.survey_z_edges if edges is None else edges
     bins = None
@@ -307,10 +366,10 @@ def power_limits(
         if channel in picked and reusable(result, rows[channel], zeta, target, **options):
             searches[channel] = result
     left = [c for c in picked if c not in searches]
-    workers = min(len(left), workers or os.cpu_count() or 1)
+    search_workers = min(len(left), cap)
     search = partial(_search, table=table, zeta=zeta, target=target, options=options)
     reused = f" ({len(searches)} reused)" if searches else ""
-    say(f"searching {len(left)} channel{'s' * (len(left) != 1)}{reused}, {max(workers, 1)} at a time")
+    say(f"searching {len(left)} channel{'s' * (len(left) != 1)}{reused}, {max(search_workers, 1)} at a time")
 
     def done(channel, result):
         searches[channel] = result
@@ -322,12 +381,12 @@ def power_limits(
             f"{result['boundary_reason']}{changing}), {result['seconds']:.0f} s [{len(searches)}/{len(picked)}]"
         )
 
-    if workers == 1:
+    if search_workers == 1:
         for channel in left:
             done(channel, search(channel))
     elif left:
         _check_workers((table, options))
-        with ProcessPoolExecutor(max_workers=workers) as pool:
+        with ProcessPoolExecutor(max_workers=search_workers) as pool:
             running = {pool.submit(search, channel): channel for channel in left}
             for future in as_completed(running):
                 done(running[future], future.result())
@@ -385,14 +444,15 @@ def power_limits(
         if on_fit is not None:
             on_fit(channel, fit)
         shift = f"shift {fit['bias_over_sigma']:+.4f} errors at orders {tuple(fit['orders'])}" if fit["refits"] else ""
+        changing = "" if fit.get("orders_converged", True) else ", refits still changing at the last orders"
         say(
             f"channel {channel}: fit at the shared tolerance "
             + (shift if fit["accepted"] else f"rejected{', ' * bool(shift)}{shift}")
-            + f", {fit['seconds']:.0f} s [{len(fits)}/{len(wanted)}]"
+            + f"{changing}, {fit['seconds']:.0f} s [{len(fits)}/{len(wanted)}]"
         )
 
     fit = partial(_fit, zeta=zeta, target=target, options=options)
-    fit_workers = min(len(jobs), workers or os.cpu_count() or 1)
+    fit_workers = min(len(jobs), cap)
     if fit_workers == 1:
         for channel, job in jobs.items():
             fitted_one(channel, fit(job))
@@ -409,6 +469,14 @@ def power_limits(
         else:
             entry["at_limit"] = _at_limit(limit, fits.get(channel), "fit" if channel in fits else None)
         entry["shift_at_limit_over_sigma"] = entry["at_limit"].get("bias_over_sigma")
+        entry.update({f"{k}_at_limit": entry["at_limit"].get(k) for k in ("fit", "accepted", "orders_converged")})
+    for what, state in (  # also of the searches and fits reused, which print no line of their own
+        ("not fitted", lambda at: at["fit"] is None),
+        ("fit rejected", lambda at: at.get("accepted") is False),
+        ("refits still changing at the last orders", lambda at: at.get("orders_converged") is False),
+    ):
+        if found := [str(e["channel"]) for e in out if state(e["at_limit"])]:
+            say(f"at the power limit, {what}: channel{'s' * (len(found) != 1)} {', '.join(found)}")
     joint = None
     if bins is not None:
         powers = {e["channel"]: e["power_limit_mK2"] for e in out if e["role"] == counted}

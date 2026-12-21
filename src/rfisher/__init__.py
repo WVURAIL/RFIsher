@@ -1,6 +1,6 @@
 """Interference tolerances from science forecasts: first-order bias and tolerance for additive residual power."""
 
-__version__ = "1.0.2"
+__version__ = "1.0.3"
 
 from .bands import Band, channels
 from .science.bao import tolerance

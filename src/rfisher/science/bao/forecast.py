@@ -338,6 +338,12 @@ def declaration(
     }
 
 
+def normalization(p: dict, template=residual.unit_power) -> dict | None:
+    """The temperature normalization of a prepared band (residual.normalization), or None for a template without
+    unit mean over the supported modes."""
+    return residual.normalization(p["cosmo"], p["expt"], K_RANGE) if residual.unit_mean(template) else None
+
+
 def radiofisher(
     band: Band,
     template=residual.unit_power,
@@ -353,9 +359,7 @@ def radiofisher(
         "F": F,
         "names": names,
         "z_center": float(p["cosmo"]["z"]),
-        "normalization": (
-            residual.normalization(p["cosmo"], p["expt"], K_RANGE) if residual.unit_mean(template) else None
-        ),
+        "normalization": normalization(p, template),
         "declaration": declaration(template, telescope),
     }
 
