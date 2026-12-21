@@ -166,12 +166,19 @@ def placed_response(bins: list, projections: dict, shared: bool = True, target=N
 
 def _piece_projection(pair, options: dict) -> np.ndarray:
     """The projection of unit power of a channel's piece in a survey bin on the bin's parameters: the residual
-    column of the bin's matrix, with the channel's template on the part of the channel inside the bin."""
+    column of the bin's matrix, with the channel's template on the part of the channel inside the bin. A template
+    with no power across that part has no shape there, and the refusal names the channel and the part."""
     channel, survey_bin = pair
     center = (channel.low_mhz + channel.high_mhz) / 2
     low, high = max(channel.low_mhz, survey_bin.low_mhz), min(channel.high_mhz, survey_bin.high_mhz)
-    template = options["template"].piece(low - center, high - center)
-    F, names, _ = forecast.channel_fisher(survey_bin, **dict(options, template=template))
+    try:
+        template = options["template"].piece(low - center, high - center)
+        F, names, _ = forecast.channel_fisher(survey_bin, **dict(options, template=template))
+    except ValueError as error:
+        raise ValueError(
+            f"channel {channel.channel}, its part from {low:g} to {high:g} MHz in a survey bin: {error} (a channel "
+            "across a bin edge is split by bandwidth, and each part takes the template's shape over it)"
+        ) from None
     return F[:, list(names).index(RESIDUAL)]
 
 

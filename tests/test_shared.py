@@ -15,7 +15,15 @@ import pytest
 from rfisher import bands, cosmologies, residual, rfi
 from rfisher.bands import Band
 from rfisher.science.bao import damping, forecast
-from rfisher.science.bao.shared import DAMPINGS, joint_shift, mode_volume, overlap, share, shared_tolerances
+from rfisher.science.bao.shared import (
+    DAMPINGS,
+    _piece_projection,
+    joint_shift,
+    mode_volume,
+    overlap,
+    share,
+    shared_tolerances,
+)
 from rfisher.science.bao.tolerance import tolerance
 
 RECORD = json.loads((Path(__file__).parent / "data" / "power_limits_6358b525.json").read_text())
@@ -121,6 +129,18 @@ def test_a_coherent_template_keeps_the_width_of_its_channel_in_a_bin(monkeypatch
 
     with pytest.raises(ValueError, match=r"give it piece\(low, high\)"):
         shared_tolerances([channel], edges=edges, workers=1, template=Bound())
+
+
+def test_a_spectrum_with_no_power_in_a_part_of_its_channel_is_refused():
+    """A channel across a bin edge is split by bandwidth, and each part takes the spectrum's shape over it. A
+    spectrum that is zero over one part has no shape there, and the refusal names the channel and the part."""
+    offsets = [i / 10 - 3 for i in range(61)]  # MHz from the channel's center, power in the upper half only
+    lobe = residual.spectrum((offsets, [float(x > 0) for x in offsets]), coherent=True, model="upper lobe")
+    channel = bands.channel(29)
+    lower = Band(0, channel.low_mhz - 16.0, channel.low_mhz + 3.0)  # a bin that ends at the channel's center
+    message = r"channel 29, its part from 560 to 563 MHz in a survey bin: the spectrum has no power across the band"
+    with pytest.raises(ValueError, match=message):
+        _piece_projection((channel, lower), {"template": lobe})
 
 
 @pytest.fixture(scope="module")

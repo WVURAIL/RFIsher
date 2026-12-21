@@ -368,7 +368,8 @@ about k_perp, so the template is uniform there. In the shared tolerance a
 channel that crosses the edge of a survey bin puts its power in the two bins
 by bandwidth. That is exact for `flat` and `dtv`. A spectrum from
 `residual.spectrum` keeps the shape of each part, and a level that differs
-between the two parts does not move power from one bin to the other. Both templates, and any from
+between the two parts does not move power from one bin to the other. A spectrum
+with no power across one part is refused. Both templates, and any from
 `residual.spectrum`, have unit mean over the supported modes of the
 temperature normalization, so a = power_scale * x**2 holds for either and
 their tolerances compare directly. A template that depends on the channel
