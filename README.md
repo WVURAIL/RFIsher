@@ -592,9 +592,10 @@ The rest of the RadioFisher lineage is elsewhere:
   two checkouts bit for bit.
 - Telescopes: dish forecasts count no baseline shorter than one dish, as in RadioFisher. chord's sources give
   512 dishes on a 22 x 24 grid that is not fully populated, spaced 6.3 m east-west and 8.5 m north-south
-  (arXiv:2607.24903 v2, Table 1); every point is filled here. chord's 31,000 deg^2 is CHIME's area, taken as an
-  assumption: the same table lists a maximum survey footprint of 13,200 deg^2 at 1420 MHz, and a dish of 50%
-  illumination efficiency against the backend's 0.7 (`telescopes/chord.py`).
+  (arXiv:2607.24903 v2, Table 1); every point is filled here. chord's sky is the maximum survey footprint of the
+  same table, 13,200 deg^2 (declinations +20 to +80 degrees, the range of the dish elevations). Its dish is the
+  backend's, with an efficiency of 0.7 against the 50% illumination efficiency that the table gives at 1420 MHz
+  (`telescopes/chord.py`).
 - Code: formatted with `ruff format` (ruff 0.17, pinned in the test extra; CI runs `ruff format --check`);
   aligned tables and inline data keep their layout between `# fmt: off` and `# fmt: on`. Python 3.12 is the
   minimum; NumPy >= 1.26.4 and SciPy >= 1.11.4 are declared, and CI tests those floors (the OpenBLAS in the
@@ -613,7 +614,10 @@ took the survey bin's: those shared tolerances change, by about a factor of two 
 checked against the inputs given by forecasting one row again (`power_limit.check_row`). A search reports whether
 its refits converged (`orders_converged`) and how far its three starts disagree (`start_spread_over_sigma`), and
 ends with an error that says so where a refit rejects the first fraction of the grid. The tolerance plot marks the
-table's zeta. With the flat template every number stays the same bit for bit.
+table's zeta. The nominal chord takes the maximum survey footprint of its source, 13,200 deg^2, where it took
+CHIME's 31,000 deg^2, more sky than its dishes reach: its errors and tolerances change (channel 29: sigma(D_V)/D_V
+0.0093 to 0.0094, a_tol 7.12e-10 to 4.38e-10 mK^2). With the flat template every other number stays the same bit
+for bit.
 
 1.0.2 (2026-12-20). A telescope, cosmology or interferer of your own, as a JSON file kept anywhere: `--telescope`,
 `--cosmology` (also on `rfisher table`) and `--rfi` take its path, as do `telescope=`, `cosmology=` and `rfi=` of

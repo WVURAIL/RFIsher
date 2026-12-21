@@ -2,7 +2,7 @@
 
 Each run below forecasts a few channels and writes `channel_table.json` and `channel_table.csv`
 in its output folder. A channel takes one to two minutes on one worker. Channel 37 is the
-control channel, which has no TV signal. The numbers are what RFIsher 1.0.2 prints, and they agree
+control channel, which has no TV signal. The numbers are what this version prints, and they agree
 bit for bit with the shipped CHIME table and the CHORD and HIRAX tables of the RFIsher paper.
 
 ## CHIME: North American TV (ATSC, 6 MHz)
@@ -17,8 +17,9 @@ Overview forecast does.
     rfisher table --out out/chord --telescope chord --channels 29,37 --damping local --workers 2
 
 CHORD's configuration is nominal: the module `rfisher.telescopes.chord` lists its sources and
-assumptions. CHORD and HIRAX have no survey bins here, so they fit s_NL on each channel alone
-(`--damping local`).
+assumptions. Its sky is the 13,200 deg^2 that its dishes reach; the last section runs it with
+CHIME's 31,000 deg^2. CHORD and HIRAX have no survey bins here, so they fit s_NL on each channel
+alone (`--damping local`).
 
 ## HIRAX: South African TV (DVB-T2, 8 MHz)
 
@@ -51,8 +52,8 @@ for row in table["channels"]:
 |---|---|---|---|---|---|
 | CHIME | 29 | 0.0140 | 1.50e-9 | 5.74e-6 | 0.315 |
 | CHIME | 37 | 0.0144 | 2.40e-10 | 1.84e-6 | 0.101 |
-| CHORD | 29 | 0.0093 | 7.12e-10 | 7.53e-6 | 0.226 |
-| CHORD | 37 | 0.0097 | 1.41e-9 | 8.65e-6 | 0.259 |
+| CHORD | 29 | 0.0094 | 4.38e-10 | 5.90e-6 | 0.177 |
+| CHORD | 37 | 0.0100 | 6.48e-10 | 5.86e-6 | 0.176 |
 | HIRAX | 30 | 0.0086 | 3.63e-10 | 3.46e-6 | 0.173 |
 
 These are first-order tolerances. The power limit of a channel also takes the finite-amplitude
@@ -93,6 +94,25 @@ from rfisher import telescopes
 
 telescopes.write("hirax", "my/hirax.json")
 ```
+
+The comparison of CHORD with CHIME at equal area is the shipped chord with CHIME's 31,000 deg^2 as its survey
+area `Sarea` [rad^2]:
+
+```python
+import json
+import math
+
+from rfisher import telescopes
+
+path = telescopes.write("chord", "my/chord.json")
+given = json.loads(path.read_text())
+given["experiment"]["Sarea"] = 31_000 * math.radians(1.0) ** 2
+path.write_text(json.dumps(given, indent=1))
+```
+
+    rfisher table --out out/chord_equal_area --telescope my/chord.json --channels 29,37 --damping local --workers 2
+
+It gives channel 29 a sigma(D_V)/D_V of 0.0093 and an a_tol of 7.12e-10 mK^2.
 
 A P(k) table for another cosmology is made with `rfisher.pk_cache.build_pk_cache`, which needs the optional camb
 (`pip install "rfisher[pk]"`). For a forecast from another Fisher code, see "Your own Fisher matrix" in the README.

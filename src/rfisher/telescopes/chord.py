@@ -9,7 +9,9 @@ collaboration, and no CHORD forecast of its own is reproduced here.
               diameter are dropped
     band      300 to 1500 MHz in 6144 channels (arXiv:2603.03520)
     T_sys     30 K at every frequency (arXiv:2607.24903 v2, Table 1)
-    sky       31,000 deg^2, the CHIME Overview's area, an assumption
+    sky       13,200 deg^2, the maximum survey footprint of arXiv:2607.24903
+              v2 (Table 1): declinations +20 to +80 degrees, the range of
+              the dish elevations (its Sec. 2)
     dish      effective area 0.7 pi (D/2)^2 = 19.8 m^2 and field of view
               lambda / D, the backend's values for every dish array
               (radiofisher.py)
@@ -18,13 +20,14 @@ The design has 512 dishes on a 22 x 24 grid that is not fully populated
 (arXiv:2603.03520, arXiv:2607.24903); which points are empty is not given,
 so every point is filled here (528 dishes, 3% more).
 
-Two choices differ from the published specifications, which arXiv:2607.24903
-v2 (Table 1) gives at 1420 MHz for its galaxy survey: a maximum survey
-footprint of 13,200 deg^2 (declinations +20 to +80 degrees) and a dish of 50%
-illumination efficiency, 14 m^2, with a primary beam of 1.2 lambda / D. The
-footprint is less than half the area taken here, and a forecast at it gives
-other errors and limits; a telescope file with that area (docs/EXAMPLES.md)
-runs it.
+The sky between declinations +20 and +80 degrees is 2 pi (sin 80 - sin 20) sr
+= 13,258 deg^2 at any observing frequency. CHIME's forecast takes 31,000
+deg^2, more than these dishes reach; a telescope file with that area
+(docs/EXAMPLES.md) compares the two arrays at equal area.
+
+The dish differs from the published specification, which arXiv:2607.24903 v2
+(Table 1) gives at 1420 MHz for its galaxy survey: 50% illumination
+efficiency, 14 m^2, with a primary beam of 1.2 lambda / D.
 
 The survey settings shared by every telescope (the retained time, the 21 cm
 line, k_NL,0) are telescopes.SURVEY. CHORD has no survey bins here, so its
@@ -67,7 +70,7 @@ FILE = "nd_CHORD.dat"
 T_SYS_K = 30  # system temperature [K]
 BAND_LOW_MHZ, BAND_HIGH_MHZ = 300.0, 1500.0
 CHANNELS = 6144  # frequency channels across the band
-SKY_AREA_DEG2 = 31_000
+SKY_AREA_DEG2 = 13_200  # maximum survey footprint (arXiv:2607.24903 v2, Table 1)
 
 
 def table_file() -> Path:
