@@ -109,7 +109,16 @@ def main(argv=None):
         help="searches run at once, one channel each (default: every CPU); a search refitting at orders (16, 32) "
         "holds about 30 GB",
     )
-    li.add_argument("--resume", action="store_true", help="reuse the searches already written to --out/searches")
+    li.add_argument(
+        "--resume",
+        action="store_true",
+        help="reuse the searches and the fits already written to --out/searches and --out/fits_at_limit",
+    )
+    li.add_argument(
+        "--no-fit-at-limit",
+        action="store_true",
+        help="leave out the finite fit at a power limit that the shared tolerance sets",
+    )
     f = sub.add_parser("figures", help="draw the per-channel plates and the summary")
     f.add_argument("--table", type=Path, help="table JSON (default: the shipped table)")
     f.add_argument("--out", type=Path, required=True)
@@ -250,24 +259,27 @@ def main(argv=None):
                 ap.error(f"--edges takes comma-separated redshifts, not {args.edges!r}")
         try:
             power_limit.check_table(drawn, telescope, cosmology, template)
-        except ValueError as error:
+            result = power_limit.power_limits(
+                None if pick is None else sorted(pick),
+                drawn,
+                zeta=args.zeta,
+                coupling=args.coupling,
+                target=args.target,
+                edges=edges,
+                counted=args.counted,
+                workers=args.workers,
+                progress=lambda line: print(line, file=sys.stderr, flush=True),
+                searched=power_limit.read_searches(args.out) if args.resume else None,
+                on_search=lambda channel, search: power_limit.write_search(args.out, channel, search),
+                fit_at_limit=not args.no_fit_at_limit,
+                fitted=power_limit.read_searches(args.out, power_limit.FITS) if args.resume else None,
+                on_fit=lambda channel, fit: power_limit.write_search(args.out, channel, fit, power_limit.FITS),
+                telescope=telescope,
+                cosmology=cosmology,
+                **({} if template is None else {"template": template}),
+            )
+        except power_limit.TableMismatch as error:
             ap.error(str(error))
-        result = power_limit.power_limits(
-            None if pick is None else sorted(pick),
-            drawn,
-            zeta=args.zeta,
-            coupling=args.coupling,
-            target=args.target,
-            edges=edges,
-            counted=args.counted,
-            workers=args.workers,
-            progress=lambda line: print(line, file=sys.stderr, flush=True),
-            searched=power_limit.read_searches(args.out) if args.resume else None,
-            on_search=lambda channel, search: power_limit.write_search(args.out, channel, search),
-            telescope=telescope,
-            cosmology=cosmology,
-            **({} if template is None else {"template": template}),
-        )
         for path in power_limit.write_limits(result, args.out):
             print(path)
     else:

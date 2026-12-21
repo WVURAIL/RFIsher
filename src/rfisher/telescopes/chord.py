@@ -4,17 +4,27 @@ These values are nominal. They are not the design of record of the CHORD
 collaboration, and no CHORD forecast of its own is reproduced here.
 
     layout    22 x 24 grid of 6 m dishes, 6.3 m apart east-west and 8.5 m
-              north-south, every grid point filled (528 dishes); baselines
-              shorter than one dish diameter are dropped
+              north-south (arXiv:2607.24903 v2, Table 1 and Fig. 1), every
+              grid point filled (528 dishes); baselines shorter than one dish
+              diameter are dropped
     band      300 to 1500 MHz in 6144 channels (arXiv:2603.03520)
-    T_sys     30 K at every frequency, an assumption
+    T_sys     30 K at every frequency (arXiv:2607.24903 v2, Table 1)
     sky       31,000 deg^2, the CHIME Overview's area, an assumption
+    dish      effective area 0.7 pi (D/2)^2 = 19.8 m^2 and field of view
+              lambda / D, the backend's values for every dish array
+              (radiofisher.py)
 
-No published value. arXiv:2603.03520 gives 512 dishes on a 22 x 24 grid that
-is not fully populated; which points are empty is not given, so every point
-is filled here (528 dishes, 3% more). The 6.3 m and 8.5 m spacings are not
-found in a published source; the CHORD HI-galaxy forecasts (arXiv:2607.24903)
-were cited for them, but their abstract gives no layout.
+The design has 512 dishes on a 22 x 24 grid that is not fully populated
+(arXiv:2603.03520, arXiv:2607.24903); which points are empty is not given,
+so every point is filled here (528 dishes, 3% more).
+
+Two choices differ from the published specifications, which arXiv:2607.24903
+v2 (Table 1) gives at 1420 MHz for its galaxy survey: a maximum survey
+footprint of 13,200 deg^2 (declinations +20 to +80 degrees) and a dish of 50%
+illumination efficiency, 14 m^2, with a primary beam of 1.2 lambda / D. The
+footprint is less than half the area taken here, and a forecast at it gives
+other errors and limits; a telescope file with that area (docs/EXAMPLES.md)
+runs it.
 
 The survey settings shared by every telescope (the retained time, the 21 cm
 line, k_NL,0) are telescopes.SURVEY. CHORD has no survey bins here, so its

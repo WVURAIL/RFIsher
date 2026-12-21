@@ -46,11 +46,12 @@ A channel fitted jointly with the rest of the survey gives exactly the same esti
 bias as the channel alone with a Gaussian prior on s_NL of information I_rest, the survey's information without
 the channel. `tests/test_damping.py` checks this identity against the joint matrix. The identity is for a
 residual in that channel alone: the per-channel tolerance assumes the other channels are clean, and residuals in
-several channels at once also shift each other's distances through the shared s_NL.
+several channels at once also shift each other's distances through the shared s_NL. `shared.joint_shift` gives
+the first-order shift of every survey bin for a set of channel powers (README, quick start).
 
 - `damping.survey_information()` forecasts the Overview's 15 bins with the channel forecast's own backend,
-  cosmology and baselines, and sums I_b. With the adopted inputs, I_survey = 20.3 Mpc^-4, an error of 0.22 Mpc^2
-  on s_NL = sigma_NL^2 = 49 Mpc^2.
+  cosmology and baselines, and sums I_b. With the adopted inputs, I_survey = 21.27 Mpc^-4, an error of
+  0.217 Mpc^2 on s_NL = sigma_NL^2 = 49 Mpc^2 (the shipped table's `inputs.damping`).
 - Each channel takes I_rest = I_survey - I_channel. A channel holds 1.8 to 2.2% of the survey's information.
   The subtraction is approximate: fitted apart, the channel and the rest of its Overview bin would each have
   their own per-bin parameters. No general bound holds: marginal information is not additive over pieces that
@@ -60,7 +61,7 @@ several channels at once also shift each other's distances through the shared s_
   from the shared total gives 9 for the other, not 1. For the adopted inputs the error was measured against
   the rest of the survey forecast directly (each Overview bin the channel overlaps replaced by its remaining
   pieces, each fitted as a bin of its own): the subtracted I_rest is within 1.8e-4 of it (largest, channel 36),
-  and a_tol within 4.4e-6 (largest, channel 30).
+  and a_tol within 5.1e-6 (largest, channel 21). Both were measured with RFIsher 1.0.2.
 - `tolerance()`, `target_tolerance()` and `table.row()` add the prior to s_NL (`damping_information`).
 - `nonlinear.FiniteBAOModel` takes `damping_information` and adds I (s - s0)^2 / 2 to the likelihood objective,
   I (s - s0) to the s_NL entry of its gradient, and I to the s_NL entry of its curvature (Hessian) and its Fisher

@@ -6,28 +6,34 @@ the covariance and fits it with the model that omits the residual
 (nonlinear.FiniteBAOModel), with s_NL shared with the survey through the
 channel's damping prior. The searched limit is the largest sampled power at
 which the fit shifts the distance by less than zeta clean errors sigma_dv.
+The search samples a grid and takes the first rejected fraction as the
+boundary: it does not show that every smaller power is accepted, nor that a
+fit is the global minimum of its objective.
 
 The search steps through the fractions GRID of the reference tolerance
 zeta a_tol at quadrature orders COARSE. Each power is fitted from three
 starts (the fiducial, the first-order shift and the last accepted fit) and the
 fit of lowest objective is kept. A power is rejected at the first of
 
-    a distance shift of zeta errors or more (|Delta ln D_V| >= zeta sigma_dv)
     a parameter at a bound of the fit (nonlinear.FiniteBAOModel.domain)
+    a distance shift of zeta errors or more (|Delta ln D_V| >= zeta sigma_dv)
     a Hessian that is not positive definite
     a fit not converged: the Newton step -H^-1 g at the kept fit moves ln D_V by STEP sigma_dv or more
 
 (MINUIT's convergence test, by the estimated distance to the minimum). The
-spread of the three starts on the distance is recorded and does not reject.
+spread of the three starts on the distance is recorded
+(start_spread_over_sigma) and does not reject.
 The search stops at the first rejected fraction and bisects between it and
 the last accepted one until the bracket spans at most BRACKET of the power or
 the shifts at its two ends differ by at most END_SHIFTS sigma_dv (at most
 MAX_BISECTIONS steps). The last accepted power, or zeta a_tol when no
 fraction is rejected, is refit at orders (4, 8) and at doubled orders while
 two refits differ by ORDER_CHANGE sigma_dv or more; after (16, 32) the radial
-order alone is doubled, to LAST_ORDERS. A power that a refit rejects becomes
-the rejected end, and the last accepted power below it is bisected and refit
-in the same way.
+order alone is doubled, to LAST_ORDERS, and the refits end there whether or
+not they still change (orders_converged says which). A power that a refit
+rejects becomes the rejected end, and the last accepted power below it is
+bisected and refit in the same way. A limit below the first fraction of the
+grid is not searched for: the search ends with an error.
 
 sigma_dv and a_tol are those of the channel's table row (table.row, the
 quadrature orders of the table), and so is the damping prior. The fits use
@@ -49,8 +55,9 @@ the coarse orders and refits it in the same way. The bias at a limit that the
 dissertation takes (b_c) is the smallest magnitude over the refits at orders
 (4, 8) and (8, 16): fit_ladder(..., through=(8, 16)).
 
-The fits are slow: a channel's search takes ten to forty minutes on one CPU,
-most of it in the refits at orders (8, 16) and above.
+The fits are slow: a channel's search takes ten to forty minutes on one CPU
+where the refits end at orders (4, 8) or (8, 16), and hours where they reach
+(16, 32) or (32, 16), which hold about 30 GB (power_limit.py).
 """
 
 import math
@@ -293,6 +300,7 @@ def _limit_summary(refits, sigma, model):
         "bias_over_sigma": _shift(final) / sigma,
         "orders": final["orders"],
         "bias_at_limit_over_sigma": min(abs(_shift(r) / sigma) for r in refits),
+        "start_spread_over_sigma": final["convergence"]["start_spread_over_sigma"],
         "parameters": parameter_shifts(model, final),
     }
 
@@ -323,7 +331,12 @@ def search_limit(
         bias_over_sigma        the finite shift Delta ln D_V / sigma_dv at the limit, at the last refit orders
         orders                 those orders
         order_change_over_sigma  the change of that shift from the refit below, in sigma_dv
+        orders_converged       whether that change is below ORDER_CHANGE (false only where the refits end at
+                               LAST_ORDERS still changing: the limit then needs a decision of its own)
         bias_at_limit_over_sigma the smallest magnitude of the shift over the refits made
+        start_spread_over_sigma  the spread of the shift over the three starts of the last refit, in sigma_dv:
+                               where it is large the starts end in different minima, and the fit kept is the one
+                               of lowest objective among the three, not a global minimum
         parameters             per fitted parameter at the limit, at the last refit orders (parameter_shifts)
         target                 the target's weights, when it is not D_V
         bracket, bisections, bracket_width_over_power, bracket_end_shift_difference_over_sigma
@@ -381,10 +394,13 @@ def search_limit(
             {"fraction": lo, "orders": final["orders"], "finite_bias_over_sigma": final["finite_bias_over_sigma"]}
         )
         hi, stop = lo, final
-        lo_record = max(
-            (r for r in scan if r["fraction_of_reference_tolerance"] < hi and accepted(r, sigma_dv, zeta)),
-            key=lambda r: r["fraction_of_reference_tolerance"],
-        )
+        below = [r for r in scan if r["fraction_of_reference_tolerance"] < hi and accepted(r, sigma_dv, zeta)]
+        if not below:
+            raise ValueError(
+                f"{band.label}: the refit at orders {tuple(final['orders'])} rejects {hi} of zeta a_tol and no "
+                f"sampled fraction below it is accepted: the limit lies below the grid, which starts at {GRID[0]}"
+            )
+        lo_record = max(below, key=lambda r: r["fraction_of_reference_tolerance"])
         lo, previous = lo_record["fraction_of_reference_tolerance"], np.array(lo_record["selected"]["theta"])
         bisect()
     return {
@@ -400,6 +416,7 @@ def search_limit(
         "boundary_reason": "reaches_a_tol" if stop is None else stop_reason(stop, sigma_dv, zeta),
         **_limit_summary(refits, sigma_dv, refit_model),
         "order_change_over_sigma": change,
+        "orders_converged": bool(change < ORDER_CHANGE),
         "bracket": [lo, hi],
         "bisections": bisections,
         "bracket_width_over_power": None if hi is None else (hi - lo) / lo,
@@ -476,20 +493,20 @@ def fit_ladder(
     **options,
 ) -> dict:
     """The finite fit of one given power, as the search fits its limit: at the coarse orders from the fiducial,
-    first-order and ``seed`` starts, then refit at orders (4, 8) and doubled orders while two refits differ by
-    ORDER_CHANGE sigma_dv or more, and at least through the orders ``through`` (such as (8, 16)).
+    first-order and ``seed`` starts (None: the fiducial), then refit at orders (4, 8) and doubled orders while two
+    refits differ by ORDER_CHANGE sigma_dv or more, and at least through the orders ``through`` (such as (8, 16)).
 
     The power is taken as a fraction of the reference tolerance zeta a_tol, as in the search. Returns the
     coarse record, the refits, "accepted" (every fit accepted), the shift at the last orders and the smallest
     magnitude of the shift over the refits, "bias_at_limit_over_sigma", the change between the last two
-    fits, "order_change_over_sigma", and the fitted parameters at the power ("parameters", parameter_shifts).
-    target is search_limit's.
+    fits, "order_change_over_sigma", whether it is below ORDER_CHANGE, "orders_converged", and the fitted
+    parameters at the power ("parameters", parameter_shifts). target is search_limit's.
     """
     options = forecast.chosen(options)
     reference = zeta * a_tol
     fraction = power / reference
     model = finite_model(band, COARSE, damping_information=damping_information, **options)
-    coarse = fit_power(model, fraction, reference, sigma_dv, np.asarray(seed), target)
+    coarse = fit_power(model, fraction, reference, sigma_dv, None if seed is None else np.asarray(seed), target)
     if not accepted(coarse, sigma_dv, zeta):
         return {"power_mK2": power, "coarse": coarse, "refits": [], "accepted": False}
     refits, change, refit_model = _refits(
@@ -512,4 +529,5 @@ def fit_ladder(
         "accepted": all(accepted(r, sigma_dv, zeta) for r in refits),
         **_limit_summary(refits, sigma_dv, refit_model),
         "order_change_over_sigma": change,
+        "orders_converged": bool(change < ORDER_CHANGE),
     }

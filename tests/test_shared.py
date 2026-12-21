@@ -12,9 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from rfisher import cosmologies
+from rfisher import bands, cosmologies, residual, rfi
 from rfisher.bands import Band
-from rfisher.science.bao.shared import DAMPINGS, overlap, share, shared_tolerances
+from rfisher.science.bao import damping, forecast
+from rfisher.science.bao.shared import DAMPINGS, joint_shift, mode_volume, overlap, share, shared_tolerances
+from rfisher.science.bao.tolerance import tolerance
 
 RECORD = json.loads((Path(__file__).parent / "data" / "power_limits_6358b525.json").read_text())
 SHARED = RECORD["shared"]
@@ -39,11 +41,86 @@ def test_share_of_the_recorded_responses_is_the_recorded_tolerance():
             assert half["tolerance_mK2"] == 0.5 * got["tolerance_mK2"] and half["bin"] == got["bin"]
 
 
+def recorded_rows():
+    return [dict(row, channel=int(c)) for c, row in SHARED["channels"].items()]
+
+
+def test_the_limits_of_record_do_not_hold_together():
+    """The shared tolerance splits a bin among the channels that overlap it; every channel also shifts the other
+    bins through the shared damping. With the 23 television channels at their limits of record the overlapping
+    channels keep each bin within one error, and the sum over all of them does not."""
+    limits = {c: RECORD["power_limits_mK2"][str(c)] for c in range(14, 37)}
+    rows = recorded_rows()
+    joint = joint_shift(rows, limits)
+    assert len(joint["shift"]) == len(joint["worst"]) == 15
+    for b in SHARED["bins"]:
+        inside = joint_shift(rows, {c: limits[c] for c in b["channels"]})["worst"][b["bin"]] if b["channels"] else 0
+        assert inside <= 1 + 1e-12, b
+    over = [i for i, v in enumerate(joint["shift"]) if abs(v) > 1]
+    assert over == [0, 7, 8, 9, 12, 13] and joint["shift"][12] == pytest.approx(-1.9727109753647303, rel=1e-12)
+    assert all(w >= abs(v) for w, v in zip(joint["worst"], joint["shift"], strict=True))
+    # one common factor that holds every bin, whichever channels are kept: 1 / the largest worst case
+    assert 1 / max(joint["worst"]) == pytest.approx(0.5069166302048439, rel=1e-12)
+    # five channels at 95% of their limits are enough to exceed one error, in z = 1.6 to 1.7
+    five = joint_shift(rows, {c: 0.95 * limits[c] for c in (21, 23, 24, 25, 26)})
+    assert five["shift"][8] == pytest.approx(1.0208444432119683, rel=1e-12)
+    # a channel left out has no residual, and the control can be given one
+    assert joint_shift(rows, {})["shift"] == [0.0] * 15
+    assert joint_shift(rows, {37: RECORD["power_limits_mK2"]["37"]})["worst"][0] > 0
+    assert joint_shift(rows, limits, damping="own")["shift"][12] == 0.0  # with its own damping a bin stands alone
+
+
+@pytest.mark.parametrize(
+    "powers, damping, message",
+    [({99: 1.0}, "shared", "no channels"), ({29: -1.0}, "shared", "not negative"), ({29: 1.0}, "survey", "damping")],
+)
+def test_a_joint_shift_of_bad_input_is_refused(powers, damping, message):
+    with pytest.raises(ValueError, match=message):
+        joint_shift(recorded_rows(), powers, damping=damping)
+
+
 def test_overlap_is_the_covered_fraction_of_the_bin():
     b = {"low_mhz": 500.0, "high_mhz": 520.0}
     assert overlap(Band(1, 505.0, 511.0), b) == 0.3
     assert overlap(Band(2, 517.0, 523.0), b) == 0.15
     assert overlap(Band(3, 520.0, 526.0), b) == 0.0
+
+
+def test_a_coherent_template_keeps_the_width_of_its_channel_in_a_bin(monkeypatch):
+    """A top hat's shape along the line of sight comes from the channel's 6 MHz. In a survey bin, 22 MHz here, the
+    channel's residual keeps that shape and does not take the bin's width, which would put its first null at
+    0.034 Mpc^-1 instead of 0.124. Channel 29 lies inside one bin, where the joint fit is the bin alone with the
+    other bins as a prior on s_NL."""
+    integrate = forecast.integrate
+    monkeypatch.setattr(forecast, "integrate", lambda p, *orders: integrate(p, 2, 4))  # coarse, for the time
+    edges, channel, top_hat = (1.4, 1.5, 1.6, 1.7), bands.channel(29), rfi.load_template("dtv")
+    got = shared_tolerances([channel], edges=edges, workers=1, template=top_hat)
+    (row,) = got["channels"]
+    assert row["bins"] == [1] and got["bins"][1]["channels"] == [29]
+
+    survey = damping.survey_bands(edges)
+    clean = [forecast.channel_fisher(b) for b in survey]
+    prior = sum(damping.marginal_information(F, names) for i, (F, names, _) in enumerate(clean) if i != 1)
+    p = clean[1][2]
+    placed = overlap(channel, {"low_mhz": survey[1].low_mhz, "high_mhz": survey[1].high_mhz}) * mode_volume(channel)
+    placed /= residual.normalization(p["cosmo"], p["expt"])["mode_volume"]
+    assert row["bin_power_per_unit_power"][1] == placed
+
+    def response(template):
+        F, names, _ = forecast.channel_fisher(survey[1], template=template)
+        return tolerance(F, names, prior)["response_dv"] * placed
+
+    channel_width, bin_width = response(top_hat.piece(-3.0, 3.0)), response(top_hat)
+    assert row["response_per_mK2"]["shared"][1] == pytest.approx(channel_width, rel=1e-9)
+    assert row["shared"]["tolerance_mK2"] == pytest.approx(1 / abs(channel_width), rel=1e-9)
+    assert channel_width / bin_width > 1.5  # with the bin's width the response would be about half
+
+    class Bound:  # a channel-dependent template that cannot be cut to a part of its channel
+        def bind(self, cosmo, expt, k_range=None):
+            return residual.unit_power
+
+    with pytest.raises(ValueError, match=r"give it piece\(low, high\)"):
+        shared_tolerances([channel], edges=edges, workers=1, template=Bound())
 
 
 @pytest.fixture(scope="module")
