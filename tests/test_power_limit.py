@@ -159,6 +159,17 @@ def test_every_selected_row_is_forecast_again(recorded, monkeypatch):
         power_limit.power_limits([21, 29, 37], workers=1)
 
 
+def test_the_rows_are_checked_on_the_workers(tmp_path):
+    """With more than one worker the rows are forecast again in worker processes, and a refusal there stops the
+    run: the second row's power scale is four times what its telescope gives."""
+    one = tmp_path / "one.json"
+    one.write_text(EXAMPLE.read_text())
+    made = table.build_table([bands.channel(28), bands.channel(29)], workers=1, telescope=one, damping="local")
+    made["channels"][1]["normalization"]["power_scale"] *= 4
+    with pytest.raises(power_limit.TableMismatch, match="channel 29 of the table has the power scale"):
+        power_limit.power_limits(table=made, telescope=one, workers=2)
+
+
 class Pool:
     """In place of ProcessPoolExecutor: notes the number of workers asked for and runs in this process."""
 
