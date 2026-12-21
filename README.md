@@ -98,9 +98,9 @@ The choices of a run are options:
 
 `rfisher limits` searches with the table's tolerances, so a table of another telescope, cosmology, exposure or
 template is made first with `rfisher table` and given with `--table`, and the same `--telescope`, `--cosmology`,
-`--hours` and `--template` go to `rfisher limits`. A mismatch is refused: the names are compared, and the first
-channel is forecast again with the inputs given and must return the table's row, which catches a telescope or
-cosmology file edited under the same name. The shared tolerance uses the telescope's
+`--hours` and `--template` go to `rfisher limits`. A mismatch is refused: the names are compared, a telescope or
+cosmology file must have the SHA-256 the table records, and every selected channel is forecast again with the inputs
+given and must return the row's error, response and power scale. The shared tolerance uses the telescope's
 survey bins, or the redshift edges of `--edges`; without either the power limit is the searched limit. In Python,
 `rfisher.science.bao.power_limit.power_limits` gives the same result, and its parts are `limits.channel_limit` (the
 searched limit), `shared.shared_tolerances` (the shared tolerance) and `residual.shelf_level` (the level of a
