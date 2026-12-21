@@ -45,7 +45,9 @@ def test_a_telescope_is_plain_data():
 
 # The nominal CHORD forecast of channel 29 with s_NL fitted on the channel alone, on the saved P(k) split of
 # record (as the CHIME table test); quadrature and linear-algebra roundoff are left between builds.
-CHORD_29 = {"sigma_dv": 0.0092862881884551, "a_tol": 7.123989812139462e-10}
+CHORD_29 = {"sigma_dv": 0.009388111413016069, "a_tol": 4.3757774213152834e-10}
+# The same with CHIME's 31,000 deg^2 as the survey area, the comparison at equal area of docs/EXAMPLES.md
+CHORD_29_EQUAL_AREA = {"sigma_dv": 0.0092862881884551, "a_tol": 7.123989812139462e-10}
 
 
 def test_chord_is_one_entry_with_its_nominal_inputs():
@@ -56,7 +58,7 @@ def test_chord_is_one_entry_with_its_nominal_inputs():
     assert expt["mode"] == "idish" and expt["Ndish"] == 22 * 24 and expt["Ddish"] == 6
     assert [expt["Tsys_tot(z)"](z) for z in (0, 1, 2.5)] == [30e3] * 3
     assert (expt["survey_numax"] - expt["survey_dnutot"], expt["survey_numax"]) == (300, 1500)
-    assert expt["dnu"] == 1200 / 6144 and expt["Sarea"] == chime.CHIME["Sarea"]
+    assert expt["dnu"] == 1200 / 6144 and expt["Sarea"] == pytest.approx(13_200 * (np.pi / 180) ** 2, rel=1e-15)
     assert expt["ttot"] == telescopes.experiment()["ttot"] and expt["n(d)"] == str(chord.table_file())
     assert telescopes.describe("chord") == "CHORD (nominal), all baselines"
     with pytest.raises(ValueError, match="unknown baselines 'inter-cylinder' for 'chord'"):
@@ -109,19 +111,19 @@ def test_a_dish_forecast_has_no_baseline_shorter_than_the_dish():
     assert rf._cut_below(table, 0.0) is table
 
 
-def test_the_nominal_chord_forecast_of_channel_29():
+@pytest.mark.parametrize("area, expected", [({}, CHORD_29), ({"Sarea": chime.CHIME["Sarea"]}, CHORD_29_EQUAL_AREA)])
+def test_the_nominal_chord_forecast_of_channel_29(area, expected):
     from rfisher import cosmologies
     from rfisher.bands import channel
     from rfisher.science.bao import damping, forecast
     from rfisher.science.bao.tolerance import tolerance
 
-    F, names, _ = forecast.channel_fisher(
-        channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=telescopes.experiment(telescope="chord")
-    )
+    expt = {**telescopes.experiment(telescope="chord"), **area}
+    F, names, _ = forecast.channel_fisher(channel(29), cosmo=cosmologies.cosmology(frozen=True), expt=expt)
     t = tolerance(F, names, damping.LOCAL["prior_information"])
     # the tolerances allow for roundoff between numerical stacks (1.2e-9 on sigma_dv with NumPy 1.26)
-    assert t["sigma_dv"] == pytest.approx(CHORD_29["sigma_dv"], rel=1e-8, abs=0)
-    assert t["a_tol"] == pytest.approx(CHORD_29["a_tol"], rel=1e-6, abs=0)
+    assert t["sigma_dv"] == pytest.approx(expected["sigma_dv"], rel=1e-8, abs=0)
+    assert t["a_tol"] == pytest.approx(expected["a_tol"], rel=1e-6, abs=0)
 
 
 def test_the_nominal_chord_forecast_is_stable_to_the_bin_width(tmp_path, monkeypatch):
