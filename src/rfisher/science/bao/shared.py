@@ -260,6 +260,8 @@ def shared_tolerances(
     """
     channels = _bands.channels() if channels is None else list(channels)
     weights = bin_target(target)
+    if workers is not None and workers < 1:
+        raise ValueError("workers must be positive")
     if not any(c.role == counted for c in channels):
         raise ValueError(f"no channel has the counted role {counted!r}; give counted= the role of the channels")
     options = forecast.chosen(dict(options, telescope=telescope, cosmology=cosmology))

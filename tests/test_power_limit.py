@@ -11,6 +11,7 @@ search takes ten minutes or more even at the coarsest orders); with RFISHER_SLOW
 import json
 import math
 import os
+import re
 from concurrent.futures import Future
 from pathlib import Path
 from typing import ClassVar
@@ -113,6 +114,51 @@ def test_a_telescope_file_changed_since_the_table_is_refused(tmp_path):
     with pytest.raises(power_limit.TableMismatch, match="telescope file example.json has changed since the table"):
         power_limit.check_table(made, file)
     power_limit.check_table(dict(made, provenance={}), file)  # a table without the hash is left to check_row
+
+
+@pytest.mark.parametrize("key", ["baseline_density", "pk_table"])
+def test_a_baseline_or_pk_table_changed_since_the_table_is_refused(key, tmp_path, monkeypatch):
+    """The forecast reads its baseline density through the telescope and its P(k) table through the cosmology,
+    and either can change while the telescope and the cosmology keep their names and files. The survey's damping
+    prior then changes, and a selected row may not, so check_row can pass. A table records both hashes
+    (table.forecast_files) and check_table compares them."""
+    saved = read_table()
+    copy = tmp_path / saved["provenance"][key]["name"]
+    if key == "baseline_density":
+        files, selection = telescopes.entry().baselines, telescopes.baselines_used()
+        copy.write_bytes(Path(files[selection]).read_bytes())
+        monkeypatch.setitem(files, selection, str(copy))
+    else:
+        copy.write_bytes(cosmologies.pk_table_path().read_bytes())
+        moved = cosmologies.entry()._replace(pk_table=str(copy))
+        monkeypatch.setitem(cosmologies.COSMOLOGIES, cosmologies.DEFAULT_COSMOLOGY, moved)
+    assert table.forecast_files()[key] == saved["provenance"][key]  # the same bytes at another path
+    power_limit.check_table(saved)
+    copy.write_bytes(copy.read_bytes() + b"\n")
+    changed = re.escape(f"the {power_limit.FILES[key]} {copy.name} has changed since the table")
+    with pytest.raises(power_limit.TableMismatch, match=changed):
+        power_limit.check_table(saved)
+    older = dict(saved["provenance"], **{key: {"name": copy.name}})  # a table that records the name and no hash
+    power_limit.check_table(dict(saved, provenance=older))
+    del older[key]  # or no record of the file
+    power_limit.check_table(dict(saved, provenance=older))
+
+
+def test_a_table_made_without_a_baseline_table_is_refused_by_a_telescope_that_reads_one():
+    """Single-dish mode reads no baseline table and records None: the table of one mode is not the other's."""
+    saved = read_table()
+    single = dict(saved, provenance=dict(saved["provenance"], baseline_density=None))
+    with pytest.raises(power_limit.TableMismatch, match="made without a baseline density table"):
+        power_limit.check_table(single)
+
+
+@pytest.mark.parametrize("workers", [0, -2])
+def test_workers_must_be_positive(workers):
+    """Zero is refused as on the command line: it would otherwise mean one process per CPU."""
+    with pytest.raises(ValueError, match="workers must be positive"):
+        power_limit.power_limits(channels=[29], workers=workers)
+    with pytest.raises(ValueError, match="workers must be positive"):
+        shared.shared_tolerances(workers=workers)
 
 
 def test_inputs_that_give_the_forecast_and_another_power_scale_are_refused(tmp_path, monkeypatch):
