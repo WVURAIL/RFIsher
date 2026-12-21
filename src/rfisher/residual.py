@@ -249,7 +249,9 @@ class CoherentSpectrum:
     def piece(self, low: float, high: float):
         """The spectrum between the offsets low and high [MHz] from its channel's center, for a band that is not
         the channel: bound to a survey bin, it is the channel's part inside the bin, with unit mean over the
-        bin's modes (shared.py). Bound without it, a spectrum takes the width of whatever band it is bound to."""
+        bin's modes (shared.py). The piece gives the bin its shape only: its share of the channel's power goes by
+        its bandwidth, not by the spectrum's level across it. Bound without it, a spectrum takes the width of
+        whatever band it is bound to."""
         return CoherentSpectrum(self.spec, self.model, (float(low), float(high)))
 
 

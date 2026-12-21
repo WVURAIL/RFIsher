@@ -28,6 +28,7 @@ control, with a flat residual. It writes the power limit and the shelf limit of 
 | `power_limit_mK2` | a_lim, the smaller of the two |
 | `set_by` | which of the two sets it: `searched_limit` or `shared_tolerance` |
 | `shift_at_limit_over_sigma` | the shift of D_V in a finite-amplitude fit at a_lim, in statistical errors, signed: the search's own last fit where the searched limit sets a_lim, and a fit made at the shared tolerance where that sets it (empty with `--no-fit-at-limit`) |
+| `fit_at_limit`, `accepted_at_limit`, `orders_converged_at_limit` | that fit's state: which fit it is (`search`, `fit`, or empty where a_lim is not fitted), whether it is accepted, and whether its refits stopped changing before the largest orders |
 | `power_scale` | beta_c = T_sys^2 / M_c [mK^2], which converts a level to a power: a = f_c * power_scale * x^2 |
 | `x_lim`, `x_lim_db` | the shelf limit: the interferer's level, as a fraction of the system temperature T_sys, at which its power reaches a_lim at full coupling, and 10 log10 of it |
 | `x_tol`, `x_tol_db` | the same at the coupling f_c (`--coupling`), x_lim / sqrt(f_c) |
@@ -44,13 +45,22 @@ with `power_scale` = T_sys^2 / M_c and M_c the channel's mode volume (`normaliza
 
 A power limit is a limit on one channel. The shared tolerance splits the criterion of a redshift bin among the
 channels that overlap it. Through the damping scale the bins share, a channel also shifts the bins it does not
-overlap, so limits that each hold alone need not hold together. `rfisher limits` therefore prints, and writes as
-`joint` in `power_limits.json`, the first-order shift of every survey bin with all the searched channels at their
-limits. On CHIME with all 23 television channels at their limits, six of the 15 bins exceed one error, the largest
-at 1.97 errors, so a set of channels in use is checked with `shared.joint_shift` (its `worst` covers any subset of
-the set), and `shared.response_per_mK2` in the file holds the response of every bin to each channel. A search samples
-a grid of powers and takes the first rejected one as the boundary. `orders_converged` is false where the refits
-end at the largest orders while still changing.
+overlap, so limits that each hold alone need not hold together. `rfisher limits` therefore sums the first-order
+shift of every survey bin over the counted channels it searched, each at its power limit. It prints the largest of
+these shifts and the number of bins over the criterion, and writes two vectors as `joint` in `power_limits.json`:
+`shift`, the sum with every channel at its limit, and `worst`, the largest magnitude with each channel anywhere
+from zero to its limit. `shift` answers for the one set of powers given. A set of limits holds at every lower
+power, and for every subset of its channels, when no bin's `worst` exceeds zeta. On CHIME with all 23 television
+channels at their limits, six of the 15 bins exceed one error, the largest at 1.97 errors. `shared.joint_shift`
+gives both vectors for any set of powers, and `shared.response_per_mK2` in the file holds the response of every bin
+to each channel. A search samples a grid of powers and takes the first rejected one as the boundary.
+`orders_converged` is false where the refits end at the largest orders while still changing. The run names every
+channel whose fit at the power limit is missing, rejected or still changing, as the fit ends and again at the end
+of the run, where a search or fit reused with `--resume` is included.
+
+The table given to `rfisher limits` must be the one its inputs give. Every selected channel is forecast again
+before any search and must return the row's error, response and power scale, and a telescope or cosmology file
+must have the SHA-256 the table records for it. A table of other inputs is refused: build it again with them.
 
 The table itself is a forecast of each channel:
 
@@ -354,7 +364,11 @@ and it needs no spectrum, so the limits of different interferers and telescopes 
 idealized, not a worst case: run `--template dtv` beside it. `dtv` is a DTV channel, coherent across frequency with the same
 level across the channel (6 MHz for ATSC): a top-hat of depth r_nu * width /
 nu_line, whose power is sinc^2(k_par * depth / 2). The spectrum says nothing
-about k_perp, so the template is uniform there. Both templates, and any from
+about k_perp, so the template is uniform there. In the shared tolerance a
+channel that crosses the edge of a survey bin puts its power in the two bins
+by bandwidth. That is exact for `flat` and `dtv`. A spectrum from
+`residual.spectrum` keeps the shape of each part, and a level that differs
+between the two parts does not move power from one bin to the other. Both templates, and any from
 `residual.spectrum`, have unit mean over the supported modes of the
 temperature normalization, so a = power_scale * x**2 holds for either and
 their tolerances compare directly. A template that depends on the channel
@@ -608,10 +622,14 @@ The rest of the RadioFisher lineage is elsewhere:
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
 keeps the response of every bin to each channel: each power limit is a limit on one channel, and the limits do not
 hold together for every set of channels. A channel whose power limit is its shared tolerance is fitted at that power
-(`at_limit`, `fits_at_limit`, `--no-fit-at-limit`; CSV columns `shift_at_limit_over_sigma` and `power_scale`). In
+(`at_limit`, `fits_at_limit`, `--no-fit-at-limit`; CSV columns `shift_at_limit_over_sigma`, `fit_at_limit`,
+`accepted_at_limit`, `orders_converged_at_limit` and `power_scale`), and the run names the fits at a limit that are
+missing, rejected or still changing at the last orders, also those reused with `--resume`. In
 the shared tolerance a template that depends on the channel (`--template dtv`) keeps its channel's width, where it
 took the survey bin's: those shared tolerances change, by about a factor of two on CHIME's channel 29. A table is
-checked against the inputs given by forecasting one row again (`power_limit.check_row`). A search reports whether
+checked against the inputs given: every selected row is forecast again and must return its error, response and
+power scale (`power_limit.check_row`), and a telescope or cosmology file must have the SHA-256 the table records.
+`--workers` caps the processes of every step, also where `--resume` leaves no search to make. A search reports whether
 its refits converged (`orders_converged`) and how far its three starts disagree (`start_spread_over_sigma`), and
 ends with an error that says so where a refit rejects the first fraction of the grid. The tolerance plot marks the
 table's zeta. The nominal chord takes the maximum survey footprint of its source, 13,200 deg^2, where it took

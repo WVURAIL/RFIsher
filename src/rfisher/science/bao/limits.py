@@ -29,8 +29,10 @@ the shifts at its two ends differ by at most END_SHIFTS sigma_dv (at most
 MAX_BISECTIONS steps). The last accepted power, or zeta a_tol when no
 fraction is rejected, is refit at orders (4, 8) and at doubled orders while
 two refits differ by ORDER_CHANGE sigma_dv or more; after (16, 32) the radial
-order alone is doubled, to LAST_ORDERS, and the refits end there whether or
-not they still change (orders_converged says which). A power that a refit
+order is doubled and the angular order halved, to LAST_ORDERS, and the refits
+end there whether or not they still change (orders_converged says which).
+That last refit shows the net change of the two orders, not that of the
+radial order alone. A power that a refit
 rejects becomes the rejected end, and the last accepted power below it is
 bisected and refit in the same way. A limit below the first fraction of the
 grid is not searched for: the search ends with an error.
@@ -84,7 +86,7 @@ SPREAD = 0.01              # the starts should agree on the distance to 0.01 sig
 ORDER_CHANGE = 0.005       # refit at doubled orders while two refits differ by this many sigma_dv
 REFINED = (4, 8)           # the first refit
 MAX_ORDER = 32
-LAST_ORDERS = (32, 16)     # after (16, 32): the radial order doubled alone, as (32, 64) does not fit in memory
+LAST_ORDERS = (32, 16)     # after (16, 32): radial doubled and angular halved, as (32, 64) does not fit in memory
 # fmt: on
 
 

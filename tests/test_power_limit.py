@@ -11,16 +11,19 @@ search takes ten minutes or more even at the coarsest orders); with RFISHER_SLOW
 import json
 import math
 import os
+from concurrent.futures import Future
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from test_options import SLOPE, Shifted
 
-from rfisher import cosmologies, read_table, telescopes
+from rfisher import bands, cosmologies, read_table, residual, telescopes
 from rfisher.cli import main
-from rfisher.science.bao import limits, power_limit, shared
+from rfisher.science.bao import forecast, limits, power_limit, shared, table
 
 DATA = Path(__file__).parent / "data"
+EXAMPLE = Path(__file__).parents[1] / "docs" / "examples" / "single_dish.json"
 RECORD = json.loads((DATA / "power_limits_6358b525.json").read_text())
 SLOW = pytest.mark.skipif(not os.environ.get("RFISHER_SLOW"), reason="a full search takes 10 to 40 min; RFISHER_SLOW=1")
 # Table B.1 of the article: x_lim in 1e-6, to five figures
@@ -88,13 +91,193 @@ def test_inputs_that_do_not_give_the_table_are_refused(monkeypatch, tmp_path, ca
     assert error.value.code == 2 and "build it again with these inputs" in capsys.readouterr().err
 
 
+def test_a_telescope_file_changed_since_the_table_is_refused(tmp_path):
+    """A table records the SHA-256 of a telescope file: the file edited under its name is refused by that, before
+    any forecast and whatever the edit."""
+    file, conf = tmp_path / "example.json", json.loads(EXAMPLE.read_text())
+    file.write_text(json.dumps(conf))
+    made = {
+        "inputs": {
+            "experiment": conf["description"],
+            "retained_hours": telescopes.retained_hours(file),
+            "telescope": telescopes.label(file),
+            "cosmology": cosmologies.label(cosmologies.DEFAULT_COSMOLOGY),
+            "residual": residual.MODEL,
+        },
+        "provenance": table.given_inputs(file),
+    }
+    assert set(made["provenance"]["telescope"]) == {"description", "file", "sha256"}
+    power_limit.check_table(made, file)  # the file the table was made with
+    conf["experiment"].update(Tsys_K=60, Nbeam=4)
+    file.write_text(json.dumps(conf))
+    with pytest.raises(power_limit.TableMismatch, match="telescope file example.json has changed since the table"):
+        power_limit.check_table(made, file)
+    power_limit.check_table(dict(made, provenance={}), file)  # a table without the hash is left to check_row
+
+
+def test_inputs_that_give_the_forecast_and_another_power_scale_are_refused(tmp_path, monkeypatch):
+    """Twice the system temperature on four beams: the noise goes as T_sys^2 / N_beam, so the row's error and
+    response are the same, and the power scale T_sys^2 / M_c is four times the row's (a shelf limit twice too
+    high, 3 dB, were the row's kept)."""
+    conf = json.loads(EXAMPLE.read_text())
+    one, two = tmp_path / "one.json", tmp_path / "two.json"
+    one.write_text(json.dumps(conf))
+    conf["experiment"].update(Tsys_K=60, Nbeam=4)
+    two.write_text(json.dumps(conf))
+    made = table.build_table([bands.channel(29)], workers=1, telescope=one, damping="local", target="aperp")
+    (row,) = made["channels"]
+    with pytest.raises(power_limit.TableMismatch, match=r"power scale 12\.5781 .* these inputs give 50\.3124"):
+        power_limit.check_row(row, telescope=two)
+    # the other comparisons, on one forecast of the row's own telescope
+    own = forecast.channel_fisher(limits._band(row), **forecast.chosen({"telescope": one}))
+    monkeypatch.setattr(forecast, "channel_fisher", lambda band, **options: own)
+    power_limit.check_row(row, telescope=one)
+    with pytest.raises(power_limit.TableMismatch, match="power scale none .* these inputs give 12.5781"):
+        power_limit.check_row(dict(row, normalization=None), telescope=one)  # whether the row has one counts
+    with pytest.raises(power_limit.TableMismatch, match="channel 29 of the table has sigma_dv = "):
+        power_limit.check_row(dict(row, sigma_dv=1.001 * row["sigma_dv"]), telescope=one)
+    other = dict(row["target"], sigma=1.001 * row["target"]["sigma"])
+    with pytest.raises(power_limit.TableMismatch, match="channel 29 of the table has the target's sigma = "):
+        power_limit.check_row(dict(row, target=other), telescope=one)
+
+
+def test_every_selected_row_is_forecast_again(recorded, monkeypatch):
+    """A search or a fit made earlier is reused only for a row the inputs give: each selected row is checked, and
+    a row that fails stops the run before any search."""
+    seen, lines = [], []
+    monkeypatch.setattr(power_limit, "check_row", lambda row, **options: seen.append(row["channel"]))
+    power_limit.power_limits([21, 29, 37], workers=1, progress=lines.append)
+    assert seen == [21, 29, 37] and lines[0] == "table: 3 rows forecast again, 0 s"
+
+    def refuse(row, **options):
+        if row["channel"] == 29:
+            raise power_limit.TableMismatch("channel 29")
+
+    monkeypatch.setattr(power_limit, "check_row", refuse)
+    monkeypatch.setattr(limits, "channel_limit", lambda *a, **k: pytest.fail("searched before the rows were checked"))
+    with pytest.raises(power_limit.TableMismatch, match="channel 29"):
+        power_limit.power_limits([21, 29, 37], workers=1)
+
+
+class Pool:
+    """In place of ProcessPoolExecutor: notes the number of workers asked for and runs in this process."""
+
+    sizes: ClassVar[list] = []
+
+    def __init__(self, max_workers):
+        self.sizes.append(max_workers)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        return False
+
+    def submit(self, function, *args):
+        future = Future()
+        future.set_result(function(*args))
+        return future
+
+    def map(self, function, items):
+        return map(function, items)
+
+
+def test_the_number_of_workers_caps_the_checks_the_searches_and_the_fits(recorded, monkeypatch):
+    """workers is the most processes at a time in every step, also where an earlier step had nothing left to
+    do: with every search reused, one worker fits the 20 shared tolerances in turn."""
+    monkeypatch.setattr(power_limit, "ProcessPoolExecutor", Pool)
+    monkeypatch.setattr(power_limit.os, "cpu_count", lambda: 32)
+    monkeypatch.setattr(Pool, "sizes", [])
+    saved = {
+        r["channel"]: dict(
+            recorded_search(r["channel"]),
+            a_tol=r["a_tol"],
+            sigma_dv=r["sigma_dv"],
+            damping_information=r["damping_prior_information"],
+            zeta=1.0,
+        )
+        for r in read_table()["channels"]
+    }
+    fits, lines = {}, []
+    power_limit.power_limits(workers=1, searched=saved, on_fit=fits.__setitem__, progress=lines.append)
+    assert Pool.sizes == [] and len(fits) == 20  # no pool: the rows, no search, and the 20 fits in turn
+    assert "searching 0 channels (24 reused), 1 at a time" in lines
+    for workers, searched, fitted, sizes in (
+        (2, {c: s for c, s in saved.items() if c != 14}, None, [2, 2]),  # one search in turn, the fits on two
+        (3, saved, None, [3, 3]),  # no search left: the cap is still three
+        (None, saved, None, [24, 20]),  # one per CPU: every row and every fit at once
+        (None, saved, fits, [24]),  # everything reused: only the rows
+        (5, None, fits, [5, 5]),  # the searches on five, no fit left
+    ):
+        Pool.sizes.clear()
+        power_limit.power_limits(workers=workers, searched=searched, fitted=fitted)
+        assert Pool.sizes == sizes, (workers, sizes)
+    Pool.sizes.clear()
+    power_limit.power_limits([21, 29], workers=4)  # two rows and two searches on two, one fit in turn
+    assert Pool.sizes == [2, 2]
+
+
+def test_the_state_of_the_fit_at_each_limit_is_reported(recorded, monkeypatch, tmp_path):
+    """A fit at a limit that is missing, rejected or still changing at the last orders is named as it ends and
+    at the end of the run, where a reused search or fit prints no line of its own, and in the CSV."""
+
+    def fit(**changes):
+        monkeypatch.setattr(limits, "fit_ladder", lambda *a, **k: dict(recorded_fit(*a, **k), **changes))
+        lines = []
+        result = power_limit.power_limits([29, 37], workers=1, progress=lines.append)
+        return result, lines
+
+    result, lines = fit()
+    assert not any(line.startswith("at the power limit") for line in lines)
+    result, lines = fit(orders_converged=False, order_change_over_sigma=0.07)
+    assert lines[-3] == (
+        "channel 29: fit at the shared tolerance shift -0.0740 errors at orders (8, 16), refits still changing at "
+        "the last orders, 0 s [1/1]"
+    )
+    assert lines[-2] == "at the power limit, refits still changing at the last orders: channel 29"
+    assert result["channels"][0]["at_limit"]["orders_converged"] is False
+    _, cs, *_ = power_limit.write_limits(result, tmp_path)
+    header, first, second = (line.split(",") for line in cs.read_text().splitlines())
+    states = ("fit_at_limit", "accepted_at_limit", "orders_converged_at_limit")
+    assert [dict(zip(header, first, strict=True))[k] for k in states] == ["fit", "True", "False"]
+    # the control keeps its search's fit; the record's searches predate orders_converged, which stays empty
+    assert [dict(zip(header, second, strict=True))[k] for k in states] == ["search", "True", ""]
+    result, lines = fit(accepted=False)
+    assert lines[-2] == "at the power limit, fit rejected: channel 29"
+    # a search reused from an earlier run prints no line as it ends: the end of the run names it
+    row = next(r for r in read_table()["channels"] if r["channel"] == 37)
+    saved = dict(
+        recorded_search(37),
+        a_tol=row["a_tol"],
+        sigma_dv=row["sigma_dv"],
+        damping_information=row["damping_prior_information"],
+        zeta=1.0,
+        orders_converged=False,
+    )
+    monkeypatch.setattr(limits, "fit_ladder", recorded_fit)
+    lines = []
+    result = power_limit.power_limits(
+        [29, 37], workers=1, searched={37: saved}, fit_at_limit=False, progress=lines.append
+    )
+    assert "channel 37: searched limit" not in "".join(lines)
+    assert lines[-3:-1] == [
+        "at the power limit, not fitted: channel 29",
+        "at the power limit, refits still changing at the last orders: channel 37",
+    ]
+    _, cs, *_ = power_limit.write_limits(result, tmp_path)
+    header, first, second = (line.split(",") for line in cs.read_text().splitlines())
+    assert [dict(zip(header, first, strict=True))[k] for k in states] == ["", "", ""]
+    assert [dict(zip(header, second, strict=True))[k] for k in states] == ["search", "True", "False"]
+
+
 def test_the_record_gives_its_power_limits_and_the_article_shelf_limits(recorded):
     lines = []
     result = power_limit.power_limits(workers=1, progress=lines.append)
-    assert len(lines) == 48 and lines[0].startswith("shared tolerance") and lines[25].endswith("[24/24]")
-    assert lines[1] == "searching 24 channels, 1 at a time"
-    assert lines[26] == "fitting 20 channels at the shared tolerance" and lines[-2].endswith("[20/20]")
-    assert lines[27] == "channel 14: fit at the shared tolerance shift -0.5907 errors at orders (4, 8), 0 s [1/20]"
+    assert len(lines) == 49 and lines[0] == "table: 24 rows forecast again, 0 s"
+    assert lines[1].startswith("shared tolerance") and lines[26].endswith("[24/24]")
+    assert lines[2] == "searching 24 channels, 1 at a time"
+    assert lines[27] == "fitting 20 channels at the shared tolerance" and lines[-2].endswith("[20/20]")
+    assert lines[28] == "channel 14: fit at the shared tolerance shift -0.5907 errors at orders (4, 8), 0 s [1/20]"
     # the 23 limits together: the control is in no count, and six bins exceed one error at first order
     assert lines[-1] == (
         "joint first-order shift with 23 channels at the limits: largest -1.973 errors, in z = 2.04 to 2.2; "

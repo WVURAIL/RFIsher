@@ -37,7 +37,12 @@ overlap(c, b) M_c / M_b in bin b. A template that depends on the channel
 (a coherent spectrum, residual.CoherentSpectrum) keeps the channel's shape
 there: the bin is forecast once for each channel in it, with the spectrum of
 the channel's part inside the bin (its piece) and unit mean over the bin's
-modes. With one s_NL per bin ("own" damping) the joint fit falls apart into
+modes. A channel that crosses a bin edge is split between the two bins by
+bandwidth, whatever its spectrum: each piece keeps its own shape and takes
+overlap(c, b) M_c / M_b of the channel's power. That is exact for a level
+spectrum (flat, and the dtv template). A level that differs between the two
+parts does not move power from one bin to the other, and a part with no
+level at all has no unit mean and is refused. With one s_NL per bin ("own" damping) the joint fit falls apart into
 the bins alone; that response is recorded beside the shared one as a check.
 
 Counted channels are the bands of role "dtv" (``counted`` names another
