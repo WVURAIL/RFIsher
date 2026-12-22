@@ -312,6 +312,20 @@ def test_a_telescope_or_cosmology_that_differs_from_its_file_is_refused(tmp_path
     assert table.given_inputs(cosmology=cosmologies.load(path)) == table.given_inputs(cosmology=path)
 
 
+def test_a_loaded_telescope_with_its_baseline_tables_in_another_order_is_refused(tmp_path):
+    """The first baseline table is the default selection, so the order is one of the file's values. Dictionaries
+    compare equal in any order."""
+    read = telescopes.load(telescopes.write("chime", tmp_path / "example.json"))
+    turned = read._replace(baselines=dict(reversed(read.baselines.items())))
+    assert turned.baselines == read.baselines
+    assert (telescopes.baselines_used(read), telescopes.baselines_used(turned)) == ("inter-cylinder", "all")
+    assert table.given_inputs(read._replace(baselines=dict(read.baselines))) == table.given_inputs(read)
+    with pytest.raises(ValueError, match="this telescope differs from example.json"):
+        table.given_inputs(turned)
+    with pytest.raises(ValueError, match="this telescope differs from example.json"):
+        table.build_table([Band(29, 560.0, 566.0)], workers=1, telescope=turned, backend=no_forecast, damping="local")
+
+
 def test_the_power_limit_studies_take_the_files(own, monkeypatch):
     """The searched limit and the shared tolerance forecast with what the files hold (forecast.chosen)."""
     telescope, cosmology, _ = own
