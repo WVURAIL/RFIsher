@@ -435,10 +435,10 @@ temperature, T_eff = T_sys (1 + x), with x the level of the schema v3 normalizat
   2008, Sec. 3.1.1, Eq. 3). With N(>F) proportional to F^alpha the count falls as (1 + x)^alpha, and an error
   that scales as N^(-1/2) grows by g = (1 + x)^(-alpha/2) - 1 (`count_growth`). The tolerance is
   x <= (1 + zeta^2)^(-1/alpha) - 1 (`count_tolerance`): 0.64 at zeta = 1 for the CHIME/FRB Catalog 1 index
-  alpha = -1.40 (CHIME/FRB Collaboration 2021, ApJS 257, 59, abstract; `CHIMEFRB_CATALOG1_ALPHA`) and 0.59 for
-  the Euclidean -3/2 (`EUCLIDEAN_ALPHA`). At alpha = -2 it is the timing case. Assumed: count-limited errors,
-  equal information per burst, a noise-like residual and no false triggers. A real-time search also sees a
-  residual through its false-trigger rate, which this leaves out.
+  alpha = -1.40 (CHIME/FRB Collaboration 2021, ApJS 257, 59, abstract; `CHIMEFRB_CATALOG1_ALPHA`) and 0.58 for
+  the Euclidean -3/2 (`EUCLIDEAN_ALPHA`), both rounded down. At alpha = -2 it is the timing case. Assumed:
+  count-limited errors, equal information per burst, a noise-like residual and no false triggers. A real-time
+  search also sees a residual through its false-trigger rate, which this leaves out.
 
 Both forms take x as the rise of the effective system temperature of the measurement. A residual in part of a
 wideband measurement's band, such as one 6 MHz television channel of CHIME's 400 MHz, raises it less, and how much
@@ -626,7 +626,8 @@ Since 1.0.3 (not yet released). From the review of 1.0.3. A table is also checke
 density and P(k) tables it records (`table.forecast_files`): either can change the survey's damping prior and
 leave the selected rows as they were, which the row check alone passes. `power_limit.power_limits` and
 `shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. The tolerance with the
-subtracted damping prior is within 5.2e-6 of the direct one, where two documents said 5.1e-6.
+subtracted damping prior is within 5.2e-6 of the direct one, where two documents said 5.1e-6. The count tolerance
+at the Euclidean index reads 0.58, where this file said 0.59: it is 0.5874, and a tolerance is rounded down.
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
