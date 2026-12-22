@@ -1,7 +1,5 @@
 # RFIsher
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25407989.svg)](https://doi.org/10.5281/zenodo.25407989)
-
 RFIsher computes how much residual radio interference each frequency channel of a 21 cm intensity-mapping survey
 tolerates before it biases the survey's baryon acoustic oscillation (BAO) distance by more than its statistical
 error. The residual enters a Fisher forecast as one more parameter, and RFIsher solves for the power that shifts the
@@ -520,9 +518,8 @@ from table generation. See docs/PAPER_CODE_MAP.md.
 
 ## Credits and licences
 
-To cite RFIsher, cite its archive on Zenodo, doi:10.5281/zenodo.25407989, which resolves to the
-latest release; each release also has its own DOI there (1.0.1: doi:10.5281/zenodo.25407990; 1.0.2:
-doi:10.5281/zenodo.25460330; 1.0.3: doi:10.5281/zenodo.25485285).
+To cite RFIsher, cite the version you used (`CITATION.cff`). RFIsher is archived on Zenodo once, at release;
+until then doi:10.5281/zenodo.XXXXXXXX is a placeholder for its DOI.
 
 The BAO Fisher model is RadioFisher's (Bull, Ferreira, Patel & Santos 2015,
 "Late-time cosmology with 21cm intensity mapping experiments", ApJ 803, 21),
@@ -632,6 +629,8 @@ one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0
 wrong results reach 13% in one Overview bin (only the 0.33% of the channels was given); the survey's bins are
 404.674 to 789.114 MHz, so a band inside 404.7 to 789.1 MHz is accepted (was 404.6 to 789.2); and the largest
 change of a tolerance measured between builds is 3.2e-5, on channel 16 (was "up to 3e-5" on channels 16 and 21).
+The citation no longer gives the Zenodo DOIs of 1.0.1 to 1.0.3: RFIsher is archived on Zenodo once, at release.
+Until then the README gives a placeholder for the DOI and `CITATION.cff` gives none.
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
