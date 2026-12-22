@@ -633,7 +633,10 @@ The citation no longer gives the Zenodo DOIs of 1.0.1 to 1.0.3: RFIsher is archi
 Until then the README gives a placeholder for the DOI and `CITATION.cff` gives none. `telescopes/chord.py` and
 `science/bao/hydrogen.json` name the journal versions of three sources they gave by arXiv number: Hopkins et al.
 2026, ApJ 1008, 136; Crighton et al. 2015, MNRAS 452, 217; and Castorina & Villaescusa-Navarro 2017, MNRAS 471,
-1788. No number changes.
+1788. No number changes. `rfi/dvbt2_za.json` gives its sources from the documents themselves: Government Gazette
+43341 for the channels, the standard and its carrier mode, and ETSI EN 300 744 and EN 302 755 for the raster and the
+occupied bandwidth; its bands and its level spectrum are unchanged. `CITATION.cff` and `.zenodo.json` carry the
+author's ORCID iD.
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
