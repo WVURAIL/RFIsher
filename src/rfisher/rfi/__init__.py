@@ -15,7 +15,8 @@ as in another country, is another interferer. A file holds
     spectrum     its level across a band: "level", the same at every frequency, or a two-column file, the offset from
                  the band center [MHz] and the relative level (residual.spectrum)
     coherent     true if it is coherent across frequency, false if it is noise-like there
-    model        the name a table records for a coherent spectrum (by default one made from NAME)
+    model        the name a table records for a coherent spectrum (by default one made from NAME); not the flat
+                 template's name, residual.MODEL
 
 File names are relative to the file's folder, or absolute. The file's name, NAME.json, names the interferer: NAME is the
 role of its bands and the default model. The bands say where a forecast is made; the template, how the residual power
@@ -58,6 +59,8 @@ def read(folder, name: str) -> Interferer:
         raise ValueError(f"{name}.json: coherent must be true or false")
     level = residual.level if given["spectrum"] == "level" else folder.joinpath(given["spectrum"])
     model = given.get("model", f"coherent-spectrum-v1:{name}")
+    if given["coherent"] and model == residual.MODEL:
+        raise ValueError(f"{name}.json: model {model!r} is the flat template's name; a coherent spectrum takes another")
     return Interferer(
         given["label"],
         given["description"],

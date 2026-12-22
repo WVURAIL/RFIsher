@@ -326,6 +326,55 @@ def test_a_loaded_telescope_with_its_baseline_tables_in_another_order_is_refused
         table.build_table([Band(29, 560.0, 566.0)], workers=1, telescope=turned, backend=no_forecast, damping="local")
 
 
+def test_retained_hours_other_than_the_file_s_are_those_observing_recorded(tmp_path):
+    """The comparison leaves the retained hours to telescopes.observing, which ends the description in them: a table
+    records the description under any backend, and the hours themselves only under RadioFisher. Hours that differ
+    from the file's in any other way are refused, like any other value."""
+    from test_damping import synthetic_backend
+
+    path, band = chord_file(tmp_path), [Band(19, 548.0, 554.0)]
+    read = telescopes.load(path)
+    by_hand = read._replace(experiment=dict(read.experiment, retained_hours=100.0))
+    assert telescopes.retained_hours(by_hand) == 100.0 and by_hand.description == read.description
+    with pytest.raises(ValueError, match="this telescope differs from my_chord.json, the file it was read from"):
+        table.given_inputs(by_hand)
+    observed = telescopes.observing(read, 100.0)
+    assert observed.description == read.description + telescopes.hours_note(100.0)
+    made = table.build_table(band, workers=1, telescope=observed, backend=synthetic_backend, damping="local")
+    assert "retained_hours" not in made["inputs"]
+    assert made["provenance"]["telescope"]["description"].endswith(", 100 retained hours")
+    # the file's hours change after it is read: the object still holds a year, which no description records
+    given = json.loads(path.read_text())
+    given["experiment"]["retained_hours"] = 100.0
+    path.write_text(json.dumps(given, indent=1))
+    assert telescopes.retained_hours(read) == telescopes.RETAINED_HOURS
+    for backend in (no_forecast, synthetic_backend):
+        with pytest.raises(ValueError, match="this telescope differs from my_chord.json, the file it was read from"):
+            table.build_table(band, workers=1, telescope=read, backend=backend, damping="local")
+    assert table.given_inputs(telescopes.load(path))["telescope"]["file"] == "my_chord.json"
+    assert table.given_inputs(observed)["telescope"]["sha256"] == pk_cache.file_sha256(path)
+
+
+def test_the_flat_template_s_name_is_its_alone(tmp_path):
+    """A table records the flat template by its model name alone, so no other template may carry that name."""
+    coherent = residual.spectrum(residual.level, coherent=True, model=residual.MODEL)
+    assert coherent is not residual.unit_power
+    with pytest.raises(ValueError, match="names the flat template"):
+        residual.template_name(coherent)
+    with pytest.raises(ValueError, match="names the flat template"):
+        table.build_table([Band(19, 548.0, 554.0)], workers=1, template=coherent, backend=no_forecast, damping="local")
+    # noise-like across frequency is the flat template itself, whatever name is given
+    assert residual.spectrum(residual.level, coherent=False, model=residual.MODEL) is residual.unit_power
+    path = interferer_file(tmp_path)
+    given = json.loads(path.read_text())
+    assert given["coherent"] is True
+    path.write_text(json.dumps(dict(given, model=residual.MODEL)))
+    with pytest.raises(ValueError, match="dvbt2_za.json: model 'flat-additive-power-v1' is the flat template's name"):
+        rfi.load(path)
+    path.write_text(json.dumps(dict(given, model=residual.MODEL, coherent=False)))
+    assert rfi.load(path).template is residual.unit_power
+
+
 def test_the_power_limit_studies_take_the_files(own, monkeypatch):
     """The searched limit and the shared tolerance forecast with what the files hold (forecast.chosen)."""
     telescope, cosmology, _ = own
