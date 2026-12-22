@@ -181,11 +181,12 @@ def _radiofisher_source() -> dict:
 
 
 def _file_values(key: str, given) -> tuple:
-    """What a telescope or cosmology takes from its file, apart from its description. A telescope's retained hours
-    are left out too: telescopes.observing sets them, and a table records them."""
+    """What a telescope or cosmology takes from its file, apart from its description. A telescope's baseline tables
+    are taken in order, since the first is its default selection (telescopes.baselines_used). Its retained hours are
+    left out: telescopes.observing sets them, and a table records them."""
     if key == "telescope":
         experiment = {k: v for k, v in given.experiment.items() if k != "retained_hours"}
-        return experiment, given.baselines, given.survey_z_edges
+        return experiment, tuple(given.baselines.items()), given.survey_z_edges
     return given.parameters, given.pk_table, given.fit_table
 
 
