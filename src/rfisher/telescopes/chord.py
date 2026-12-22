@@ -7,7 +7,7 @@ collaboration, and no CHORD forecast of its own is reproduced here.
               north-south (arXiv:2607.24903 v2, Table 1 and Fig. 1), every
               grid point filled (528 dishes); baselines shorter than one dish
               diameter are dropped
-    band      300 to 1500 MHz in 6144 channels (arXiv:2603.03520)
+    band      300 to 1500 MHz in 6144 channels (Hopkins et al. 2026, ApJ 1008, 136)
     T_sys     30 K at every frequency (arXiv:2607.24903 v2, Table 1)
     sky       13,200 deg^2, the maximum survey footprint of arXiv:2607.24903
               v2 (Table 1): declinations +20 to +80 degrees, the range of
@@ -17,8 +17,8 @@ collaboration, and no CHORD forecast of its own is reproduced here.
               (radiofisher.py)
 
 The design has 512 dishes on a 22 x 24 grid that is not fully populated
-(arXiv:2603.03520, arXiv:2607.24903); which points are empty is not given,
-so every point is filled here (528 dishes, 3% more).
+(Hopkins et al. 2026, ApJ 1008, 136; arXiv:2607.24903); which points are
+empty is not given, so every point is filled here (528 dishes, 3% more).
 
 The sky between declinations +20 and +80 degrees is 2 pi (sin 80 - sin 20) sr
 = 13,258 deg^2 at any observing frequency. CHIME's forecast takes 31,000
@@ -26,7 +26,7 @@ deg^2, more than these dishes reach; a telescope file with that area
 (docs/EXAMPLES.md) compares the two arrays at equal area.
 
 The dish differs from the published specification, which arXiv:2607.24903 v2
-(Table 1) gives at 1420 MHz for its galaxy survey: 50% illumination
+(Table 1 and Sec. 2) gives at 1420 MHz for its galaxy survey: 50% illumination
 efficiency, 14 m^2, with a primary beam of 1.2 lambda / D.
 
 The survey settings shared by every telescope (the retained time, the 21 cm
