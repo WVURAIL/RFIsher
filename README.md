@@ -210,7 +210,11 @@ and hirax a nominal HIRAX (the planned 32 x 32 grid of 6 m dishes, 7 m apart), n
   k_range)`, which returns the channel's template.
 
 A table records each file by its name and SHA-256 (`provenance`), beside the baseline and P(k) tables the forecast
-read. The power limit takes the same files again. `limits.channel_limit` takes its table on trust, which suits a
+read. The power limit takes the same files again. A telescope or cosmology read in Python (`telescopes.load`,
+`cosmologies.load`) must still hold its file's values when it is used: if the file or the object has changed
+since, it is refused before any forecast, and reading the file again clears that. `telescopes.observing` may
+change the retained hours, which a table records. Keep the files unchanged while a table is made: their hashes
+are taken when it is finished. `limits.channel_limit` takes its table on trust, which suits a
 table made a line above; for a saved table use `power_limit.power_limits`, which checks the table and every
 selected row first:
 
@@ -622,7 +626,9 @@ The rest of the RadioFisher lineage is elsewhere:
 Since 1.0.3 (not yet released). From the review of 1.0.3. A table is also checked by the SHA-256 of the baseline
 density and P(k) tables it records (`table.forecast_files`): either can change the survey's damping prior and
 leave the selected rows as they were, which the row check alone passes. `power_limit.power_limits` and
-`shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. Documented numbers that did
+`shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. A telescope or cosmology
+object that differs from the file it was read from is refused (`table.given_inputs`): until now a table could
+record the file's current SHA-256 beside values read before the file was edited. Documented numbers that did
 not hold as written are corrected: the tolerance with the subtracted damping prior is within 5.2e-6 of the direct
 one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0.58, rounded down from 0.5874 (was
 0.59); the published grid's largest error in a signed response is 144% (was "up to 140%"); the NumPy 1.23 wheel's

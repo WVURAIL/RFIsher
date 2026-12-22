@@ -267,6 +267,51 @@ def test_cosmology_and_interferer_files_are_checked(tmp_path):
         rfi.load(bands)
 
 
+def no_forecast(band, template, telescope):
+    raise AssertionError("a forecast ran")
+
+
+def test_a_telescope_or_cosmology_that_differs_from_its_file_is_refused(tmp_path):
+    """A table records the SHA-256 of the file, so an object read from it must still hold the file's values. Only
+    the retained hours may differ. The refusal comes before any forecast."""
+    from test_damping import synthetic_backend
+
+    path, band = chord_file(tmp_path), [Band(19, 548.0, 554.0)]
+    read = telescopes.load(path)
+    longer = telescopes.observing(telescopes.observing(read, 100), 200)
+    named = {"file": "my_chord.json", "sha256": pk_cache.file_sha256(path)}
+    assert table.given_inputs(read) == {"telescope": {"description": "CHORD (nominal)", **named}}
+    assert table.given_inputs(longer) == {"telescope": {"description": longer.description, **named}}
+    made = table.build_table(band, workers=1, telescope=longer, backend=synthetic_backend, damping="local")
+    assert made["provenance"]["telescope"] == table.given_inputs(longer)["telescope"]
+    # the object changes after it is read
+    fewer = read._replace(experiment=dict(read.experiment, Ndish=read.experiment["Ndish"] // 2))
+    with pytest.raises(ValueError, match="this telescope differs from my_chord.json, the file it was read from"):
+        table.given_inputs(fewer)
+    assert table.given_inputs(fewer._replace(source=None)) == {"telescope": {"description": "CHORD (nominal)"}}
+    # the file changes after it is read
+    chord_file(tmp_path, Sarea=0.5 * chord.CHORD["Sarea"])
+    for stale in (read, longer):
+        with pytest.raises(ValueError, match="this telescope differs from my_chord.json"):
+            table.given_inputs(stale)
+        with pytest.raises(ValueError, match="this telescope differs from my_chord.json"):
+            table.build_table(band, workers=1, telescope=stale, backend=no_forecast, damping="local")
+    again = table.given_inputs(telescopes.load(path))["telescope"]
+    assert again == table.given_inputs(path)["telescope"] and again["sha256"] != named["sha256"]
+
+    path = cosmology_file(tmp_path)
+    read = cosmologies.load(path)
+    assert table.given_inputs(cosmology=read) == table.given_inputs(cosmology=path)
+    given = json.loads(path.read_text())
+    given["parameters"]["h"] += 0.01
+    path.write_text(json.dumps(given))
+    with pytest.raises(ValueError, match="this cosmology differs from my_planck2018.json"):
+        table.given_inputs(cosmology=read)
+    with pytest.raises(ValueError, match="this cosmology differs from my_planck2018.json"):
+        table.build_table(band, workers=1, cosmology=read, backend=no_forecast, damping="local")
+    assert table.given_inputs(cosmology=cosmologies.load(path)) == table.given_inputs(cosmology=path)
+
+
 def test_the_power_limit_studies_take_the_files(own, monkeypatch):
     """The searched limit and the shared tolerance forecast with what the files hold (forecast.chosen)."""
     telescope, cosmology, _ = own
