@@ -298,8 +298,8 @@ information on s_NL as a prior (docs/SHARED_DAMPING.md). `--damping local` fits
 s_NL on each channel alone.
 
 The last printed digits of the table depend on the smooth and oscillatory parts RadioFisher fits to the
-P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: up to 3e-5 of a tolerance on
-the near-cancelling channels 16 and 21. The fitted parts of record are shipped
+P(k) table (`spline_pk_nobao`), which move between NumPy and SciPy builds: the largest change measured is
+3.2e-5 of a tolerance, on the near-cancelling channel 16. The fitted parts of record are shipped
 (`src/rfisher/data/pk_cmbspa2026_fit.dat`, with their SHA-256 and the versions that made them);
 `cosmologies.cosmology(frozen=True)` uses them in place of the fit. The physical constants are scipy.constants',
 so results differ by a few parts in 1e9 between SciPy builds with different CODATA editions (SciPy 1.15
@@ -629,8 +629,9 @@ leave the selected rows as they were, which the row check alone passes. `power_l
 not hold as written are corrected: the tolerance with the subtracted damping prior is within 5.2e-6 of the direct
 one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0.58, rounded down from 0.5874 (was
 0.59); the published grid's largest error in a signed response is 144% (was "up to 140%"); the NumPy 1.23 wheel's
-wrong results reach 13% in one Overview bin (only the 0.33% of the channels was given); and the survey's bins are
-404.674 to 789.114 MHz, so a band inside 404.7 to 789.1 MHz is accepted (was 404.6 to 789.2).
+wrong results reach 13% in one Overview bin (only the 0.33% of the channels was given); the survey's bins are
+404.674 to 789.114 MHz, so a band inside 404.7 to 789.1 MHz is accepted (was 404.6 to 789.2); and the largest
+change of a tolerance measured between builds is 3.2e-5, on channel 16 (was "up to 3e-5" on channels 16 and 21).
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
