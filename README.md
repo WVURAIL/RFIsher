@@ -630,7 +630,10 @@ wrong results reach 13% in one Overview bin (only the 0.33% of the channels was 
 404.674 to 789.114 MHz, so a band inside 404.7 to 789.1 MHz is accepted (was 404.6 to 789.2); and the largest
 change of a tolerance measured between builds is 3.2e-5, on channel 16 (was "up to 3e-5" on channels 16 and 21).
 The citation no longer gives the Zenodo DOIs of 1.0.1 to 1.0.3: RFIsher is archived on Zenodo once, at release.
-Until then the README gives a placeholder for the DOI and `CITATION.cff` gives none.
+Until then the README gives a placeholder for the DOI and `CITATION.cff` gives none. `telescopes/chord.py` and
+`science/bao/hydrogen.json` name the journal versions of three sources they gave by arXiv number: Hopkins et al.
+2026, ApJ 1008, 136; Crighton et al. 2015, MNRAS 452, 217; and Castorina & Villaescusa-Navarro 2017, MNRAS 471,
+1788. No number changes.
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and
