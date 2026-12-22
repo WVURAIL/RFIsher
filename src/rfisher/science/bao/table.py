@@ -180,23 +180,40 @@ def _radiofisher_source() -> dict:
     return {"package": "rfisher.science.bao.radiofisher", "derived_from": dict(SOURCE)}
 
 
+def _file_values(key: str, given) -> tuple:
+    """What a telescope or cosmology takes from its file, apart from its description. A telescope's retained hours
+    are left out too: telescopes.observing sets them, and a table records them."""
+    if key == "telescope":
+        experiment = {k: v for k, v in given.experiment.items() if k != "retained_hours"}
+        return experiment, given.baselines, given.survey_z_edges
+    return given.parameters, given.pk_table, given.fit_table
+
+
 def given_inputs(
     telescope=telescopes.DEFAULT_TELESCOPE, cosmology=cosmologies.DEFAULT_COSMOLOGY, rfi=_rfi.DEFAULT_RFI
 ) -> dict:
     """What a table records of a telescope, cosmology or interferer that is not one of the package's: its
-    description and, when it was read from a file, the file's name and SHA-256."""
+    description and, when it was read from a file, the file's name and SHA-256.
+
+    A telescope or cosmology that no longer holds the values of its file is refused (ValueError): the file changed
+    after it was read, or the object did. The hash would name values the forecast did not use. An interferer is
+    not compared: its template is a function, and every row records its own band.
+    """
     out = {}
-    for key, chosen, registry, entry in (
-        ("telescope", telescope, telescopes.TELESCOPES, telescopes.entry),
-        ("cosmology", cosmology, cosmologies.COSMOLOGIES, cosmologies.entry),
-        ("rfi", rfi, _rfi.INTERFERERS, _rfi.entry),
+    for key, chosen, registry, entry, load in (
+        ("telescope", telescope, telescopes.TELESCOPES, telescopes.entry, telescopes.load),
+        ("cosmology", cosmology, cosmologies.COSMOLOGIES, cosmologies.entry, cosmologies.load),
+        ("rfi", rfi, _rfi.INTERFERERS, _rfi.entry, None),
     ):
         given = entry(chosen)
         if any(given is shipped for shipped in registry.values()):
             continue
         out[key] = {"description": given.description}
         if given.source is not None:
-            out[key].update(file=Path(given.source).name, sha256=pk_cache.file_sha256(given.source))
+            file = Path(given.source)
+            if load is not None and _file_values(key, given) != _file_values(key, load(file)):
+                raise ValueError(f"this {key} differs from {file.name}, the file it was read from: read the file again")
+            out[key].update(file=file.name, sha256=pk_cache.file_sha256(file))
     return out
 
 
@@ -243,13 +260,14 @@ def check_request(
     *,
     cosmology: str | os.PathLike | cosmologies.Cosmology = cosmologies.DEFAULT_COSMOLOGY,
 ):
-    """Refuse an unknown telescope, cosmology or backend, or a band the forecast cannot take, before any forecast
-    runs.
+    """Refuse an unknown telescope, cosmology or backend, a telescope or cosmology that differs from the file it
+    was read from (given_inputs), or a band the forecast cannot take, before any forecast runs.
 
     Returns the survey information the damping option names (None for "local").
     """
     telescopes.describe(telescope)
     cosmologies.entry(cosmology)
+    given_inputs(telescope, cosmology)
     if isinstance(backend, str) and backend not in forecast.BACKENDS:
         raise ValueError(f"unknown backend {backend!r}; choose one of {sorted(forecast.BACKENDS)}")
     forecast.check_backend_cosmology(backend, cosmology)

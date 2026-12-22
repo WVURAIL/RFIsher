@@ -109,10 +109,13 @@ def test_a_telescope_file_changed_since_the_table_is_refused(tmp_path):
     }
     assert set(made["provenance"]["telescope"]) == {"description", "file", "sha256"}
     power_limit.check_table(made, file)  # the file the table was made with
+    read = telescopes.load(file)
     conf["experiment"].update(Tsys_K=60, Nbeam=4)
     file.write_text(json.dumps(conf))
     with pytest.raises(power_limit.TableMismatch, match="telescope file example.json has changed since the table"):
         power_limit.check_table(made, file)
+    with pytest.raises(ValueError, match="this telescope differs from example.json"):  # read before the edit
+        power_limit.check_table(made, read)
     power_limit.check_table(dict(made, provenance={}), file)  # a table without the hash is left to check_row
 
 
