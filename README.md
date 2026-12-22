@@ -213,7 +213,8 @@ A table records each file by its name and SHA-256 (`provenance`), beside the bas
 read. The power limit takes the same files again. A telescope or cosmology read in Python (`telescopes.load`,
 `cosmologies.load`) must still hold its file's values when it is used: if the file or the object has changed
 since, it is refused before any forecast, and reading the file again clears that. `telescopes.observing` may
-change the retained hours, which a table records. `limits.channel_limit` takes its table on trust, which suits a
+change the retained hours, which a table records. Keep the files unchanged while a table is made: their hashes
+are taken when it is finished. `limits.channel_limit` takes its table on trust, which suits a
 table made a line above; for a saved table use `power_limit.power_limits`, which checks the table and every
 selected row first:
 
