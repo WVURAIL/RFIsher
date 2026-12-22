@@ -82,8 +82,8 @@ def test_the_overview_bin_converges_in_quadrature_order():
 
 
 def test_the_quadrature_matches_an_adaptive_integral_on_a_band_of_k():
-    """Channel 29 over k = 0.08 to 0.12 Mpc^-1 (around its signal peak; the record covers the full range on six
-    cases, tools/independent_2026-12-14.json): the production orders against nested adaptive Gauss-Kronrod
+    """Channel 29 over k = 0.08 to 0.12 Mpc^-1 (around its signal peak; `tools/check_convergence.py independent`
+    covers the full range on six cases): the production orders against nested adaptive Gauss-Kronrod
     (validation.adaptive_fisher). Over the full range the production matrix is within 3.2e-9 of it, scaled to unit
     diagonal (2026-12-14); the bound is 1e-7."""
     from rfisher.science.bao import validation

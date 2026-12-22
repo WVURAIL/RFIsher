@@ -324,8 +324,8 @@ interferer, a shipped name or a file of your own. Any other set of channels is g
 with the columns channel, low_mhz and high_mhz and an optional role, and it
 is passed with `--bands`. Every band must lie below the 21 cm rest frequency
 and inside the telescope's band (CHIME: 400 to 800 MHz). With the survey
-damping (the default), a band must also lie inside the survey's bins (404.6 to
-789.2 MHz): a band outside them, or partly outside, is refused, and
+damping (the default), a band must also lie inside the survey's bins (404.7 to
+789.1 MHz): a band outside them, or partly outside, is refused, and
 `--damping local` fits it alone.
 
 The residual template is a function f(k, mu, cn, cs) that returns the residual
@@ -435,10 +435,10 @@ temperature, T_eff = T_sys (1 + x), with x the level of the schema v3 normalizat
   2008, Sec. 3.1.1, Eq. 3). With N(>F) proportional to F^alpha the count falls as (1 + x)^alpha, and an error
   that scales as N^(-1/2) grows by g = (1 + x)^(-alpha/2) - 1 (`count_growth`). The tolerance is
   x <= (1 + zeta^2)^(-1/alpha) - 1 (`count_tolerance`): 0.64 at zeta = 1 for the CHIME/FRB Catalog 1 index
-  alpha = -1.40 (CHIME/FRB Collaboration 2021, ApJS 257, 59, abstract; `CHIMEFRB_CATALOG1_ALPHA`) and 0.59 for
-  the Euclidean -3/2 (`EUCLIDEAN_ALPHA`). At alpha = -2 it is the timing case. Assumed: count-limited errors,
-  equal information per burst, a noise-like residual and no false triggers. A real-time search also sees a
-  residual through its false-trigger rate, which this leaves out.
+  alpha = -1.40 (CHIME/FRB Collaboration 2021, ApJS 257, 59, abstract; `CHIMEFRB_CATALOG1_ALPHA`) and 0.58 for
+  the Euclidean -3/2 (`EUCLIDEAN_ALPHA`), both rounded down. At alpha = -2 it is the timing case. Assumed:
+  count-limited errors, equal information per burst, a noise-like residual and no false triggers. A real-time
+  search also sees a residual through its false-trigger rate, which this leaves out.
 
 Both forms take x as the rise of the effective system temperature of the measurement. A residual in part of a
 wideband measurement's band, such as one 6 MHz television channel of CHIME's 400 MHz, raises it less, and how much
@@ -599,9 +599,9 @@ The rest of the RadioFisher lineage is elsewhere:
 - Quadrature: at its production orders the segmented quadrature is within 2e-9 of the converged
   sigma(D_V)/D_V and 3e-7 of the tolerance (`tools/check_convergence.py`, record
   `tools/convergence_2026-12-14.json`: the 15 Overview bins, channels 14, 21, 29, 36 and 37 and the fixture's
-  shelf residual). The published code's Simpson grid is 0.1% to 1.2% off in sigma(D_V)/D_V and up to 140% in
-  the signed responses, so the Overview reproduction differs from the published one by -1.13% to +0.56% per
-  bin, the published grid's integration error.
+  shelf residual). The published code's Simpson grid is 0.1% to 1.2% off in sigma(D_V)/D_V and 144% at the
+  largest in the signed responses, so the Overview reproduction differs from the published one by -1.13% to
+  +0.56% per bin, the published grid's integration error.
 - Published inputs: only `validation.published()` applies the published constants and background
   (`radiofisher.background_evolution_splines` with growth index 0.55); with them the ae723f7 fixture is
   reproduced.
@@ -617,16 +617,20 @@ The rest of the RadioFisher lineage is elsewhere:
 - Code: formatted with `ruff format` (ruff 0.17, pinned in the test extra; CI runs `ruff format --check`);
   aligned tables and inline data keep their layout between `# fmt: off` and `# fmt: on`. Python 3.12 is the
   minimum; NumPy >= 1.26.4 and SciPy >= 1.11.4 are declared, and CI tests those floors (the OpenBLAS in the
-  NumPy 1.23 wheel gives wrong results in five forecast tests on AVX-512 runners, up to 0.33% in
-  sigma(D_V)).
+  NumPy 1.23 wheel gives wrong results in five forecast tests on AVX-512 runners: sigma(D_V) is off by 0.33%
+  at the largest on a channel and by 13% in one bin of the Overview reproduction).
 
 ## Release history
 
 Since 1.0.3 (not yet released). From the review of 1.0.3. A table is also checked by the SHA-256 of the baseline
 density and P(k) tables it records (`table.forecast_files`): either can change the survey's damping prior and
 leave the selected rows as they were, which the row check alone passes. `power_limit.power_limits` and
-`shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. The tolerance with the
-subtracted damping prior is within 5.2e-6 of the direct one, where two documents said 5.1e-6.
+`shared.shared_tolerances` refuse `workers` of zero or less, as the command line does. Documented numbers that did
+not hold as written are corrected: the tolerance with the subtracted damping prior is within 5.2e-6 of the direct
+one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0.58, rounded down from 0.5874 (was
+0.59); the published grid's largest error in a signed response is 144% (was "up to 140%"); the NumPy 1.23 wheel's
+wrong results reach 13% in one Overview bin (only the 0.33% of the channels was given); and the survey's bins are
+404.674 to 789.114 MHz, so a band inside 404.7 to 789.1 MHz is accepted (was 404.6 to 789.2).
 
 1.0.3 (2026-12-21). Changes from an outside review. `rfisher limits` gives the first-order shift of every
 survey bin with the searched channels at their limits (`joint`; `shared.joint_shift` for any set of powers) and

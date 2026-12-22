@@ -297,7 +297,7 @@ def test_a_band_the_forecast_cannot_take_is_refused_before_it_runs():
     # outside CHIME's 400 to 800 MHz
     with pytest.raises(ValueError, match="outside the telescope's band"):
         build_table([Band(99, 800.0, 806.0)], workers=1, damping="local")
-    # inside the receiver but above the survey (404.6 to 789.2 MHz): no rest of the survey to take as a prior
+    # inside the receiver but above the survey (404.7 to 789.1 MHz): no rest of the survey to take as a prior
     beyond = Band(98, 790.0, 796.0)
     with pytest.raises(ValueError, match="not inside the survey"):
         build_table([beyond], workers=1, backend=synthetic_backend)
