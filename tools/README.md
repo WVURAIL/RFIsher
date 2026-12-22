@@ -19,8 +19,9 @@ cases, and on the published code's Simpson grid at 500 x 1500 to 4000 x 12000 sa
 quadrature level of each case as the reference and records, per case and quantity (every Fisher element,
 sigma(D_V)/D_V, the D_V response and the tolerance), each route's relative error at its production setting.
 `convergence_2026-12-14.json` is the record of 2026-12-14: no quantity where the quadrature is farther from the
-reference than the grid; quadrature errors up to 1.8e-9 in sigma(D_V)/D_V and 2.9e-7 in the tolerance, grid
-errors 0.1% to 1.2% and up to 140%. `tests/test_convergence.py` checks a reduced version.
+reference than the grid; the largest quadrature errors are 1.8e-9 in sigma(D_V)/D_V and 2.9e-7 in the
+tolerance, and the grid's are 0.1% to 1.2% in sigma(D_V)/D_V and 144% at the largest in a signed response.
+`tests/test_convergence.py` checks a reduced version.
 
 # RadioFisher's single-dish noise
 
