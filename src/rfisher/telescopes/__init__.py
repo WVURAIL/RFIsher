@@ -291,9 +291,10 @@ def retained_hours(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE)
 
 def hours_note(hours: float) -> str:
     """How observing() ends a description: the hours in full, as the shortest text that reads back as the same
-    number. A table records the description under any backend, so a telescope that ends in its hours has them on
-    record (table.given_inputs)."""
-    return f", {repr(float(hours)).removesuffix('.0')} retained hours"
+    number (a whole number in all its digits). A table records the description under any backend, so a telescope
+    that ends in its hours has them on record (table.given_inputs)."""
+    exact = hours if isinstance(hours, int) else float(hours)
+    return f", {repr(exact).removesuffix('.0')} retained hours"
 
 
 def observing(telescope: str | os.PathLike | Telescope, hours: float) -> Telescope:

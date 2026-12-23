@@ -637,10 +637,12 @@ file was edited. The comparison takes a telescope's baseline tables in order, si
 allows retained hours other than the file's only where `telescopes.observing` set them: hours changed another way
 were recorded nowhere by a table of another backend. `telescopes.observing` now writes the hours into the
 description in full. It kept six significant digits, so 12345.678 hours were written 12345.7 and a million hours
-1e+06; a table of a built-in telescope made with such hours records the old description as its telescope and is
-made again. The flat template's model name, `flat-additive-power-v1`, cannot be given to another template
+1e+06. A table of a telescope that is not a file (a built-in one, or one made in Python) made with such hours
+records the old description as its telescope: the power limits refuse it for the same hours, and it has to be made
+again. The flat template's model name, `flat-additive-power-v1`, cannot be given to another template
 (`residual.template_name`, an interferer file's `model`), which a table would have recorded as flat; `build_table`
-and `rfisher table` name the template before the survey bins are forecast. Documented numbers that did
+names the template before the survey bins are forecast, and `rfisher table` and `rfisher limits` refuse a template
+that cannot be named as a usage error. Documented numbers that did
 not hold as written are corrected: the tolerance with the subtracted damping prior is within 5.2e-6 of the direct
 one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0.58, rounded down from 0.5874 (was
 0.59); the published grid's largest error in a signed response is 144% (was "up to 140%"); the NumPy 1.23 wheel's

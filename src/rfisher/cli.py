@@ -201,12 +201,16 @@ def main(argv=None):
             ap.error(f"unknown backend {args.backend!r}; choose one of {', '.join(sorted(BACKENDS))}")
     template = None
     if getattr(args, "template", None) is not None:
-        from . import rfi
+        from . import residual, rfi
 
         try:
             template = rfi.load_template(args.template)
         except (ImportError, AttributeError, TypeError, ValueError) as error:
             ap.error(f"cannot load template: {error}")
+        try:  # a template that a table cannot name is a usage error too, found before any forecast runs
+            residual.template_name(template)
+        except ValueError as error:
+            ap.error(str(error))
 
     if args.command == "table":
         from . import residual
@@ -214,8 +218,7 @@ def main(argv=None):
 
         bands = [b for b in bands if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
-        try:  # a band, option or template the forecast cannot take is a usage error, found before any forecast runs
-            residual.template_name(template)
+        try:  # a band or option the forecast cannot take is a usage error, found before any forecast runs
             survey = check_request(bands, telescope, args.backend, args.damping, cosmology=cosmology)
         except ValueError as error:
             ap.error(f"{error}" + (" (--damping local)" if "damping='local'" in str(error) else ""))
