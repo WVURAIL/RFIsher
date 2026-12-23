@@ -214,9 +214,10 @@ read. The power limit takes the same files again. A telescope or cosmology read 
 `cosmologies.load`) must still hold its file's values where the file is recorded or checked, its baseline tables
 in the file's order: `build_table` and `power_limit.power_limits` refuse it before any forecast if the file or the
 object has changed since, and reading the file again clears that. A direct call such as `table.row` or
-`shared.shared_tolerances` records no file and forecasts with the object as it is given. The description is not
-compared. The retained hours may differ from the file's only as `telescopes.observing` sets them: it ends the
-description in the hours, which a table records under any backend. Keep the files unchanged while a table is made: their hashes
+`shared.shared_tolerances` records no file and forecasts with the object as it is given. The retained hours may
+differ from the file's only as `telescopes.observing` sets them: it ends the description in the hours, written in
+full, and a table records the description under any backend. Nothing else of the description is compared. Keep the
+files unchanged while a table is made: their hashes
 are taken when it is finished. `limits.channel_limit` takes its table on trust, which suits a
 table made a line above; for a saved table use `power_limit.power_limits`, which checks the table and every
 selected row first:
@@ -634,9 +635,10 @@ object that differs from the file it was read from is refused by `build_table` a
 (`table.given_inputs`): until now a table could record the file's current SHA-256 beside values read before the
 file was edited. The comparison takes a telescope's baseline tables in order, since the first is its default, and
 allows retained hours other than the file's only where `telescopes.observing` set them: hours changed another way
-were recorded nowhere by a table of another backend. The flat template's model name, `flat-additive-power-v1`,
+were recorded nowhere by a table of another backend. `telescopes.observing` now writes the hours into the
+description in full (it kept six significant digits). The flat template's model name, `flat-additive-power-v1`,
 cannot be given to another template (`residual.template_name`, an interferer file's `model`), which a table would
-have recorded as flat. Documented numbers that did
+have recorded as flat; `build_table` names the template before it forecasts the survey bins. Documented numbers that did
 not hold as written are corrected: the tolerance with the subtracted damping prior is within 5.2e-6 of the direct
 one (two documents said 5.1e-6); the count tolerance at the Euclidean index is 0.58, rounded down from 0.5874 (was
 0.59); the published grid's largest error in a signed response is 144% (was "up to 140%"); the NumPy 1.23 wheel's

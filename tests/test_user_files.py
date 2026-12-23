@@ -329,27 +329,45 @@ def test_a_loaded_telescope_with_its_baseline_tables_in_another_order_is_refused
 def test_retained_hours_other_than_the_file_s_are_those_observing_recorded(tmp_path):
     """The comparison leaves the retained hours to telescopes.observing, which ends the description in them: a table
     records the description under any backend, and the hours themselves only under RadioFisher. Hours that differ
-    from the file's in any other way are refused, like any other value."""
+    from the file's in any other way are refused, with the way to record them."""
     from test_damping import synthetic_backend
 
+    refusal = "retained hours are not those of my_chord.json.*set other hours with telescopes.observing"
     path, band = chord_file(tmp_path), [Band(19, 548.0, 554.0)]
     read = telescopes.load(path)
     by_hand = read._replace(experiment=dict(read.experiment, retained_hours=100.0))
     assert telescopes.retained_hours(by_hand) == 100.0 and by_hand.description == read.description
-    with pytest.raises(ValueError, match="this telescope differs from my_chord.json, the file it was read from"):
+    with pytest.raises(ValueError, match=refusal):
         table.given_inputs(by_hand)
     observed = telescopes.observing(read, 100.0)
-    assert observed.description == read.description + telescopes.hours_note(100.0)
+    assert observed.description == read.description + ", 100 retained hours"
     made = table.build_table(band, workers=1, telescope=observed, backend=synthetic_backend, damping="local")
     assert "retained_hours" not in made["inputs"]
     assert made["provenance"]["telescope"]["description"].endswith(", 100 retained hours")
+    # the note holds the hours in full, so hours that differ from it in any digit are refused
+    assert telescopes.hours_note(12345.678) == ", 12345.678 retained hours"
+    assert (
+        telescopes.hours_note(1e6) == ", 1000000 retained hours"
+        and telescopes.hours_note(0.5) == ", 0.5 retained hours"
+    )
+    assert table.given_inputs(telescopes.observing(read, 12345.678))["telescope"]["description"].endswith(
+        "12345.678 retained hours"
+    )
+    with pytest.raises(ValueError, match=refusal):
+        table.given_inputs(observed._replace(experiment=dict(observed.experiment, retained_hours=100.00004)))
+    # the description must end in the hours: an older note inside it does not count
+    twice = telescopes.observing(observed, 200.0)
+    assert twice.description.endswith(", 100 retained hours, 200 retained hours")
+    assert table.given_inputs(twice)["telescope"]["file"] == "my_chord.json"
+    with pytest.raises(ValueError, match=refusal):
+        table.given_inputs(twice._replace(experiment=dict(twice.experiment, retained_hours=100.0)))
     # the file's hours change after it is read: the object still holds a year, which no description records
     given = json.loads(path.read_text())
     given["experiment"]["retained_hours"] = 100.0
     path.write_text(json.dumps(given, indent=1))
     assert telescopes.retained_hours(read) == telescopes.RETAINED_HOURS
     for backend in (no_forecast, synthetic_backend):
-        with pytest.raises(ValueError, match="this telescope differs from my_chord.json, the file it was read from"):
+        with pytest.raises(ValueError, match=refusal):
             table.build_table(band, workers=1, telescope=read, backend=backend, damping="local")
     assert table.given_inputs(telescopes.load(path))["telescope"]["file"] == "my_chord.json"
     assert table.given_inputs(observed)["telescope"]["sha256"] == pk_cache.file_sha256(path)
@@ -361,8 +379,12 @@ def test_the_flat_template_s_name_is_its_alone(tmp_path):
     assert coherent is not residual.unit_power
     with pytest.raises(ValueError, match="names the flat template"):
         residual.template_name(coherent)
-    with pytest.raises(ValueError, match="names the flat template"):
-        table.build_table([Band(19, 548.0, 554.0)], workers=1, template=coherent, backend=no_forecast, damping="local")
+    # build_table refuses it before any forecast, the survey bins of the default damping included
+    for damping_mode in ("local", "survey"):
+        with pytest.raises(ValueError, match="names the flat template"):
+            table.build_table(
+                [Band(19, 548.0, 554.0)], workers=1, template=coherent, backend=no_forecast, damping=damping_mode
+            )
     # noise-like across frequency is the flat template itself, whatever name is given
     assert residual.spectrum(residual.level, coherent=False, model=residual.MODEL) is residual.unit_power
     path = interferer_file(tmp_path)
