@@ -346,10 +346,9 @@ def test_retained_hours_other_than_the_file_s_are_those_observing_recorded(tmp_p
     assert made["provenance"]["telescope"]["description"].endswith(", 100 retained hours")
     # the note holds the hours in full, so hours that differ from it in any digit are refused
     assert telescopes.hours_note(12345.678) == ", 12345.678 retained hours"
-    assert (
-        telescopes.hours_note(1e6) == ", 1000000 retained hours"
-        and telescopes.hours_note(0.5) == ", 0.5 retained hours"
-    )
+    assert telescopes.hours_note(1e6) == ", 1000000 retained hours"
+    assert telescopes.hours_note(0.5) == ", 0.5 retained hours"
+    assert telescopes.hours_note(0.1 + 0.2) == ", 0.30000000000000004 retained hours"  # all 17 digits, where needed
     assert table.given_inputs(telescopes.observing(read, 12345.678))["telescope"]["description"].endswith(
         "12345.678 retained hours"
     )
@@ -373,7 +372,7 @@ def test_retained_hours_other_than_the_file_s_are_those_observing_recorded(tmp_p
     assert table.given_inputs(observed)["telescope"]["sha256"] == pk_cache.file_sha256(path)
 
 
-def test_the_flat_template_s_name_is_its_alone(tmp_path):
+def test_the_flat_template_s_name_is_its_alone(tmp_path, monkeypatch):
     """A table records the flat template by its model name alone, so no other template may carry that name."""
     coherent = residual.spectrum(residual.level, coherent=True, model=residual.MODEL)
     assert coherent is not residual.unit_power
@@ -385,6 +384,18 @@ def test_the_flat_template_s_name_is_its_alone(tmp_path):
             table.build_table(
                 [Band(19, 548.0, 554.0)], workers=1, template=coherent, backend=no_forecast, damping=damping_mode
             )
+    # the command line refuses it as a usage error, again before the survey bins of the default damping are forecast
+    (tmp_path / "flat_named.py").write_text(
+        "from rfisher import residual\n"
+        "coherent = residual.spectrum(residual.level, coherent=True, model=residual.MODEL)\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setitem(forecast.BACKENDS, "none", no_forecast)
+    command = ["table", "--out", str(tmp_path / "out"), "--channels", "19", "--workers", "1", "--backend", "none"]
+    for extra in ([], ["--damping", "local"]):
+        with pytest.raises(SystemExit) as error:
+            main([*command, "--template", "flat_named:coherent", *extra])
+        assert error.value.code == 2
     # noise-like across frequency is the flat template itself, whatever name is given
     assert residual.spectrum(residual.level, coherent=False, model=residual.MODEL) is residual.unit_power
     path = interferer_file(tmp_path)

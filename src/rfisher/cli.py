@@ -214,7 +214,8 @@ def main(argv=None):
 
         bands = [b for b in bands if pick is None or b.channel in pick]
         template = residual.unit_power if template is None else template
-        try:  # a band or option the forecast cannot take is a usage error, found before any forecast runs
+        try:  # a band, option or template the forecast cannot take is a usage error, found before any forecast runs
+            residual.template_name(template)
             survey = check_request(bands, telescope, args.backend, args.damping, cosmology=cosmology)
         except ValueError as error:
             ap.error(f"{error}" + (" (--damping local)" if "damping='local'" in str(error) else ""))
