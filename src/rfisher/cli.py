@@ -201,12 +201,16 @@ def main(argv=None):
             ap.error(f"unknown backend {args.backend!r}; choose one of {', '.join(sorted(BACKENDS))}")
     template = None
     if getattr(args, "template", None) is not None:
-        from . import rfi
+        from . import residual, rfi
 
         try:
             template = rfi.load_template(args.template)
         except (ImportError, AttributeError, TypeError, ValueError) as error:
             ap.error(f"cannot load template: {error}")
+        try:  # a template that a table cannot name is a usage error too, found before any forecast runs
+            residual.template_name(template)
+        except ValueError as error:
+            ap.error(str(error))
 
     if args.command == "table":
         from . import residual

@@ -289,11 +289,14 @@ def template_name(template) -> str:
 
     A template that carries parameters names itself and them in a string attribute ``model``. Otherwise
     the name is "module:function", which names one template only for a module-level function: a lambda,
-    a nested function or a functools.partial without ``model`` is refused.
+    a nested function or a functools.partial without ``model`` is refused. The flat template's name, MODEL, is its
+    alone: another template that carries it is refused, or a table would record that template as flat.
     """
     if template is unit_power:
         return MODEL
     model = getattr(template, "model", None)
+    if model == MODEL:
+        raise ValueError(f"{MODEL!r} names the flat template (residual.unit_power) alone: give this template another")
     if isinstance(model, str) and model:
         return model
     module, name = getattr(template, "__module__", None), getattr(template, "__qualname__", None)

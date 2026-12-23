@@ -326,6 +326,90 @@ def test_a_loaded_telescope_with_its_baseline_tables_in_another_order_is_refused
         table.build_table([Band(29, 560.0, 566.0)], workers=1, telescope=turned, backend=no_forecast, damping="local")
 
 
+def test_retained_hours_other_than_the_file_s_are_those_observing_recorded(tmp_path):
+    """The comparison leaves the retained hours to telescopes.observing, which ends the description in them: a table
+    records the description under any backend, and the hours themselves only under RadioFisher. Hours that differ
+    from the file's in any other way are refused, with the way to record them."""
+    from test_damping import synthetic_backend
+
+    refusal = "retained hours are not those of my_chord.json.*set other hours with telescopes.observing"
+    path, band = chord_file(tmp_path), [Band(19, 548.0, 554.0)]
+    read = telescopes.load(path)
+    by_hand = read._replace(experiment=dict(read.experiment, retained_hours=100.0))
+    assert telescopes.retained_hours(by_hand) == 100.0 and by_hand.description == read.description
+    with pytest.raises(ValueError, match=refusal):
+        table.given_inputs(by_hand)
+    observed = telescopes.observing(read, 100.0)
+    assert observed.description == read.description + ", 100 retained hours"
+    made = table.build_table(band, workers=1, telescope=observed, backend=synthetic_backend, damping="local")
+    assert "retained_hours" not in made["inputs"]
+    assert made["provenance"]["telescope"]["description"].endswith(", 100 retained hours")
+    # the note holds the hours in full, so hours that differ from it in any digit are refused
+    assert telescopes.hours_note(12345.678) == ", 12345.678 retained hours"
+    assert telescopes.hours_note(1e6) == ", 1000000 retained hours"
+    assert telescopes.hours_note(0.5) == ", 0.5 retained hours"
+    assert telescopes.hours_note(0.1 + 0.2) == ", 0.30000000000000004 retained hours"  # all 17 digits, where needed
+    assert telescopes.hours_note(2**53 + 1) == ", 9007199254740993 retained hours"  # a whole number in all its digits
+    assert table.given_inputs(telescopes.observing(read, 12345.678))["telescope"]["description"].endswith(
+        "12345.678 retained hours"
+    )
+    with pytest.raises(ValueError, match=refusal):
+        table.given_inputs(observed._replace(experiment=dict(observed.experiment, retained_hours=100.00004)))
+    # the description must end in the hours: an older note inside it does not count
+    twice = telescopes.observing(observed, 200.0)
+    assert twice.description.endswith(", 100 retained hours, 200 retained hours")
+    assert table.given_inputs(twice)["telescope"]["file"] == "my_chord.json"
+    with pytest.raises(ValueError, match=refusal):
+        table.given_inputs(twice._replace(experiment=dict(twice.experiment, retained_hours=100.0)))
+    # the file's hours change after it is read: the object still holds a year, which no description records
+    given = json.loads(path.read_text())
+    given["experiment"]["retained_hours"] = 100.0
+    path.write_text(json.dumps(given, indent=1))
+    assert telescopes.retained_hours(read) == telescopes.RETAINED_HOURS
+    for backend in (no_forecast, synthetic_backend):
+        with pytest.raises(ValueError, match=refusal):
+            table.build_table(band, workers=1, telescope=read, backend=backend, damping="local")
+    assert table.given_inputs(telescopes.load(path))["telescope"]["file"] == "my_chord.json"
+    assert table.given_inputs(observed)["telescope"]["sha256"] == pk_cache.file_sha256(path)
+
+
+# a coherent spectrum under the flat template's model name, where --template can load it (module:name)
+flat_named = residual.spectrum(residual.level, coherent=True, model=residual.MODEL)
+
+
+def test_the_flat_template_s_name_is_its_alone(tmp_path, monkeypatch, capsys):
+    """A table records the flat template by its model name alone, so no other template may carry that name."""
+    coherent = residual.spectrum(residual.level, coherent=True, model=residual.MODEL)
+    assert coherent is not residual.unit_power
+    with pytest.raises(ValueError, match="names the flat template"):
+        residual.template_name(coherent)
+    # build_table refuses it before any forecast, the survey bins of the default damping included
+    for damping_mode in ("local", "survey"):
+        with pytest.raises(ValueError, match="names the flat template"):
+            table.build_table(
+                [Band(19, 548.0, 554.0)], workers=1, template=coherent, backend=no_forecast, damping=damping_mode
+            )
+    # the command line refuses it as a usage error with the same message: `rfisher table` before the survey bins of
+    # the default damping are forecast, and `rfisher limits` before it checks the table or searches
+    monkeypatch.setitem(forecast.BACKENDS, "none", no_forecast)
+    out = str(tmp_path / "out")
+    build = ["table", "--out", out, "--channels", "19", "--workers", "1", "--backend", "none"]
+    for command in (build, [*build, "--damping", "local"], ["limits", "--out", out, "--workers", "1"]):
+        with pytest.raises(SystemExit) as error:
+            main([*command, "--template", f"{__name__}:flat_named"])
+        assert error.value.code == 2 and "names the flat template" in capsys.readouterr().err
+    # noise-like across frequency is the flat template itself, whatever name is given
+    assert residual.spectrum(residual.level, coherent=False, model=residual.MODEL) is residual.unit_power
+    path = interferer_file(tmp_path)
+    given = json.loads(path.read_text())
+    assert given["coherent"] is True
+    path.write_text(json.dumps(dict(given, model=residual.MODEL)))
+    with pytest.raises(ValueError, match="dvbt2_za.json: model 'flat-additive-power-v1' is the flat template's name"):
+        rfi.load(path)
+    path.write_text(json.dumps(dict(given, model=residual.MODEL, coherent=False)))
+    assert rfi.load(path).template is residual.unit_power
+
+
 def test_the_power_limit_studies_take_the_files(own, monkeypatch):
     """The searched limit and the shared tolerance forecast with what the files hold (forecast.chosen)."""
     telescope, cosmology, _ = own

@@ -183,11 +183,18 @@ def _radiofisher_source() -> dict:
 def _file_values(key: str, given) -> tuple:
     """What a telescope or cosmology takes from its file, apart from its description. A telescope's baseline tables
     are taken in order, since the first is its default selection (telescopes.baselines_used). Its retained hours are
-    left out: telescopes.observing sets them, and a table records them."""
+    compared apart (_hours_recorded), since telescopes.observing may change them."""
     if key == "telescope":
         experiment = {k: v for k, v in given.experiment.items() if k != "retained_hours"}
         return experiment, tuple(given.baselines.items()), given.survey_z_edges
     return given.parameters, given.pk_table, given.fit_table
+
+
+def _hours_recorded(given, read) -> bool:
+    """True if a telescope's retained hours are its file's, or its description ends in them as telescopes.observing
+    writes it. A table records the description under any backend, and the hours themselves only under RadioFisher."""
+    hours = telescopes.retained_hours(given)
+    return hours == telescopes.retained_hours(read) or given.description.endswith(telescopes.hours_note(hours))
 
 
 def given_inputs(
@@ -197,8 +204,10 @@ def given_inputs(
     description and, when it was read from a file, the file's name and SHA-256.
 
     A telescope or cosmology that no longer holds the values of its file is refused (ValueError): the file changed
-    after it was read, or the object did. The hash would name values the forecast did not use. An interferer is
-    not compared: its template is a function, and every row records its own band.
+    after it was read, or the object did. The hash would name values the forecast did not use. A telescope's
+    retained hours may differ from its file's only as telescopes.observing sets them, which records them in the
+    description; nothing else of the description is compared. An interferer is not compared: its template is a
+    function, and every row records its own band.
     """
     out = {}
     for key, chosen, registry, entry, load in (
@@ -212,8 +221,15 @@ def given_inputs(
         out[key] = {"description": given.description}
         if given.source is not None:
             file = Path(given.source)
-            if load is not None and _file_values(key, given) != _file_values(key, load(file)):
+            read = None if load is None else load(file)
+            if read is not None and _file_values(key, given) != _file_values(key, read):
                 raise ValueError(f"this {key} differs from {file.name}, the file it was read from: read the file again")
+            if read is not None and key == "telescope" and not _hours_recorded(given, read):
+                raise ValueError(
+                    f"this telescope's retained hours are not those of {file.name}, the file it was read from, and "
+                    "its description does not end in them: read the file again, or set other hours with "
+                    "telescopes.observing"
+                )
             out[key].update(file=file.name, sha256=pk_cache.file_sha256(file))
     return out
 
@@ -339,10 +355,10 @@ def build_table(
     residual.check_coupling(coupling)
     workers = min(len(bands), workers or os.cpu_count() or 1)
     experiment = telescopes.describe(telescope)
+    model = residual.template_name(template)  # before check_request, which forecasts the survey bins
     survey = check_request(bands, telescope, backend, damping, cosmology=cosmology)
     default = backend == forecast.DEFAULT_BACKEND
     fisher = forecast.BACKENDS[backend] if isinstance(backend, str) else backend
-    model = residual.template_name(template)
     if workers > 1:
         for what, function in (("backend", fisher), ("template", template)):
             try:

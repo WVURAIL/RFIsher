@@ -289,6 +289,14 @@ def retained_hours(telescope: str | os.PathLike | Telescope = DEFAULT_TELESCOPE)
     return entry(telescope).experiment.get("retained_hours", RETAINED_HOURS)
 
 
+def hours_note(hours: float) -> str:
+    """How observing() ends a description: the hours in full, as the shortest text that reads back as the same
+    number (a whole number in all its digits). A table records the description under any backend, so a telescope
+    that ends in its hours has them on record (table.given_inputs)."""
+    exact = hours if isinstance(hours, int) else float(hours)
+    return f", {repr(exact).removesuffix('.0')} retained hours"
+
+
 def observing(telescope: str | os.PathLike | Telescope, hours: float) -> Telescope:
     """The telescope with ``hours`` of retained data in place of its own: its experiment's retained_hours set and
     its description ending in the hours, so that a table records them."""
@@ -296,7 +304,7 @@ def observing(telescope: str | os.PathLike | Telescope, hours: float) -> Telesco
         raise ValueError(f"retained hours must be finite and positive, not {hours!r}")
     given = entry(telescope)
     experiment = dict(given.experiment, retained_hours=hours)
-    return given._replace(description=f"{given.description}, {hours:g} retained hours", experiment=experiment)
+    return given._replace(description=given.description + hours_note(hours), experiment=experiment)
 
 
 def experiment(
