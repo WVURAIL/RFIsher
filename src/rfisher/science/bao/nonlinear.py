@@ -18,7 +18,8 @@ arrays. orders, when given, records the quadrature orders that made the
 arrays. A fit returns the fitted shift at full precision with its
 objective, curvature and Newton step; it is one start, and solver success
 alone does not establish a minimum (compare starts and check the curvature
-and Newton step, as the study driver does).
+and Newton step, as limits.fit_power does). A result holds for this model
+only: it does not calibrate a detector.
 """
 
 from __future__ import annotations
