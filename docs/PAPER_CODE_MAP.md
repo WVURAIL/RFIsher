@@ -30,12 +30,6 @@ channel is the smaller of its searched limit (limits.py) and its shared
 tolerance (shared.py), from the table's rows; everything after the power
 limits is computed downstream.
 
-## Figures in docs/figures
-
-| File | Drawn by | Status |
-|---|---|---|
-| overview_reference.png | `rfisher overview` (`figures.overview_figure`) | current: the command redraws it |
-| overview_cosmology.png | `figures.py` before 543633b (generator removed) | archival: the 6 MHz forecast in Planck 2018 and in cmbspa2026, kept as drawn on 2026-10-23; no current command draws it |
-
-The channel plates and the summary are drawn from a table by `rfisher figures`
-and are not kept in the repository.
+The channel plates and the summary are drawn from a table by `rfisher figures`,
+and the reference forecast by `rfisher overview`. They are not kept in the
+repository.
