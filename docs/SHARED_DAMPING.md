@@ -117,7 +117,7 @@ near-cancellation, which is where the finite fits decide the limit.
 Everything downstream of the tolerances, in order:
 
 1. The table, on the analysis machine, so that its provenance names a commit: `rfisher table --out <dir>`. The
-   provenance of the shipped `channel_table.json` names commit 0025fa4 of this change.
+   provenance of the shipped `channel_table.json` names RFIsher 1.0.0 and no commit.
 2. The finite fits that set the power limits (`data/assembly/channel_limits.json` in the dissertation): build
    each `FiniteBAOModel` with `damping_information=row["damping_prior_information"]` and run the same search
    (stopped by one error, a bound or a curvature that is not positive; the limit is the last accepted power,
