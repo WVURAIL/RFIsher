@@ -486,6 +486,7 @@ measures as a Fisher backend is in development (draft PR #35, `frb-backend`).
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
 | `science/bao/limits.py`, `shared.py`, `power_limit.py` | the power limit: the finite-amplitude search of a channel, the tolerance shared among the channels of a redshift bin, and the smaller of the two with its shelf limit (`rfisher limits`) |
 | `science/adapt.py` | the allowance carried to pulsar timing and FRB counts in closed form, and the error growth from any Fisher matrix |
+| `frb.py` | a rough forecast of FRB dispersion measures, separate from the 21 cm forecast |
 | `residual.py` | the template: how an interferer's power is shaped in k |
 | `data/` | the baseline-density and P(k) tables |
 
@@ -571,6 +572,21 @@ published = validation.published_overview()  # Planck 2018, all baselines, clean
 published["sigma_dv"]  # sigma(D_V)/D_V per bin on the published grid
 published["sigma_fs8"]  # sigma(f sigma_8) per bin
 ```
+
+## Fast radio bursts: a rough forecast
+
+`rfisher.frb` is a starting point for an FRB expert to tune. It forecasts the angular power spectrum of burst dispersion
+measures (DM) and asks what interference costs it. Nothing in the 21 cm forecast uses it, and it has not been
+reviewed by an FRB expert.
+
+    python -m rfisher.frb
+
+Interference enters in two places: masked channels lose bursts, and interference left in the data adds scatter to
+the DMs. The assumptions are the fields of `frb.Model` and `frb.SURVEYS` (CHIME, CHORD and the published case), and the
+module's docstring lists what to check first. With the noise levels that Sharma et al. (arXiv:2509.05866) print, it
+gives their signal-to-noise ratio within 3% (17.6 against 18.07 for 10^4 bursts, 80.4 against 79.87 for 10^5). For
+CHIME/FRB Catalog 2, with the measured scatter of its DMs, its noise matches that of catalogs whose DMs are shuffled
+among the positions, and the standard signal is at most about 1.2 standard deviations (item 7 of the docstring).
 
 ## What is not here, and where to find it
 
