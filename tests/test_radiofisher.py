@@ -1,5 +1,13 @@
-"""The forecast reproduces the full RadioFisher code at commit ae723f7, and the
+"""The forecast reproduces our corrected copy of the full RadioFisher code, and the
 residual hook behaves as documented.
+
+The reference, tests/data/reference_ae723f7.json, was recorded from commit ae723f7 of that copy: the public
+RadioFisher (P. Bull and P. G. Ferreira; fe25f96), S. Foreman's CHIME update of it (the published CHIME pipeline,
+99a80dd) and our own changes. The copy has no public repository, and ae723f7 is on no branch of the public
+RadioFisher. Neither published code could have recorded the reference. Its f sigma_8 and b sigma_8 rows stand under
+their own names; both published codes have the two swapped. Its aperp and apar rows are finite; both published codes
+divide by y, which is zero at mu = 0, in one term of those rows, and mu = 0 is a sample of the 201-point grid (the
+copy writes that term without the division). And it has the residual row '_Pres', which neither published code has.
 
 The matrices are integrated on the grid of the full code (the Simpson section
 of radiofisher.py), to
@@ -24,10 +32,10 @@ from rfisher.science.bao import radiofisher as rf
 from rfisher.science.bao import validation
 from rfisher.science.bao.radiofisher import mode_limits
 
-# The reference was recorded from RadioFisher at commit ae723f7 (P. Bull and P. G. Ferreira).
+# The reference was recorded from our corrected copy of RadioFisher, at its commit ae723f7 (module docstring).
 DATA = Path(__file__).parent / "data"
 REFERENCE = json.loads((DATA / "reference_ae723f7.json").read_text())
-PK = pk_table_path("planck2018")  # the P(k) table of the reference (RadioFisher's tests/data/pk_planck2018.dat)
+PK = pk_table_path("planck2018")  # the P(k) table of the reference
 ZMIN, ZMAX = 1.20, 1.25
 FITTED = ["A", "s_NL", "aperp", "apar", "fs8", "bs8"]
 RTOL_REFERENCE = 3e-8  # cross-build spread on the reduced grid (module docstring)
@@ -39,7 +47,7 @@ def shelf(k, u, cn, cs):
 
 @pytest.fixture(scope="module")
 def inputs():
-    """The full code's inputs: its constants and baseline table (validation.published)."""
+    """The reference's inputs: the published CHIME pipeline's constants and baseline table (validation.published)."""
     cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.inputs("chime"))
     cosmo = rf.load_power_spectrum(copy.deepcopy(cosmo), str(PK))
     fns = rf.background_evolution_splines(cosmo)

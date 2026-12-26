@@ -76,7 +76,7 @@ the first-order shift of every survey bin for a set of channel powers (README, q
 The distance errors sigma_dv change by less than 0.2%: the damping is nearly uncorrelated with the distance
 error. The response to the residual changes much more, in both directions. These are first-order tolerances;
 the power limits come from the finite fits and must be recomputed with the prior before anything is concluded.
-The values below were computed with the published RadioFisher inputs (`validation.published()`), not the
+The values below were computed with the published CHIME pipeline's inputs (`validation.published()`), not the
 inputs of the shipped table, which gives the current values.
 
 | Channel | a_tol, s_NL fitted alone (mK²) | a_tol, s_NL shared (mK²) | Shared / alone | Channel's share of the survey's s_NL information |

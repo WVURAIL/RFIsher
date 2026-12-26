@@ -481,7 +481,7 @@ measures as a Fisher backend is in development (draft PR #35, `frb-backend`).
 | `science/bao/forecast.py` | the segmented Gauss-Legendre quadrature and the default backend `radiofisher` |
 | `telescopes/` | the telescope registry (`TELESCOPES`, `experiment()`) and telescope files (`load`, `write`), `chime.py` (CHIME's values from the Overview), `chord.py` (the nominal CHORD), `hirax.py` (the nominal HIRAX), `baselines.py` (the baseline-density builder) and `temperature.py` (T_sys as data, `SystemTemperature`) |
 | `cosmologies/` | the fiducial cosmologies, one JSON file each (`planck2018`, `cmbspa2026`): the values, their source and the P(k) table |
-| `science/bao/validation.py` | the published codes' inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
+| `science/bao/validation.py` | the published CHIME pipeline's inputs (`published()`), the Overview on the published grid (`published_overview()`) and the adaptive check (`adaptive_fisher`) |
 | `rfi/` | the interferers, one JSON file each (`dtv`, `dvbt2_za`) with its bands in a CSV file: the spectrum, its source and the bands |
 | `science/bao/tolerance.py`, `damping.py`, `table.py` | the tolerance solve, the shared damping and the channel table |
 | `science/bao/limits.py`, `shared.py`, `power_limit.py` | the power limit: the finite-amplitude search of a channel, the tolerance shared among the channels of a redshift bin, and the smaller of the two with its shelf limit (`rfisher limits`) |
@@ -556,10 +556,14 @@ quadrature (`forecast.py`), which puts a segment boundary at
 every sharp edge of the integrand (mode cuts, baseline knots, BAO template
 knots). The Simpson grid of the published RadioFisher code is kept only as a
 validation reference (the last section of `radiofisher.py`, not a forecast route):
-the tests compare it, and the integrands, with the numbers of the full code at
-commit ae723f7 (`tests/data/reference_ae723f7.json`). No command
-reaches it. Those codes used other inputs (c = 300000 km/s, 1420.406 MHz,
-188 mK, 0.390 MHz, a 365-day year and RadioFisher's baseline table in x);
+the tests compare it, and the integrands, with numbers recorded from our
+corrected copy of RadioFisher (`tests/data/reference_ae723f7.json`). ae723f7 is
+a commit of that copy, which has no public repository, and is on no branch of
+the public RadioFisher; `tests/test_radiofisher.py` says why neither the public
+RadioFisher nor the published CHIME pipeline could have recorded those numbers.
+No command reaches the grid. The published CHIME pipeline and that copy used
+other inputs (c = 300000 km/s, 1420.406 MHz, 188 mK, 0.390 MHz, a 365-day year
+and their baseline table in x);
 `validation.published()` applies them, and they appear nowhere else. To
 repeat the Overview's 15 bins on the published grid with those inputs, for a
 comparison with the published CHIME pipeline:
@@ -608,8 +612,8 @@ The rest of the RadioFisher lineage is elsewhere:
   largest in the signed responses, so the Overview reproduction differs from the published one by -1.13% to
   +0.56% per bin, the published grid's integration error.
 - Published inputs: only `validation.published()` applies the published constants and background
-  (`radiofisher.background_evolution_splines` with growth index 0.55); with them the ae723f7 fixture is
-  reproduced.
+  (`radiofisher.background_evolution_splines` with growth index 0.55); with them the fixture recorded from our
+  corrected copy of RadioFisher (`tests/data/reference_ae723f7.json`) is reproduced.
 - Backend: the BAO model is one AFL-3.0 file, `science/bao/radiofisher.py`, derived from philbull/RadioFisher
   (fe25f96); tables name it in `provenance.radiofisher`. `tools/compare_backend.py` compares every output of
   two checkouts bit for bit.

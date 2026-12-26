@@ -15,9 +15,9 @@ Levels
   quadrature  segmented Gauss-Legendre orders (radial, angular) = (8, 16), the production setting, then
               (16, 32) and (32, 64) on every case and (64, 128) on two cases
   simpson     the published grid (the Simpson section of radiofisher.py), 500 log k by 1500 mu, the production
-              setting of RadioFisher ae723f7 and of the published CHIME pipeline, then 1000 x 3000 on every
-              case, 2000 x 6000 on seven and 4000 x 12000 on two; the BAO derivative is interpolated on
-              each k grid, as the published code does
+              setting of the public RadioFisher (fe25f96) and of the published CHIME pipeline (99a80dd), then
+              1000 x 3000 on every case, 2000 x 6000 on seven and 4000 x 12000 on two; the BAO derivative is
+              interpolated on each k grid, as the published code does
 Reference
   the finest quadrature level of each case. Its own uncertainty is the change from the level before it
   (reported as reference_step). The Simpson refinements are an independent check: a different rule, on a

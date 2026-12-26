@@ -1,17 +1,19 @@
-"""Validation references: the published RadioFisher code's inputs and grid, and an adaptive integral.
+"""Validation references: the published CHIME pipeline's inputs and grid, and an adaptive integral.
 
 No forecast reaches this module; the tests and tools/ import it.
 
-Published inputs. RadioFisher at commit ae723f7 and the published CHIME
-pipeline (S. Foreman's chime-update branch at 99a80dd) used other inputs than
-RFIsher: c = 300000 km/s, the 21 cm frequency 1420.406 MHz, a brightness
-prefactor of 188 mK, a channel width of 0.390 MHz, a year of 365 days,
-RadioFisher's CHIME baseline table in x (data/nx_CHIME_800.dat, made with
-that c) and the growth index 0.55 of their growth rate. published() applies them to a cosmology and an experiment, and
-published_overview() repeats the CHIME Overview reproduction with them, the
-published code's background and its Simpson grid (both in the last section of
-radiofisher.py), the like-for-like comparison with the published pipeline. These values appear
-nowhere else in RFIsher.
+Published inputs. The published CHIME pipeline (S. Foreman's chime-update
+branch of RadioFisher at 99a80dd) and our corrected copy of RadioFisher (commit
+ae723f7 of that copy, from which the reference of tests/test_radiofisher.py was
+recorded) used other inputs than RFIsher: c = 300000 km/s, the 21 cm frequency
+1420.406 MHz, a brightness prefactor of 188 mK, a channel width of 0.390 MHz, a
+year of 365 days, their CHIME baseline table in x (data/nx_CHIME_800.dat, made
+with that c) and the growth index 0.55 of their growth rate. published() applies
+them to a cosmology and an experiment, and published_overview() repeats the
+CHIME Overview reproduction with them, the published code's background and its
+Simpson grid (both in the last section of radiofisher.py), the like-for-like
+comparison with the published pipeline. These values appear nowhere else in
+RFIsher.
 
 Adaptive integral. adaptive_fisher() checks the segmented Gauss-Legendre
 quadrature (rfisher.science.bao.forecast) with a different rule. Each (k, mu) integral is
@@ -35,8 +37,8 @@ from ... import cosmologies, telescopes
 from . import overview
 from . import radiofisher as rf
 
-# The published codes' speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME channel
-# width [MHz], year [h] and CHIME baseline table (all pairs, in x).
+# The published CHIME pipeline's speed of light [km/s], 21 cm rest frequency [MHz], brightness prefactor [mK], CHIME
+# channel width [MHz], year [h] and CHIME baseline table (all pairs, in x).
 PUBLISHED_LIGHT_SPEED_KM_S = 300000.0
 PUBLISHED_NU21_MHZ = 1420.406
 PUBLISHED_BRIGHTNESS_PREFACTOR_MK = 188
@@ -49,7 +51,7 @@ PUBLISHED_DENSITY = Path(str(resources.files("rfisher.data").joinpath("nx_CHIME_
 
 
 def published(cosmo: dict, expt: dict) -> tuple[dict, dict]:
-    """Copies of a cosmology and an experiment with the published codes' inputs (above): one year of 365 days.
+    """Copies of a cosmology and an experiment with the published CHIME pipeline's inputs (above): a year of 365 days.
 
     Build the published background from the returned cosmology (radiofisher.background_evolution_splines reads
     its speed of light).

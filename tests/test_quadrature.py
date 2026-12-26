@@ -24,7 +24,7 @@ def unit_power(k, mu, cn, cs):
 @pytest.fixture(scope="module")
 def channel():
     """560-566 MHz, inter-cylinder baselines, one retained year and a flat additive unit residual, with the inputs
-    of the review's independent values (2026-12-13): the published codes' constants and year
+    of the review's independent values (2026-12-13): the published CHIME pipeline's constants and year
     (validation.published)."""
     cosmo, expt = validation.published(cosmologies.parameters("planck2018"), telescopes.inputs("chime"))
     del expt["n(x)"]

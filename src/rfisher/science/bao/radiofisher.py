@@ -1015,11 +1015,11 @@ def prepare_bin(
 # The published code's background and integration grid (validation only; no forecast calls them)
 ################################################################################
 
-# The background of RadioFisher at commit ae723f7 and of the published CHIME pipeline: H(z) and r(z) sampled at
-# 500 redshifts from 0 to 10 and interpolated linearly, r(z) by the trapezoid rule on those samples, and the
-# growth rate f = Omega_m(z)^gamma with the growth index cosmo['gamma'] (0.55 in validation.published()), its
-# growth factor integrated by the trapezoid rule on the same samples. The forecast's background is
-# background(); this one reproduces numbers those codes produced, with the inputs of
+# The background of the published CHIME pipeline (99a80dd) and of our corrected copy of RadioFisher (commit ae723f7
+# of that copy): H(z) and r(z) sampled at 500 redshifts from 0 to 10 and interpolated linearly, r(z) by the
+# trapezoid rule on those samples, and the growth rate f = Omega_m(z)^gamma with the growth index cosmo['gamma']
+# (0.55 in validation.published()), its growth factor integrated by the trapezoid rule on the same samples. The
+# forecast's background is background(); this one reproduces numbers those codes produced, with the inputs of
 # rfisher.science.bao.validation.published().
 
 
@@ -1066,12 +1066,12 @@ def background_evolution_splines(cosmo: dict, zmax: float = 10.0, nsamples: int 
     return Background(hubble_fn, distance_fn, growth_factor_fn, growth_rate_fn)
 
 
-# The Simpson grid of RadioFisher at commit ae723f7 and of the published CHIME pipeline (the chime-update branch
-# at 99a80dd): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative interpolated on the k grid.
-# Every forecast in RFIsher, the CHIME Overview reproduction included, integrates with the segmented quadrature
-# (forecast.py). This grid only compares like with like against numbers those codes produced: the fixture
-# tests/data/reference_ae723f7.json (on a 121 x 201 grid) and runs of the published pipeline, with the inputs
-# of rfisher.science.bao.validation.published().
+# The Simpson grid of the published CHIME pipeline (the chime-update branch at 99a80dd) and of our corrected copy of
+# RadioFisher (commit ae723f7 of that copy): 500 log-spaced k by 1500 uniform mu samples, with the BAO derivative
+# interpolated on the k grid. Every forecast in RFIsher, the CHIME Overview reproduction included, integrates with
+# the segmented quadrature (forecast.py). This grid only compares like with like against numbers those codes
+# produced: the fixture tests/data/reference_ae723f7.json, recorded from our copy on a 121 x 201 grid, and runs of
+# the published pipeline, with the inputs of rfisher.science.bao.validation.published().
 
 # Samples in k and mu for the Simpson integration in simpson_fisher(). Both counts are even, and scipy's
 # rule for an even count changed in 1.11, so this grid gives one set of numbers only on scipy >= 1.11.
