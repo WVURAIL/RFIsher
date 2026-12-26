@@ -12,7 +12,7 @@
     table       one row per band; channel_table.json is the shipped table
     figures     the plates and summaries of a table
     overview    the CHIME Overview forecast, reproduced
-    validation  the published code's inputs and grid, for the tests
+    validation  the published CHIME pipeline's inputs and grid, for the tests
 
 hydrogen.json holds the hydrogen density and names its bias table, hi_bias.csv.
 """
