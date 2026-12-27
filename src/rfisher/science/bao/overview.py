@@ -1,7 +1,7 @@
 """Reproduce the CHIME Overview's clean one-year distance forecast.
 
-Follow S. Foreman's RadioFisher forecast scripts: call RadioFisher's
-fisher() without a residual in each bin. Let the BAO amplitude A,
+Follow S. Foreman's RadioFisher forecast scripts: call the Fisher
+forecast without a residual in each bin. Let the BAO amplitude A,
 b sigma_8, f sigma_8, and the two dilations vary separately by bin.
 Share s_NL across bins and hold the remaining parameters at their
 fiducial values. Then combine the dilation uncertainties into

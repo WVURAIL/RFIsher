@@ -10,8 +10,8 @@ from rfisher.telescopes import baselines, chime
 
 
 def test_the_all_pair_table_is_radiofishers_density_in_meters():
-    """RadioFisher's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in the same
-    bins: at that speed of light the meter table loads to it within rounding."""
+    """The CHIME Overview pipeline's table (in x, made with c = 300000 km/s, 300 m per unit x) holds the same density in
+    the same bins: at that speed of light the meter table loads to it within rounding."""
     from rfisher.science.bao import validation
 
     ours = rf.load_baseline_density(chime.all_file(), validation.PUBLISHED_LIGHT_SPEED_KM_S)

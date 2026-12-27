@@ -42,7 +42,8 @@ def physical_densities(cosmo: dict) -> dict:
         raise ValueError("explicit physical densities are all-or-none")
     if present:
         out = {key: float(cosmo[key]) for key in explicit}
-        # the background (RadioFisher) reads omega_b_0 and omega_M_0: both forms must describe one cosmology
+        # the background (RadioFisher) reads omega_M_0, and omega_b_0 is given beside it: both forms must
+        # describe one cosmology
         h2 = float(cosmo["h"]) ** 2
         for given, value in (("omega_b_0", out["ombh2"]), ("omega_M_0", sum(out.values()))):
             if given in cosmo and not np.isclose(float(cosmo[given]) * h2, value, rtol=1e-9, atol=0):

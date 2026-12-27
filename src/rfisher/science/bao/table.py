@@ -174,7 +174,7 @@ def _git_commit(path) -> str | None:
 
 
 def _radiofisher_source() -> dict:
-    """The backend subpackage and the RadioFisher release it was taken from (its commit is RFIsher's)."""
+    """The backend subpackage and the RadioFisher commit it was taken from (its commit is RFIsher's)."""
     from .radiofisher import SOURCE
 
     return {"package": "rfisher.science.bao.radiofisher", "derived_from": dict(SOURCE)}

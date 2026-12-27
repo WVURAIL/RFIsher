@@ -179,7 +179,7 @@ def draw_all(table, out, channels=None) -> list[Path]:
 
 
 def overview_figure(ref: dict, out) -> Path:
-    """The CHIME Overview forecast as published (15 bins) and with 6 MHz bins over the DTV range."""
+    """RFIsher's forecast on the CHIME Overview's 15 bins and with 6 MHz bins over the DTV range."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     panels = (

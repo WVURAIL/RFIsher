@@ -167,7 +167,7 @@ The observing modes are RadioFisher's (Bull et al. 2015, Section 2.2), with its 
 (`dish_response` at fe25f96) to 5e-14, and that of `combined` the inverse-noise sum of RadioFisher's two modes
 (`tests/test_single_dish.py`); RadioFisher itself leaves the combined mode unimplemented.
 
-The residual of foreground subtraction is RadioFisher's optional foreground term (Bull et al. 2015, Section 2.3
+The residual of foreground subtraction is RadioFisher's foreground term, optional here (Bull et al. 2015, Section 2.3
 and Table 1): what the subtraction of the sky's smooth foregrounds leaves, a sum of smooth spectra added to the noise,
 
     C_F(q) = epsilon_fg^2 sum_X A_X (l_p / (2 pi q))^n_X (nu_p / nu)^m_X,
@@ -609,8 +609,8 @@ The rest of the RadioFisher lineage is elsewhere:
   sigma(D_V)/D_V and 3e-7 of the tolerance (`tools/check_convergence.py`, record
   `tools/convergence_2026-12-14.json`: the 15 Overview bins, channels 14, 21, 29, 36 and 37 and the fixture's
   shelf residual). The published code's Simpson grid is 0.1% to 1.2% off in sigma(D_V)/D_V and 144% at the
-  largest in the signed responses, so the Overview reproduction differs from the published one by -1.13% to
-  +0.56% per bin, the published grid's integration error.
+  largest in the signed responses, so with the published inputs in both, RFIsher's quadrature differs from the published grid by
+  -1.13% to +0.56% per bin, the published grid's integration error.
 - Published inputs: only `validation.published()` applies the published constants and background
   (`radiofisher.background_evolution_splines` with growth index 0.55); with them the fixture recorded from our
   corrected copy of RadioFisher (`tests/data/reference_ae723f7.json`) is reproduced.
