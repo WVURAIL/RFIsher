@@ -23,7 +23,8 @@ collaboration, and no HIRAX forecast of its own is reproduced here.
 No published value. The layout of the initial 256-dish array is not
 published, so the entry is the full 1024-dish array, whose grid is. The 50 K
 is a target, not a measurement. RadioFisher's HIRAX (philbull/RadioFisher,
-radiofisher/experiments.py) has the same dishes, band and 50 K; it takes 2 pi
+radiofisher/experiments.py) has the same dishes and band; its 50 K is the receiver, to which it adds
+the sky, where this entry's 50 K is the total. It takes 2 pi
 sr of sky where this entry takes the published 15,000 deg^2, and it reads a
 baseline file of its own.
 

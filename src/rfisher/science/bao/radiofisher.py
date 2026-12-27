@@ -515,7 +515,8 @@ def meters_per_x(light_speed: float = LIGHT_SPEED_KM_S) -> float:
     return light_speed * constants.kilo / constants.mega
 
 
-# The observing modes of RadioFisher that the backend keeps (expt['mode']), with RadioFisher's names:
+# The observing modes of the backend (expt['mode']), under RadioFisher's names. RadioFisher itself leaves
+# 'combined' unimplemented; the backend implements it:
 #   icyl      cylinder interferometer: the cross-correlations of the feeds of all cylinders
 #   idish     dish interferometer: the cross-correlations of the dishes
 #   dish      single-dish mode: each dish's autocorrelation, Ndish dishes with Nbeam beams each

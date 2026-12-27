@@ -9,16 +9,19 @@ are derived from RadioFisher and are under the Academic Free License version
                                   the CHIME baseline density of the published
                                   CHIME Overview forecast
   src/rfisher/science/bao/hi_bias.csv
-                                  the HI bias table of RadioFisher
+                                  the HI bias table of the CHIME Overview
+                                  pipeline (radiofisher/castorina.py)
 
 Every other file, including the tests and the test fixtures, is MIT. A source
 file without an SPDX line is MIT.
 
 Credits. RadioFisher was written by Philip Bull and Pedro G. Ferreira (2013 to
-2014). Simon Foreman wrote the CHIME configuration of the CHIME Overview
-forecast (his chime-update branch of RadioFisher, chime2021/experiments_CHIME.py):
-the system temperature, HI density and HI bias options and the baseline density
-nx_CHIME_800.dat. The HI bias table was computed by E. Castorina for the
+2014). Tianyue Chen and Simon Foreman made the CHIME Overview forecast (the
+chime2021 folder of Simon Foreman's chime-update branch of RadioFisher): the
+CHIME configuration (chime2021/experiments_CHIME.py) and the baseline density
+nx_CHIME_800.dat (written by chime2021/process_chime_baselines.py). The HI
+density and HI bias functions that it uses are in radiofisher/baofisher.py of
+that branch. The HI bias table was computed by E. Castorina for the
 PUMANoise code (Castorina & Villaescusa-Navarro 2017). If you use this code,
 cite Bull, Ferreira, Patel & Santos (2015), "Late-time cosmology with 21cm
 intensity mapping experiments", ApJ 803, 21, doi:10.1088/0004-637X/803/1/21,

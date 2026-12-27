@@ -10,8 +10,9 @@ telescopes.SURVEY. S. Foreman's CHIME configuration for RadioFisher
 layout values.
 
 Baseline tables. The inter-cylinder and all-baseline selections share one
-geometry and one set of bins: the 289 bins of RadioFisher's CHIME table
-(nx_CHIME_800.dat), 0.3529521579332808 m wide (its bin width in x,
+geometry and one set of bins: the 289 bins of the CHIME Overview
+pipeline's table (nx_CHIME_800.dat, written by its
+chime2021/process_chime_baselines.py), 0.3529521579332808 m wide (its bin width in x,
 1.176507193110936e-3 MHz^-1, times the 300 m per unit x of the speed of
 light it was made with). telescopes/baselines.py describes the format.
 
@@ -45,7 +46,7 @@ LAYOUT = {
     "row_spacing_m": CYLINDER_SPACING_M,
     "column_spacing_m": FEED_SPACING_M,
 }
-BINS, BIN_WIDTH_M = 289, 0.3529521579332808  # RadioFisher's bins in meters (above)
+BINS, BIN_WIDTH_M = 289, 0.3529521579332808  # that table's bins in meters (above)
 # fmt: off
 INTER_FILE = "nd_CHIME_inter.dat"   # the inter-cylinder pairs, the channel table's default
 ALL_FILE = "nd_CHIME_all.dat"       # every pair, as the Overview's forecast uses

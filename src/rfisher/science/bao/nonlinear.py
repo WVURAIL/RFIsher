@@ -1,7 +1,7 @@
 """Fit a finite-amplitude BAO model to an expected covariance.
 
-These checks complement the published linear tables. With the retained
-RadioFisher derivative switches, the model is phenomenological, and only
+These checks complement the published linear tables. The model is
+phenomenological, and only
 the BAO feature shifts with the dilations. The full Alcock-Paczynski
 transformation of the signal is not modeled. In the Fisher matrix, the
 coordinate s_NL is the damping variance in Mpc squared.
